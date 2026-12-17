@@ -168,7 +168,7 @@ questions:                   # questions answered by this chapter; the demo page
 
 ### 4.7 Markdown Subset
 
-Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (lightweight highlighting for `ts/js/json/sql/bash/sh`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:` and `:::widget`. **Raw HTML is not supported** (it is escaped).
+Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:` and `:::widget`. **Raw HTML is not supported** (it is escaped).
 
 ## 5. Interactive Widget Conventions
 

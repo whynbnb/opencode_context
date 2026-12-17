@@ -152,45 +152,357 @@ function inline(text) {
 
 // ─────────────────────────────────────────────────────────── highlight ──
 
-const KEYWORDS = {
-  ts: "const let var function return if else for while switch case break continue true false null undefined new class interface type export import from as await async yield typeof instanceof in of default throw try catch finally extends implements readonly enum void do delete this super static public private protected declare namespace abstract satisfies keyof infer never unknown any string number boolean",
-  js: "const let var function return if else for while switch case break continue true false null undefined new class export import from as await async yield typeof instanceof in of default throw try catch finally extends void do delete this super static",
-  json: "true false null",
-  sql: "select from where and or not null order by limit insert update delete values into on conflict do nothing set as desc asc case when then else end distinct group having join left right inner outer union all is in exists between like count max min sum json_extract coalesce",
-  bash: "if then else fi for do done while case esac function export local return echo cd node npm git bun",
-  sh: "if then else fi for do done while case esac function export local return echo cd node npm git bun",
+const LANG_ALIASES = {
+  ts: "ts",
+  tsx: "ts",
+  typescript: "ts",
+  js: "ts",
+  jsx: "ts",
+  javascript: "ts",
+  mjs: "ts",
+  cjs: "ts",
+  json: "json",
+  jsonc: "json",
+  json5: "json",
+  yaml: "yaml",
+  yml: "yaml",
+  bash: "bash",
+  sh: "bash",
+  zsh: "bash",
+  shell: "bash",
+  sql: "sql",
+  md: "markdown",
+  markdown: "markdown",
+}
+
+const JS_KEYWORDS = new Set(
+  "const let var function return if else for while do switch case break continue try catch finally throw new class extends implements interface type enum export import from as default async await yield typeof instanceof in of delete void this super static public private protected readonly declare namespace abstract satisfies keyof infer get set constructor override accessor".split(
+    " ",
+  ),
+)
+const JS_LITERALS = new Set(["true", "false", "null", "undefined", "NaN", "Infinity"])
+const JS_TYPES = new Set("string number boolean object bigint symbol any unknown never void".split(" "))
+const BASH_KEYWORDS = new Set(
+  "if then else elif fi for do done while until case esac function export local return echo in select time coproc source alias unset".split(
+    " ",
+  ),
+)
+const SQL_KEYWORDS = new Set(
+  "select from where and or not null order by limit offset insert update delete values into on conflict do nothing set as desc asc case when then else end distinct group having join left right inner outer full cross union all is in exists between like ilike returning with recursive create table index view trigger primary key foreign references default constraint unique check alter drop add column rename begin commit rollback transaction".split(
+    " ",
+  ),
+)
+const BASH_CMD_HEADS = new Set(["then", "do", "else", "elif", "in", "time"])
+
+const TOKEN_CLASS = {
+  comment: "tok-comment",
+  string: "tok-string",
+  number: "tok-number",
+  keyword: "tok-keyword",
+  literal: "tok-literal",
+  type: "tok-type",
+  function: "tok-function",
+  property: "tok-property",
+  operator: "tok-operator",
+  punct: "tok-punct",
+  variable: "tok-variable",
+  flag: "tok-flag",
+  meta: "tok-meta",
+}
+
+function tokenizeRegex(code, re, classify) {
+  const tokens = []
+  let last = 0
+  let match
+  re.lastIndex = 0
+  while ((match = re.exec(code))) {
+    if (match[0] === "") {
+      re.lastIndex++
+      continue
+    }
+    if (match.index > last) tokens.push({ type: "plain", text: code.slice(last, match.index) })
+    tokens.push({ type: classify(match), text: match[0] })
+    last = re.lastIndex
+  }
+  if (last < code.length) tokens.push({ type: "plain", text: code.slice(last) })
+  return tokens
+}
+
+function tokenizeJs(code) {
+  const re =
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`)|(\b(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)\b)|([A-Za-z_$][\w$]*)|(=>|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\.\.\.|\*\*|\+\+|--|\+=|-=|\*=|\/=|%=|[+\-*/%&|^~<>!=?@])|([{}()\[\];,.:])/g
+  const tokens = tokenizeRegex(code, re, (m) =>
+    m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : m[4] ? "word" : m[5] ? "operator" : "punct",
+  )
+  const sig = (index, dir) => {
+    for (let j = index + dir; j >= 0 && j < tokens.length; j += dir) {
+      const token = tokens[j]
+      if (token.type === "plain") {
+        if (token.text.trim() === "") continue
+        return { type: "plain", text: token.text.trim() }
+      }
+      return token
+    }
+    return null
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type !== "word") continue
+    const word = token.text
+    const prev = sig(i, -1)
+    const next = sig(i, 1)
+    const prevText = prev ? prev.text : ""
+    const nextText = next ? next.text : ""
+    if (JS_LITERALS.has(word)) token.type = "literal"
+    else if (JS_KEYWORDS.has(word)) token.type = "keyword"
+    else if (JS_TYPES.has(word)) token.type = "type"
+    else if (prevText === "." || prevText === "?.") token.type = nextText === "(" ? "function" : "property"
+    else if (nextText === "(") token.type = "function"
+    else if (/^[A-Z]/.test(word)) token.type = "type"
+    else if (nextText === ":" && (prevText === "{" || prevText === "," || prevText === "[" || prevText === ""))
+      token.type = "property"
+    else token.type = "plain"
+  }
+  return tokens
+}
+
+function tokenizeJson(code) {
+  const re =
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*")|(-?\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\b(?:true|false|null)\b)|([{}\[\],:])/g
+  const tokens = tokenizeRegex(code, re, (m) =>
+    m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : m[4] ? "literal" : "punct",
+  )
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== "string") continue
+    let j = i + 1
+    while (j < tokens.length && tokens[j].type === "plain" && tokens[j].text.trim() === "") j++
+    if (j < tokens.length && tokens[j].type === "punct" && tokens[j].text === ":") tokens[i].type = "property"
+  }
+  return tokens
+}
+
+function tokenizeYaml(code) {
+  const tokens = []
+  const push = (type, text) => {
+    if (!text) return
+    const last = tokens[tokens.length - 1]
+    if (last && last.type === type) last.text += text
+    else tokens.push({ type, text })
+  }
+  const inline = /("(?:\\.|[^"\\])*"|'(?:''|[^'])*')|(\b(?:true|false|null|yes|no|on|off)\b)|(-?\b\d+(?:\.\d+)?\b)|([&*][\w-]+)/g
+  const lines = code.split("\n")
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]
+    if (li > 0) push("plain", "\n")
+    let commentIdx = -1
+    let quote = null
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]
+      if (quote) {
+        if (c === quote) quote = null
+        continue
+      }
+      if (c === '"' || c === "'") {
+        quote = c
+        continue
+      }
+      if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
+        commentIdx = i
+        break
+      }
+    }
+    const body = commentIdx >= 0 ? line.slice(0, commentIdx) : line
+    const comment = commentIdx >= 0 ? line.slice(commentIdx) : ""
+    let rest = body
+    const keyMatch = /^(\s*(?:-\s+)?)([A-Za-z_][\w.$/-]*)(\s*:)(?=\s|$)/.exec(rest)
+    if (keyMatch) {
+      push("plain", keyMatch[1])
+      push("property", keyMatch[2])
+      push("punct", keyMatch[3])
+      rest = rest.slice(keyMatch[0].length)
+    }
+    let last = 0
+    let match
+    inline.lastIndex = 0
+    while ((match = inline.exec(rest))) {
+      push("plain", rest.slice(last, match.index))
+      if (match[1]) push("string", match[1])
+      else if (match[2]) push("literal", match[2])
+      else if (match[3]) push("number", match[3])
+      else push("variable", match[4])
+      last = inline.lastIndex
+    }
+    push("plain", rest.slice(last))
+    if (comment) push("comment", comment)
+  }
+  return tokens
+}
+
+function tokenizeBash(code) {
+  const re =
+    /(#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|(\$\{[^}\n]*\}|\$[A-Za-z_]\w*|\$[0-9@#?*!$-])|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w-]*)|(\|\||&&|[|><;]|2>&1)/g
+  const tokens = tokenizeRegex(code, re, (m) => {
+    if (m[1]) return "comment"
+    if (m[2]) return "string"
+    if (m[3]) return "variable"
+    if (m[4]) return "number"
+    if (m[5]) return "word"
+    return "operator"
+  })
+  let expectCommand = true
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type === "plain") {
+      if (token.text.includes("\n")) expectCommand = true
+      continue
+    }
+    if (token.type === "comment") continue
+    if (token.type === "operator") {
+      if (/\|\||&&|[|;]/.test(token.text)) expectCommand = true
+      continue
+    }
+    if (token.type !== "word") {
+      expectCommand = false
+      continue
+    }
+    const prev = tokens[i - 1]
+    if (prev && prev.type === "plain") {
+      const dashes = /(-+)$/.exec(prev.text)
+      if (dashes && (prev.text.length === dashes[1].length || /\s/.test(prev.text[prev.text.length - dashes[1].length - 1]))) {
+        prev.text = prev.text.slice(0, -dashes[1].length)
+        token.text = dashes[1] + token.text
+        token.type = "flag"
+        expectCommand = false
+        continue
+      }
+    }
+    if (BASH_KEYWORDS.has(token.text)) {
+      token.type = "keyword"
+      expectCommand = BASH_CMD_HEADS.has(token.text)
+      continue
+    }
+    token.type = expectCommand ? "function" : "plain"
+    expectCommand = false
+  }
+  return tokens
+}
+
+function tokenizeSql(code) {
+  const re =
+    /(--[^\n]*|\/\*[\s\S]*?\*\/)|('(?:''|[^'])*')|("(?:""|[^"])*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|(\|\||<=|>=|<>|!=|[=<>+\-*/%])|([(),.;])/g
+  const tokens = tokenizeRegex(code, re, (m) => {
+    if (m[1]) return "comment"
+    if (m[2]) return "string"
+    if (m[3]) return "type"
+    if (m[4]) return "number"
+    if (m[5]) return "word"
+    if (m[6]) return "operator"
+    return "punct"
+  })
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type !== "word") continue
+    const word = token.text.toLowerCase()
+    let j = i + 1
+    while (j < tokens.length && tokens[j].type === "plain" && tokens[j].text.trim() === "") j++
+    const isCall = j < tokens.length && tokens[j].type === "punct" && tokens[j].text === "("
+    if (SQL_KEYWORDS.has(word)) token.type = "keyword"
+    else if (isCall) token.type = "function"
+    else token.type = "plain"
+  }
+  return tokens
+}
+
+function tokenizeMarkdown(code) {
+  const tokens = []
+  const push = (type, text) => {
+    if (!text) return
+    const last = tokens[tokens.length - 1]
+    if (last && last.type === type) last.text += text
+    else tokens.push({ type, text })
+  }
+  const inline = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\])(\([^)\n]+\))/g
+  const scanInline = (text) => {
+    let last = 0
+    let match
+    inline.lastIndex = 0
+    while ((match = inline.exec(text))) {
+      push("plain", text.slice(last, match.index))
+      if (match[1]) push("string", match[1])
+      else if (match[2]) push("keyword", match[2])
+      else {
+        push("function", match[3])
+        push("variable", match[4])
+      }
+      last = inline.lastIndex
+    }
+    push("plain", text.slice(last))
+  }
+  const lines = code.split("\n")
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]
+    if (li > 0) push("plain", "\n")
+    if (/^\s*```/.test(line)) {
+      push("meta", line)
+      continue
+    }
+    const heading = /^(#{1,6}\s+)(.*)$/.exec(line)
+    if (heading) {
+      push("meta", heading[1])
+      push("keyword", heading[2])
+      continue
+    }
+    const list = /^(\s*(?:[-*+]|\d+\.)\s)(.*)$/.exec(line)
+    if (list) {
+      push("meta", list[1])
+      scanInline(list[2])
+      continue
+    }
+    const quote = /^(\s*>+\s?)(.*)$/.exec(line)
+    if (quote) {
+      push("comment", quote[1])
+      scanInline(quote[2])
+      continue
+    }
+    scanInline(line)
+  }
+  return tokens
 }
 
 function highlight(code, lang) {
-  const l = (lang || "").toLowerCase()
-  const keywords = KEYWORDS[l]
-  if (!keywords) return escapeHtml(code)
-
-  const BT = String.fromCharCode(96)
-  const comment =
-    l === "sql"
-      ? String.raw`--[^\n]*|\/\*[\s\S]*?\*\/`
-      : l === "bash" || l === "sh"
-        ? String.raw`#[^\n]*`
-        : String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`
-  const stringPattern = String.raw`"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'` + `|${BT}(?:\\\\.|[^${BT}\\\\])*${BT}`
-  const re = new RegExp(
-    `(${comment})|(${stringPattern})|\\b(\\d[\\d_]*(?:\\.\\d+)?)\\b|\\b(${keywords.replace(/ /g, "|")})\\b`,
-    "gi",
-  )
-  const parts = []
-  let last = 0
-  let match
-  while ((match = re.exec(code))) {
-    if (match.index > last) parts.push(escapeHtml(code.slice(last, match.index)))
-    if (match[1]) parts.push(`<span class="tok-comment">${escapeHtml(match[1])}</span>`)
-    else if (match[2]) parts.push(`<span class="tok-string">${escapeHtml(match[2])}</span>`)
-    else if (match[3]) parts.push(`<span class="tok-number">${escapeHtml(match[3])}</span>`)
-    else if (match[4]) parts.push(`<span class="tok-keyword">${escapeHtml(match[4])}</span>`)
-    last = re.lastIndex
+  const key = LANG_ALIASES[(lang || "").toLowerCase()]
+  if (!key) return escapeHtml(code)
+  const tokens =
+    key === "ts"
+      ? tokenizeJs(code)
+      : key === "json"
+        ? tokenizeJson(code)
+        : key === "yaml"
+          ? tokenizeYaml(code)
+          : key === "bash"
+            ? tokenizeBash(code)
+            : key === "sql"
+              ? tokenizeSql(code)
+              : tokenizeMarkdown(code)
+  let out = ""
+  let bufferType = null
+  let buffer = ""
+  const flush = () => {
+    if (!buffer) return
+    if (bufferType === "plain" || !TOKEN_CLASS[bufferType]) out += escapeHtml(buffer)
+    else out += `<span class="${TOKEN_CLASS[bufferType]}">${escapeHtml(buffer)}</span>`
+    buffer = ""
   }
-  parts.push(escapeHtml(code.slice(last)))
-  return parts.join("")
+  for (const token of tokens) {
+    if (token.type === bufferType) buffer += token.text
+    else {
+      flush()
+      bufferType = token.type
+      buffer = token.text
+    }
+  }
+  flush()
+  return out
 }
 
 // ────────────────────────────────────────────────────────────── tables ──
