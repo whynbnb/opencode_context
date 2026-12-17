@@ -680,6 +680,10 @@
       `<button class="btn btn-small btn-ghost" type="button" data-sim="reset">重置</button>` +
       `</div>` +
       `<div class="sim-status" id="sim-status"></div>` +
+      `<details class="sim-help"><summary>什么是「预备摘要」？</summary><div class="sim-help-body">` +
+      `<p><strong>预备摘要（held summary）</strong>是提前在后台写好、但先扣住不换入历史的压缩摘要。当估算值距离自动压缩触发点约 60k token 时，后台会先把当前对话的前缀（截止到最近一次响应之前）总结好——这段前缀刚被 provider 处理过，写摘要可以直接复用 prompt cache。</p>` +
+      `<p>摘要写好后<strong>不会立刻替换历史</strong>：现在换入会改写已发送的前缀，让之后每一步的缓存全部失效。它会作为 held 状态暂存，等估计值真正越过触发点（或手动 /compact、缓存已冷的恢复时刻）再一次性换入，生成 checkpoint，几乎零等待；若期间历史变了、尾部太长（超过 40%）或连续失败，就会被丢弃并改走前台摘要。即使最终没用上，后台生成它的 token 也已经计费。</p>` +
+      `</div></details>` +
       `<div class="sim-bar-wrap">` +
       `<div class="sim-history" id="sim-history"></div>` +
       `<div class="budget-bar" id="sim-bar">` +

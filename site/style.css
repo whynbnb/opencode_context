@@ -1084,6 +1084,42 @@ thead th code {
   color: var(--purple);
   border-color: transparent;
 }
+.sim-help {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.sim-help > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+  list-style: none;
+  user-select: none;
+}
+.sim-help > summary::-webkit-details-marker {
+  display: none;
+}
+.sim-help > summary::before {
+  content: "▸ ";
+  display: inline-block;
+}
+.sim-help[open] > summary::before {
+  content: "▾ ";
+}
+.sim-help-body {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border);
+  line-height: 1.65;
+}
+.sim-help-body p {
+  margin: 5px 0;
+}
 .sim-bar-wrap {
   border: 1px solid var(--border);
   border-radius: 12px;
