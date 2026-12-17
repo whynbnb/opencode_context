@@ -1,0 +1,101 @@
+---
+level: 进阶
+minutes: 7
+summary: 工具如何注册、校验、执行，以及快照与 Code Mode 目录。
+tags: [Tools, 工具注册, Code Mode, 钩子]
+questions:
+  - 工具是怎么注册和更新的？内置工具有哪些？
+  - 一次工具调用的校验、钩子与错误归一化流程是什么？
+  - 每个 Step 的工具快照是怎么裁剪出来的？
+---
+# 工具注册、执行与快照
+
+> 对应源码：`packages/schema/src/tool.ts`、`packages/core/src/tool.ts`、`tool/runtime.ts`、`tool/model-policy.ts`、`tool/plugin/*`、`codemode/tool.ts`、`session/context.ts`、`session/runner/step.ts`
+
+工具是模型与外界交互的唯一通道。OpenCode 2.x 把工具定义统一成带 Schema 的 `Tool.Info`，由 `Tool.Service` 维护成可变换的注册表；每一步请求时再按权限、agent 与模型策略快照出"这一轮能用的工具"。
+
+## 1. 工具定义：`Tool.Info`
+
+```ts
+type Tool.Info = {
+  name: string                       // 暴露给模型的调用名
+  input: ValueSchema                 // Effect Schema / Standard Schema / JSON Schema
+  output?: ValueSchema
+  description: string
+  freeform?: Freeform                // 某些模型用纯文本/正则/语法而非 JSON 调用
+  execute: (input, context) => Effect<Result, Tool.Error>
+  options?: {
+    namespace?: string
+    permission?: string              // 权限 action 名（默认按 name）
+    codemode?: boolean | { pinned?: boolean; description?: string; input?; output?; idempotent?: boolean }
+  }
+}
+```
+
+- `execute` 有三种形态：普通函数、`Tool.idempotent(fn)`（Code Mode 挂起后可用同一 key 安全重跑）、`Tool.durable({ start, wait, cancel })`（阶段化持久执行，挂起时保存 JSON 状态，恢复时从 `wait` 继续，真正取消才调 `cancel`）。直接调用时 `durable` 在同一进程内先 `start` 再 `wait`，失败/中断自动 `cancel`。
+- `Tool.Context` 带 `sessionID`、`agent`、`messageID`、调用 `id`（`CallID`）、`progress(update)` 上报进度、可选 `cancel` 信号、`codemode` 标记、`automation` 标记，以及 `tool.call(name, input)` 用于在一个工具内部调用另一个已注册工具（同样经过输入校验、钩子与权限）。
+- 插件通过 `ctx.tool.transform(editor => editor.add/update/remove/namespace(...))` 增删改工具；`State` 的变更通知会让 `Tool.Service` 重建内部定义缓存（每个工具的 JSON Schema 只转换一次，直到重新注册）。
+
+## 2. 内置工具一览
+
+内置工具位于 `packages/core/src/tool/plugin/*.ts`，通过内置插件在启动时注册：
+
+| 工具名 | 作用 | 备注 |
+| --- | --- | --- |
+| `read` | 读文件/目录 | 默认最多 2000 行/项；文件缺失时在同目录做近似名恢复 |
+| `write` / `edit` | 写文件 / 精确替换 | 写入与编辑走 `FileMutation`（权限、格式化、快照）；`edit` 要求 `newString !== oldString` |
+| `patch` | 应用补丁文本 | 与 `edit/write` 互斥：GPT-5+ 暴露 `patch`，其余模型暴露 `edit/write`（`modelTools`） |
+| `shell` | 执行 shell 命令 | 前台等待默认超时、可后台化、超长输出交给 `ToolOutput` 截断 |
+| `glob` / `grep` | 路径与内容搜索 | 基于 ripgrep 与文件系统搜索；`full_codemode` 下对模型隐藏 |
+| `webfetch` / `websearch` | 抓取 URL / 联网搜索 | `websearch` 未启用时对模型隐藏；`full_codemode` 下隐藏 `webfetch` |
+| `todowrite` | 维护 todo 列表 | 受 `todo` flag 控制（opt-in） |
+| `question` | 向用户提问并等待回答 | 通过交互结算（`form` / `question`）回到会话；`general` 子代理禁用 |
+| `subagent` | 派生子代理 | 见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent) |
+| `skill` | 加载技能正文 | 返回 `<skill_content>`（见 agent 模块） |
+| `wait` / `cancel` | 等待或取消后台 Job | `wait` 受 `codemode_wait` / `subagent_join` 影响 |
+| `cd` / `machine` | 切换工作目录 / 远程机器端口转发 | 受 `machines` flag 控制 |
+| `search` / `interrupt`（会话） | 搜索历史会话、打断其他会话 | 依赖全文索引或跨会话能力 |
+| `artifact_*` / `automation` / `classify` / `generate_image` / `generate_video` / `request_secret` / MCP 工具等 | 可选能力 | 由对应 flag / 配置启用，MCP 工具按服务器命名空间注册 |
+
+## 3. 一次调用的执行流程
+
+`Tool.Service` 对每次调用（直接调用或 Code Mode 内部调用）走同一条管线：
+
+```text
+输入 JSON
+  → decode（按 tool.input 或 codemode.input 校验；失败转 Tool.Error，并给出字段级提示）
+  → hooks.trigger("tool", "execute.before", event)    // 插件可改 tool/input，或抛 Tool.Error 拒绝
+  → 权限检查（工具实现内部调用 Permission.assert / FileAccess / ShellPermissions，见 tools 模块下一章）
+  → tool.execute(input, context)
+        ├─ 成功：hooks.trigger("tool", "execute.after", { status: "completed", result })
+        └─ 失败：错误归一化为 Tool.Error → execute.after({ status: "error", error })
+  → settle / 内容归一化（text / file 内容块，可选 output 校验）
+  → 返回给 Step（结果由 runner 截断后写入消息，见上下文模块）
+```
+
+- **错误归一化**：`settleError` 把任意抛出值转成 `Tool.Error`，但保留权限错误（`BlockedError` / `CorrectedError`）的原始原因与用户反馈文案；`execute.before` 是唯一允许钩子失败的阶段（返回 `Tool.Error` 即拒绝调用）。
+- **内容归一化**：`normalizeContent` 保证结果内容是 `text` / `file` 内容块数组；声明了 `output` Schema 的工具必须返回 `output`，否则视为工具 bug 报错。
+- **嵌套调用可见性**：Code Mode 里一次 `execute` 内部调用的工具拥有自己的 `CallID`，但权限请求通过 `Permission.nested(call, parent)` 归到外层调用行上显示；`execute.before` 的 outcome 在挂起恢复后直接复用，不重复触发。
+- **Code Mode 工具目录**：`options.codemode` 决定工具在 `execute` 沙箱里的签名（可用 `pinned: true` 常驻目录，或自定义 `description/input/output` 缩短签名）；`snapshot()` 生成 `codeModeCatalog`，由 `CodeModeTool` 构造成 `tools.<path>(...)` 目录。没有 `codemode` 选项的工具默认也进入目录，但 `codemode: false` 的（如 `subagent`）不会。
+
+## 4. 工具快照：这一步模型能看到什么
+
+每一步请求都会通过 `Tool.Service.snapshot(policy, options)` 生成一份轻量快照（`session/context.ts`）：
+
+```ts
+snapshot(policy, { mode, services, api, agents, tools })
+  ├─ list() 中全部已注册工具
+  ├─ 有效权限策略 policy 过滤：被 deny 的工具整个移除；per-tool 权限保留由工具自己 assert
+  ├─ policy.hidden / policy.direct 再裁剪（如模型策略、subagent 深度、Code Mode 已隐藏项）
+  ├─ 生成 definitions：JSON Schema + 描述 + freeform 标记
+  ├─ full_codemode 开启时额外提供 `execute` 工具与 codeModeCatalog
+  └─ 结果保存在请求的 `tools` 字段，供 runner 执行与模型调用共用
+```
+
+`modelTools()`（`tool/model-policy.ts`）根据模型决定隐藏项：GPT-5 系列（非 OSS、非 GPT-4）隐藏 `edit/write` 保留 `patch`，其余隐藏 `patch`；`full_codemode` 下隐藏 `glob/grep/webfetch`；`websearch` 关闭时隐藏 `websearch`。子代理深度达上限时 `subagent` 工具也会被隐藏。
+
+## 5. 与上下文模块的衔接
+
+- 工具结果进入历史前要经过统一截断（2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:06-limits-media-tools)。
+- 工具定义作为稳定前缀的一部分排在 system / 指令之后，工具列表变化会改写前缀；因此快照顺序与内容应保持确定，见 [请求解剖](open:02-request-assembly) 与 [缓存与 Provider 适配](open:10-caching-providers)。
+- 工具调用/结果在消息投影中的类型与重放规则，见 [消息投影与历史边界](open:03-message-projection)。

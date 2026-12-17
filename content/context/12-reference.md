@@ -10,7 +10,7 @@ questions:
 ---
 # 参考：常量、不变量、全流程伪代码与源码索引
 
-> 本章是速查手册。常量均摘自 OpenCode v2.6.0（`sample/opencode`，提交 `853d4fed00`）；升级源码后请按「维护指南」逐项核对。
+> 本章是速查手册。常量均摘自 OpenCode v2.6.0（`sample/opencode`，提交 `853d4fed00`）；升级源码后请按 [文档维护指南](open:meta-01-maintenance) 逐项核对。
 
 ## 1. 常量速查
 

@@ -1,0 +1,104 @@
+---
+level: 入门
+minutes: 6
+summary: 持久事件、事务内投影与会话表的读写分工。
+tags: [事件溯源, Projector, SQLite, 表结构]
+questions:
+  - 会话历史在数据库里长什么样？
+  - 写一条消息时到底改了哪些表？
+  - 为什么删除会话不用逐表手动清理？
+---
+# 事件流与投影：会话如何落库
+
+> 对应源码：`packages/core/src/bus.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/projector.ts`、`session/sql.ts`、`session/store.ts`、`database/schema.gen.ts`、`session.ts`
+
+OpenCode 2.x 的会话是**事件溯源**的：所有修改先变成一条持久事件（durable event），再由 projector 在**同一事务**里投影成便于查询的会话表。读路径（`SessionStore`）只读投影表，不重放事件。
+
+## 1. 两类事件：持久与短暂
+
+`packages/schema/src/session-event.ts` 用 `Event.durable` / `Event.ephemeral` 声明了全部会话事件：
+
+| 类别 | 是否落 `event` 表 | 是否投影到表 | 典型事件 |
+| --- | --- | --- | --- |
+| durable（持久） | 是 | 是 | `session.created`、`session.agent.selected`、`session.inbox.enqueued`、`session.revert.staged/cleared/committed`、消息与工具调用事件、`session.execution.*` |
+| ephemeral（短暂） | 否 | 否 | 流式文本 delta、`session.usage.updated`、`session.context.updated` 等 UI 通知 |
+
+持久事件按 `aggregate_id`（会话 ID）分片，在 `event_sequence` 里取递增 `seq`；事件行写入 `event(id, aggregate_id, seq, created, type, data)`。`bus.project(definition, projector)` 注册的投影函数在**事件提交事务内**执行：投影失败，事件也一起回滚，因此不会出现"有事件没行"或"有行没事件"。
+
+```text
+Bus.publish(sessionEvent)
+  ├─ 追加 event 表（durable 事件，聚合 seq +1）
+  ├─ 执行所有 projectors（同步写入 session_* 表）
+  └─ 提交后通知订阅者（客户端 SSE、插件、副作用）
+```
+
+## 2. 投影后的会话表
+
+数据库 schema（`database/schema.gen.ts`）里与会话直接相关的表：
+
+| 表 | 主键 / 关键列 | 作用 |
+| --- | --- | --- |
+| `session_v2` | `id`、`project_id`、`parent_id`、`fork_session_id`、`directory`、`agent`、`model`、`revert`、`permission`、`time_*`、`cost`、`tokens_*` | 会话头与累计用量；`parent_id` 指向父会话（子代理）；`revert` 保存 staged 回退 |
+| `session_message` | `id`、`session_id`、`type`、`seq`、`data`（JSON） | 模型可见历史的所有消息行：`user` / `assistant` / `compaction` / `shell` / `synthetic` 等；`(session_id, seq)` 唯一 |
+| `session_part` | `(message_id, ordinal)`、`type`、`call_id`、`data` | `experimental.part_rows` 开启时把 assistant 的 text / reasoning / tool 等内容拆成独立行，流式更新只改变化的那一行 |
+| `session_inbox` | `id`、`session_id`、`type`、`payload`、`delivery`、`wake_on_restart`、`enqueued_seq` | 已入队但**尚未投递**的输入、控制项与合成项；投递时删除对应行并写入 `session_message` |
+| `session_asset` | `id`、`session_id`、`message_id`、`seq`、`position`、`blob_id` | 会话附件/媒体索引，指向 `blob_v2` 或外部路径 |
+| `session_v2` 关联的 `instruction_state` / `instruction_entry` / `instruction_blob` | — | 指令系统的值、哈希与纪元状态（见 [指令系统](open:05-instructions)） |
+
+`session_message.data` 只存**消息本体**；`session_part` 与 `session_asset` 让它保持小而稳定。历史读取由 `SessionHistory` 负责把行重新水合（媒体引用、part 行拼回、blob 外部化等，详见 [消息投影与历史边界](open:03-message-projection)）。
+
+## 3. 关键投影分支
+
+`projectSession` 是一个按事件类型分派的 `switch`，常见分支：
+
+| 事件 | 投影动作 |
+| --- | --- |
+| `session.created` | 插入 `session_v2`；冲突则抛 `SessionAlreadyProjected`（幂等保护） |
+| `session.agent.selected` / `session.model.selected` | 更新 `session_v2.agent` / `model` |
+| `session.moved` | 更新 `directory`、`path`、`project_id`、`workspace_id` |
+| `session.inbox.enqueued` | 写入 `session_inbox` 行（`payload` 按类型编码） |
+| `session.inbox.delivered` | **同一事务**里删除 inbox 行并插入/更新 `session_message` 行 |
+| `session.inbox.cancelled` / `session.inbox.delivery.changed` | 删除 inbox 行 / 更新 `delivery`、`wake_on_restart` |
+| `session.message.*` / `session.part.*` | 插入或改写 `session_message` 与 `session_part`（流式更新走增量行写） |
+| `session.revert.staged` / `cleared` / `committed` | 写/清 `session_v2.revert`；`committed` 删除回退点及之后的消息与 inbox 行 |
+| `session.usage.recorded` | 累加 `session_v2.cost` 与 `tokens_*` |
+| `session.forked` | 以批大小 500 把源会话消息复制到新会话（保留 `fork_session_id` / `fork_boundary`） |
+| `session.deleted` | 释放会话的 blob 引用与 Code Mode REPL 绑定，再删除 `session_v2`（外键 `ON DELETE CASCADE` 清掉消息、part、inbox、asset 行） |
+
+```ts
+// 简化后的投影伪代码
+switch (event.type) {
+  case "session.created":
+    return db.insert(session_v2).values({ ... }).onConflictDoNothing()
+  case "session.inbox.delivered":
+    return tx.transaction(() => {
+      db.delete(session_inbox).where(eq(id, event.data.id))
+      upsertMessage(event.data.message)   // 与 inbox 删除同一事务
+    })
+  case "session.deleted":
+    await SessionBlob.releaseSession(db, sessionID)
+    await codeModeRepl.releaseSession(db, sessionID)
+    return db.delete(session_v2).where(eq(id, sessionID))
+}
+```
+
+> 外键链：`session_message.session_id`、`session_inbox.session_id`、`session_part.session_id`、`session_asset.session_id` 都引用 `session_v2(id) ON DELETE CASCADE`；`session_part.message_id` 引用 `session_message(id)` 级联删除。所以"删会话"在投影里只需释放外部资源再删一行会话头。
+
+## 4. 读路径：`SessionStore`
+
+`packages/core/src/session/store.ts` 是只读查询层：
+
+- `get(sessionID)` 读 `session_v2` 并解码成 `Session.Info`（`fromRow` 处理 `revert` 旧版本、cwd 等）。
+- `messages({ sessionID, limit, order, type, cursor })` 按 `seq` 游标分页读取 `session_message` 并水合 parts / media。
+- `lastAssistantAfter({ sessionID, afterSeq })` 从新到旧分页找"最近一条已完成且无错误的 assistant"；`turnFinalAssistantsAfter` 找每轮（空闲分隔）最后一条完成的 assistant。
+- `lastModel(sessionID)` 直接读最近 assistant 的模型，无需加载整条消息。
+- `messagesWithRefs` 给自行拉取媒体的客户端返回保留 `media:` 引用的消息。
+
+会话状态的实时视图（是否忙碌、最近错误、用量）则由投影期间发布的 ephemeral 事件与 `session_v2` 列共同提供，客户端通过事件流订阅（见 [HTTP API、事件流与 SDK](open:server-01-http-api-events-sdk)）。
+
+## 5. 为什么这样设计
+
+- **单一写入口**：任何状态变化都必须先成为事件；插件、HTTP、自动化、UI 走同一条投影路径，不会出现"某处直接 UPDATE 漏投影"。
+- **事务一致**：`session.inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态；执行器重启后可以凭 `wake_on_restart` 恢复。
+- **可回放与审计**：`event` 表保留完整持久事件历史，`fork`、统计、调试和事件日志都从它出发；`session_message` 只是为读取优化的物化视图。
+- **级联清晰**：外键 + 显式资源释放（blob、REPL）让删除和 fork 的行为可预测。

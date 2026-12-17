@@ -16,25 +16,29 @@
   }
   const lvClass = (level) => (level === "入门" ? "beginner" : level === "深入" ? "deep" : "advanced")
 
-  let docData = { chapters: [] }
+  let docData = { chapters: [], modules: [], page: {} }
   const dataEl = doc.getElementById("doc-data")
   if (dataEl) {
     try {
       docData = JSON.parse(dataEl.textContent || "{}")
     } catch {
-      docData = { chapters: [] }
+      docData = { chapters: [], modules: [], page: {} }
     }
   }
 
   // ── page identity + scroll position memory ───────────────────────────────
-  const pageKind = doc.body?.dataset.page === "chapters" ? "chapters" : "landing"
-  const PAGE_TARGETS = { landing: "opencode-doc-demo", chapters: "opencode-doc-chapters" }
+  const DATA_PAGES = ["hub", "demo", "module"]
+  const pageKind = DATA_PAGES.includes(doc.body?.dataset.page) ? doc.body.dataset.page : "hub"
+  const moduleId = doc.body?.dataset.module || docData.page?.module || ""
+  const scrollKind = pageKind === "module" ? moduleId || "module" : pageKind
+  const pageWindowName =
+    pageKind === "hub" ? "opencode-doc-hub" : pageKind === "demo" ? "opencode-doc-demo" : "opencode-doc-module-" + moduleId
   try {
-    window.name = PAGE_TARGETS[pageKind]
+    window.name = pageWindowName
   } catch {
     /* ignore */
   }
-  const SCROLL_KEY = "opencode-context-doc-scroll:" + pageKind
+  const SCROLL_KEY = "opencode-context-doc-scroll:" + scrollKind
   let savedScroll = 0
   try {
     savedScroll = Number(sessionStorage.getItem(SCROLL_KEY) || 0)
@@ -62,7 +66,7 @@
     const chips = entry.links
       .map(
         (link) =>
-          `<a class="continue-link" href="${esc(link.href)}" target="opencode-doc-chapters" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
+          `<a class="continue-link" href="${esc(link.href)}" target="${esc(link.target || "opencode-doc-module-context")}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
           `<span class="cl-num">${esc(link.chapterNum)}</span>` +
           `<span class="cl-text">${esc(link.label)}</span>` +
           `<span class="cl-arrow" aria-hidden="true">→</span>` +
@@ -177,11 +181,12 @@
   backToTop?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }))
   onScroll()
 
-  // ── chapter explorer (landing card grid / chapters page filters) ─────────
+  // ── module cards / chapter cards / module chapter filters ────────────────
   const cards = $$("[data-card]")
   const chapterDocs = $$("[data-chapter-doc]")
   const tocLinks = $$("[data-toc-chapter]")
-  const chapterBySlug = new Map(docData.chapters.map((chapter) => [chapter.slug, chapter]))
+  const chapterBySlug = new Map((docData.chapters ?? []).map((chapter) => [chapter.slug, chapter]))
+  const moduleById = new Map((docData.modules ?? []).map((item) => [item.id, item]))
   const searchInput = doc.getElementById("chapter-search")
   const searchEmpty = doc.getElementById("search-empty")
   const levelButtons = $$("[data-level-filter]")
@@ -194,6 +199,7 @@
     if (!chapter) return slug
     return [
       chapter.num,
+      chapter.moduleTitle,
       chapter.title,
       chapter.summary,
       chapter.level,
@@ -204,14 +210,16 @@
       .join(" ")
       .toLowerCase()
   }
+  const moduleSearchText = (id) => moduleById.get(id)?.searchText ?? id
 
   const applyFilters = () => {
     let visible = 0
-    const items = pageKind === "chapters" ? chapterDocs : cards
+    const items = pageKind === "module" ? chapterDocs : cards
     for (const el of items) {
-      const slug = pageKind === "chapters" ? el.dataset.chapterDoc : el.dataset.card
-      const levelOk = activeLevel === "all" || el.dataset.level === activeLevel
-      const queryOk = !searchQuery || chapterSearchText(slug).includes(searchQuery)
+      const key = pageKind === "module" ? el.dataset.chapterDoc : el.dataset.card
+      const levelOk = activeLevel === "all" || !el.dataset.level || el.dataset.level === activeLevel
+      const queryOk =
+        !searchQuery || (pageKind === "hub" ? moduleSearchText(key) : chapterSearchText(key)).includes(searchQuery)
       const show = levelOk && queryOk
       el.classList.toggle("hidden-by-filter", !show)
       if (show) visible++
@@ -246,7 +254,7 @@
   }
 
   syncActiveToc = () => {
-    if (pageKind !== "chapters" || chapterDocs.length === 0) return
+    if (pageKind !== "module" || chapterDocs.length === 0) return
     let current = null
     for (const chapter of chapterDocs) {
       if (chapter.classList.contains("hidden-by-filter")) continue
@@ -262,15 +270,19 @@
   }
 
   doc.getElementById("side-by-side-btn")?.addEventListener("click", () => {
+    const side = docData.page?.sideBySide || {
+      href: "context.html",
+      target: "opencode-doc-module-context",
+    }
     const screenW = window.screen?.availWidth || 1440
     const screenH = window.screen?.availHeight || 900
     const width = Math.min(920, Math.max(460, Math.round(screenW * 0.48)))
     const height = Math.max(560, screenH)
     const left = Math.max(0, screenW - width)
     const features = `popup=yes,width=${width},height=${height},left=${left},top=0`
-    const opened = window.open("chapters.html", PAGE_TARGETS.chapters, features)
+    const opened = window.open(side.href, side.target, features)
     if (opened) opened.focus()
-    else window.open("chapters.html", PAGE_TARGETS.chapters)
+    else window.open(side.href, side.target)
   })
 
   // ── search ───────────────────────────────────────────────────────────────
@@ -300,7 +312,7 @@
       }
       if (event.key === "Enter") {
         event.preventDefault()
-        if (pageKind === "chapters") {
+        if (pageKind === "module") {
           const first = chapterDocs.find((el) => !el.classList.contains("hidden-by-filter"))
           if (first) {
             history.pushState(null, "", "#" + first.id)
@@ -329,7 +341,7 @@
 
   // ── hash navigation + jump links ─────────────────────────────────────────
   const revealId = (id, smooth) => {
-    if (!id || id === "top" || id === "chapters-top") {
+    if (!id || id === "top" || id.endsWith("-top")) {
       window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
       return true
     }
@@ -354,7 +366,7 @@
     const href = anchor.getAttribute("href")
     if (!href || href === "#") return
     const id = decodeURIComponent(href.slice(1))
-    if (id === "top" || id === "chapters-top" || doc.getElementById(id)) {
+    if (id === "top" || id.endsWith("-top") || doc.getElementById(id)) {
       event.preventDefault()
       history.pushState(null, "", href)
       revealId(id, true)
@@ -858,7 +870,8 @@
     const container = $('[data-widget="scenarios"]')
     if (!container) return
     const items = []
-    for (const chapter of docData.chapters) {
+    for (const chapter of docData.chapters ?? []) {
+      if (chapter.module && chapter.module !== "context") continue
       for (const question of chapter.questions ?? []) items.push({ question, chapter })
     }
     if (items.length === 0) {
@@ -867,12 +880,12 @@
     }
     const visible = 6
     container.innerHTML =
-      `<div class="widget-note">点击展开对应章节 · 共 ${items.length} 个问题</div>` +
+      `<div class="widget-note">点击在上下文模块页打开对应章节 · 共 ${items.length} 个问题</div>` +
       `<div class="scenario-grid">` +
       items
         .map(
           (item, index) =>
-            `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="chapters.html#ch-${esc(item.chapter.slug)}" target="opencode-doc-chapters">` +
+            `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="${esc(item.chapter.page || "context.html")}#ch-${esc(item.chapter.slug)}" target="${esc(item.chapter.target || "opencode-doc-module-context")}">` +
             `<span class="scenario-q">${esc(item.question)}</span>` +
             `<span class="scenario-ch"><span class="card-num">${esc(item.chapter.num)}</span>` +
             `<span class="level-badge lv-${lvClass(item.chapter.level)}">${esc(item.chapter.level)}</span>` +

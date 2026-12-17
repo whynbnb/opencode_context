@@ -1,0 +1,104 @@
+---
+level: 入门
+minutes: 6
+summary: Agent 的字段、内置角色、配置加载与选择规则。
+tags: [Agent, 配置, 权限, 模型]
+questions:
+  - 一个 Agent 由哪些字段定义？
+  - 内置的 build / general / explore 有什么区别？
+  - 自定义 Agent 的 Markdown 文件放在哪里、怎么合并？
+---
+# Agent 模型：字段、内置角色与加载
+
+> 对应源码：`packages/schema/src/agent.ts`、`packages/core/src/agent.ts`、`plugin/agent.ts`、`config/plugin/agent.ts`、`session/context.ts`（agent 的指令与工具过滤）
+
+Agent 是 OpenCode 里"一次会话如何思考与行动"的配置单元：它同时决定系统提示、指令增量、模型、工具权限与可调用哪些子代理。运行时所有 Agent 都放在 `Agent.Service` 的状态里，可被配置与插件 `transform`，并可热重载。
+
+## 1. `Agent.Info` 的字段
+
+```ts
+type Agent.Info = {
+  id: Agent.ID
+  name: string
+  model?: Model.Ref              // "provider/model#variant"
+  request: {                     // 请求覆盖：settings / headers / body
+    settings: Provider.Settings
+    headers: Record<string, string>
+    body: Record<string, unknown>
+  }
+  system?: string                // 替换默认系统提示的一部分（按 agent 选择）
+  instructions?: string | { selected: string; unselected: string }
+  description?: string           // 给父代理/用户看的说明
+  mode: "subagent" | "primary" | "all"
+  hidden: boolean
+  color?: string
+  steps?: number                 // 该 agent 单次执行的步数上限
+  permissions: Permission.Ruleset
+}
+```
+
+- **`mode`**：`primary` 只能作为主会话代理；`subagent` 只能被 `subagent` 工具/子会话使用；`all` 两者皆可。选择列表会过滤掉 `subagent` 与 `hidden`。
+- **`system` vs `instructions`**：`system` 是该 agent 自己的系统提示片段；`instructions` 追加在默认提示之上并随"当前选中 agent"以指令增量方式出现/消失（字符串形式会在切换离开时收到一条停止生效的更新；`{ selected, unselected }` 形式则原样发送两段文本）。
+- **`permissions`**：有序规则集（`{ action, resource, effect }`，`effect` 为 `allow | ask | deny`）。运行时评估是 last-match-wins：后加载/更具体的规则覆盖前面的；会话级权限再叠加在 agent 权限之上（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
+- **`request`**：对 provider 请求做覆盖（请求头、请求体与 `Provider.Settings`），由 `ModelResolver` 在构造模型时合并。
+
+## 2. 内置 Agent
+
+`plugin/agent.ts` 在启动时注册内置角色（可被配置覆盖）：
+
+| ID | mode | 关键特征 |
+| --- | --- | --- |
+| `build` | primary | 默认代理（`Agent.defaultID`）；名称 "Build"；公开 `question` 工具的 `allow` |
+| `general` | subagent | 通用多步任务/并行研究；`question` 被 `deny` |
+| `explore` | subagent | 只读搜索专家，专属 `PROMPT_EXPLORE`；权限先 `* deny` 再逐项允许 `read / grep / glob / shell / webfetch / websearch`，`subagent` 为 `deny`，`.env*` 读取为 `ask`；`full_codemode` 开启时额外允许 `execute` |
+| `compaction` | primary + hidden | 总结式压缩请求使用的隐藏代理 |
+| `title` | primary + hidden | 用首个用户消息/近期对话生成会话标题；权限全 `deny` |
+| `summary` | primary + hidden | 生成会话变更摘要（PR 描述风格）；权限全 `deny` |
+
+`Agent.default(id)` 给出通用默认值：`mode: "primary"`、`permissions` 允许 `*`，但读取 `*.env` 与 `*.env.*` 需 `ask`（`*.env.example` 允许）。所以新建自定义 agent 默认是"能做事，但读敏感环境文件要确认"。
+
+## 3. 默认 Agent 的选择
+
+`Agent.Service` 的 `select` / `resolve` 按以下顺序选默认：
+
+```text
+configured default_agent（且可选）
+  → 内置 build（且可选）
+  → 第一个 mode != "subagent" 且 hidden == false 的 agent
+```
+
+`list()` 返回的顺序会把选中的默认 agent 排在最前（UI 下拉框直接使用）。会话创建时可以显式指定 agent 并写入 `session_v2.agent`；之后 `switchAgent` 会发 `session.agent.selected` 事件并更新投影（见 [事件流与投影](open:session-01-event-store)）。
+
+## 4. 配置与 Markdown 加载
+
+`config/plugin/agent.ts` 监听配置变更并重载 `Agent.Service`，来源有三类：
+
+1. **`opencode.json` / `opencode.jsonc` 的 `agents` 字段**（`ConfigAgent.Info`）：键是 agent ID，`disabled: true` 会移除内置或先前定义的 agent；其余字段浅合并到现有定义上；`model` 支持 `{ providerID, model, variant? }`。
+2. **目录扫描**：配置目录（`.opencode/` 等）下的 `agent/`、`agents/`、`mode/`、`modes/` 中的 Markdown 文件（`{agent,agents}/**/*.md`、`{mode,modes}/**/*.md`）。文件名为 agent ID（去掉目录前缀和 `.md`），frontmatter 可写 `description`、`mode`、`model`、`variant`、`system`、`permissions`、`steps` 等；不支持的字段只记警告，不影响启动。
+3. **全局 `permissions`**：配置顶层的 `permissions` 会追加到每个 agent 的权限列表末尾（对配置新增的 agent 也会先继承一次），等价于"所有 agent 额外共享的规则"；路径类 action（`read` / `edit` / `external_directory`）的资源中的 `~` / `$HOME` 会按当前用户 home 展开，shell 规则保持原文。
+
+```text
+加载顺序（后者覆盖/追加）：
+  内置 plugin 定义的 agent
+  → 配置文档（从低优先级到高优先级逐份）
+     · agents 字段与 Markdown 文件
+     · 顶层 permissions 追加到所有 agent
+  → 插件 transform 编辑（editor.update / remove / list）
+```
+
+所有修改都发生在 `State.transform` 的编辑回调里；配置观察器 `ConfigEntryObserver` 在文件变化时触发 `ctx.agent.reload()`，UI 收到 `agent.updated` 事件后刷新列表。
+
+## 5. Agent 如何影响上下文
+
+在请求装配阶段（`session/context.ts`）：
+
+- **系统提示**：默认提示 + `agent.system` 片段按模板拼装；`agent.instructions` 作为 `core/agent` 指令源纳入指令系统，选中/取消选中通过增量通知模型（见 [指令系统](open:05-instructions)）。
+- **工具快照**：`Tool.snapshot(policy, options)` 以当前 agent 与会话的有效权限过滤工具；`subagent` 工具描述末尾附带可用子代理清单；达到子代理深度上限时工具被隐藏；Code Mode 开启时按 `full_codemode` 与模型策略裁剪（如 GPT-5+ 隐藏 `patch` 改暴露 `edit/write`，反之亦然）。
+- **模型与参数**：解析顺序为 会话显式模型 → agent 配置的 `model` → 默认模型；`agent.request` 的 headers/body/settings 在与 provider 设置合并后传入 `ModelResolver`。
+- **步数**：`agent.steps` 限制单次执行的步数预算，`build` 等默认不限制由全局逻辑控制。
+
+## 6. 与相邻模块的关系
+
+- **模型与 Provider**：agent 的 `model` 只是一个 `Model.Ref`，真正的可用性、变体与认证由 [Provider 与模型解析](open:model-01-providers-models-auth) 决定。
+- **工具与权限**：agent 的 `permissions` 是权限策略的 base 层，叠加会话权限与保存的授权后才得出最终 `allow / ask / deny`。
+- **子代理与技能**：`subagent` / `general` / `explore` 只是普通 agent 的一种用法；派发、深度与回报机制见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent)。

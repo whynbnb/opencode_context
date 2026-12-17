@@ -19,11 +19,21 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
-const OUTPUT_FILE = path.join(ROOT, "docs", "index.html")
-const CHAPTERS_FILE = path.join(ROOT, "docs", "chapters.html")
+const DOCS_DIR = path.join(ROOT, "docs")
+const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
+const DEMO_FILE = path.join(DOCS_DIR, "demo.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
 const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
+const WINDOW_HUB = "opencode-doc-hub"
+const WINDOW_DEMO = "opencode-doc-demo"
+const windowForModule = (id) => `opencode-doc-module-${id}`
+const targetForPage = (file) => {
+  if (file === "index.html") return WINDOW_HUB
+  if (file === "demo.html") return WINDOW_DEMO
+  const match = /^([a-z0-9-]+)\.html$/.exec(file)
+  return match ? windowForModule(match[1]) : ""
+}
 
 class BuildError extends Error {
   constructor(file, line, message) {
@@ -101,11 +111,9 @@ function inline(text) {
     const external = /^https?:\/\//.test(url)
     const hash = url.startsWith("#")
     const cls = hash ? ' class="jump-link"' : ""
-    const crossTarget = url.startsWith("chapters.html#")
-      ? ' target="opencode-doc-chapters"'
-      : url.startsWith("index.html#")
-        ? ' target="opencode-doc-demo"'
-        : ""
+    const pageFile = url.split("#")[0]
+    const pageTarget = targetForPage(pageFile)
+    const crossTarget = !external && pageTarget ? ` target="${pageTarget}"` : ""
     return keep(
       `<a href="${url}"${cls}${external ? ' target="_blank" rel="noopener"' : crossTarget}>${label}</a>`,
     )
@@ -239,7 +247,8 @@ function previewFromHtml(html) {
 
 function parseChapter(file, raw, options = {}) {
   const landing = options.landing === true
-  const chapterSlug = path.basename(file, ".md")
+  const demo = options.demo === true
+  const chapterSlug = options.slug ?? path.basename(file, ".md")
   const { meta, lines } = parseFrontMatter(file, raw)
   const usedIds = new Set()
   const toc = []
@@ -291,11 +300,11 @@ function parseChapter(file, raw, options = {}) {
     const line = lines[index]
     const lineNumber = index + 1
 
-    // widget directive (landing only)
+    // widget directive (demo layout only)
     const widget = WIDGET_RE.exec(line)
     if (widget) {
       flushParagraph()
-      if (!landing) throw new BuildError(file, lineNumber, ":::widget is only supported on the landing page")
+      if (!demo) throw new BuildError(file, lineNumber, ":::widget is only supported in the demo layout")
       const name = widget[1]
       if (!WIDGETS.has(name)) throw new BuildError(file, lineNumber, `unknown widget: ${name}`)
       append(
@@ -345,7 +354,7 @@ function parseChapter(file, raw, options = {}) {
       flushParagraph()
       const rawLevel = heading[1].length
       const text = heading[2].trim()
-      if (rawLevel === 2 && !landing) {
+      if (rawLevel === 2 && !landing && !demo) {
         flushParagraph()
         const id = headingId(text)
         toc.push({ id, text, level: 2 })
@@ -530,28 +539,35 @@ function parseChapter(file, raw, options = {}) {
   return {
     file: path.basename(file),
     slug: chapterSlug,
+    module: options.module ?? null,
     title,
     meta,
     toc,
     landing,
+    demo,
     leadHtml: leadHtml.trim(),
     sections,
-    html: landing ? leadHtml : undefined,
+    html: landing || demo ? leadHtml : undefined,
   }
 }
 
 // ───────────────────────────────────────────────────────── open: links ──
 
 function resolveOpenLinks(file, text, chapters, options = {}) {
-  const base = options.external ? "chapters.html" : ""
-  return text.replace(/\]\(open:([a-z0-9-]+)(?:\|([^)]+))?\)/g, (match, slug, heading, offset) => {
+  const sourceModule = options.sourceModule ?? null
+  const landing = options.landing === true
+  return text.replace(/\]\(open:([a-z0-9-]+)(?:\|([^)]+))?\)/g, (match, slug, heading) => {
     const chapter = chapters.find((item) => item.slug === slug)
     if (!chapter) throw new BuildError(file, 0, `open link targets unknown chapter: ${slug}`)
-    if (!heading) return `](${base}#ch-${chapter.slug})`
-    const target = heading.trim()
-    const hit = chapter.toc.find((item) => inlineToText(item.text).includes(target))
-    if (!hit) throw new BuildError(file, 0, `open link heading not found in ${slug}: ${target}`)
-    return `](${base}#${hit.id})`
+    let anchor = `ch-${chapter.slug}`
+    if (heading) {
+      const target = heading.trim()
+      const hit = chapter.toc.find((item) => inlineToText(item.text).includes(target))
+      if (!hit) throw new BuildError(file, 0, `open link heading not found in ${slug}: ${target}`)
+      anchor = hit.id
+    }
+    const samePage = !landing && chapter.module === sourceModule
+    return `](${samePage ? "" : `${chapter.module}.html`}#${anchor})`
   })
 }
 
@@ -609,14 +625,16 @@ function loadContinueLinks(chapters) {
       seenAnchors.add(anchor)
       const sectionText = hit ? inlineToText(inline(hit.text)) : ""
       const link = {
-        href: `chapters.html#${anchor}`,
+        href: `${chapter.module}.html#${anchor}`,
+        target: windowForModule(chapter.module),
         anchor,
         label:
           typeof target.label === "string" && target.label.trim()
             ? target.label.trim()
             : sectionText || chapter.title,
         chapter: chapter.slug,
-        chapterNum: String(chapterIndex + 1).padStart(2, "0"),
+        module: chapter.module,
+        chapterNum: String(chapters.filter((item) => item.module === chapter.module).indexOf(chapter) + 1).padStart(2, "0"),
         chapterTitle: chapter.title,
         chapterLevel: chapter.meta.level ?? "进阶",
         section: sectionText,
@@ -624,7 +642,7 @@ function loadContinueLinks(chapters) {
       links.push(link)
       const refs = refsByAnchor.get(anchor) ?? []
       if (!refs.some((ref) => ref.sourceId === sourceId)) {
-        refs.push({ sourceId, label, widget, href: `index.html#widget-${widget}` })
+        refs.push({ sourceId, label, widget, href: `demo.html#widget-${widget}`, target: WINDOW_DEMO })
         refsByAnchor.set(anchor, refs)
       }
     }
@@ -647,7 +665,7 @@ function applyContinueBacklinks(chapters, refsByAnchor) {
       const links = Array.from(matched.values())
         .map(
           (ref) =>
-            `<a href="${ref.href}" target="opencode-doc-demo" title="回到演示页：${escapeHtml(ref.label)}">${escapeHtml(ref.label)}</a>`,
+            `<a href="${ref.href}" target="${ref.target}" title="回到演示页：${escapeHtml(ref.label)}">${escapeHtml(ref.label)}</a>`,
         )
         .join("")
       section.html += `<div class="continue-from"><span class="continue-from-label">演示里提到</span>${links}</div>\n`
@@ -666,175 +684,289 @@ function levelClass(level) {
 function buildPages() {
   if (!fs.existsSync(CONFIG_FILE)) throw new BuildError("doc.config.json", 0, "missing config")
   const config = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"))
-  const files = fs
-    .readdirSync(CONTENT_DIR)
-    .filter((name) => name.endsWith(".md"))
-    .sort()
-  if (files.length === 0) throw new BuildError("content", 0, "no markdown chapters found")
+  const rawModules = config.modules
+  if (!Array.isArray(rawModules) || rawModules.length === 0)
+    throw new BuildError("doc.config.json", 0, "expected a non-empty `modules` array")
 
-  files.forEach((name, position) => {
-    const match = /^(\d{2})-[a-z0-9-]+\.md$/.exec(name)
-    if (!match) throw new BuildError(`content/${name}`, 0, "chapter file must match NN-name.md")
-    if (Number(match[1]) !== position)
-      throw new BuildError(`content/${name}`, 0, `chapter number must be ${String(position).padStart(2, "0")}`)
+  const seenModuleIds = new Set()
+  const moduleIds = new Set()
+  for (const [index, item] of rawModules.entries()) {
+    if (!item || typeof item.id !== "string" || !/^[a-z0-9-]+$/.test(item.id))
+      throw new BuildError("doc.config.json", 0, `modules[${index}] needs a lowercase id`)
+    if (seenModuleIds.has(item.id)) throw new BuildError("doc.config.json", 0, `duplicate module id: ${item.id}`)
+    if (typeof item.title !== "string" || !item.title.trim())
+      throw new BuildError("doc.config.json", 0, `module ${item.id} needs a title`)
+    seenModuleIds.add(item.id)
+    moduleIds.add(item.id)
+  }
+  for (const item of rawModules) {
+    for (const rel of item.relations ?? []) {
+      if (!moduleIds.has(rel.module))
+        throw new BuildError("doc.config.json", 0, `module ${item.id} relates to unknown module: ${rel.module}`)
+      if (rel.module === item.id)
+        throw new BuildError("doc.config.json", 0, `module ${item.id} cannot relate to itself`)
+    }
+  }
+  const demoModules = rawModules.filter((item) => item.demo)
+  if (demoModules.length > 1) throw new BuildError("doc.config.json", 0, "at most one module may declare `demo`")
+  if (demoModules.length === 1 && !fs.existsSync(path.join(CONTENT_DIR, "00-demo.md")))
+    throw new BuildError("doc.config.json", 0, "a module declares `demo` but content/00-demo.md is missing")
+
+  const modules = rawModules.map((item, index) => {
+    const dir = path.join(CONTENT_DIR, item.id)
+    const entries = fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []
+    const files = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .map((entry) => entry.name)
+      .sort()
+    if (files.length === 0) throw new BuildError(`content/${item.id}`, 0, "module needs at least one NN-name.md chapter")
+    files.forEach((name, position) => {
+      const match = /^(\d{2})-[a-z0-9-]+\.md$/.exec(name)
+      if (!match) throw new BuildError(`content/${item.id}/${name}`, 0, "chapter file must match NN-name.md")
+      if (Number(match[1]) !== position + 1)
+        throw new BuildError(`content/${item.id}/${name}`, 0, `chapter number must be ${String(position + 1).padStart(2, "0")}`)
+    })
+    return {
+      ...item,
+      kind: item.kind === "meta" ? "meta" : "tech",
+      order: index,
+      dir,
+      files,
+      chapters: [],
+      minutes: 0,
+      num: "",
+    }
   })
 
-  const rawFiles = files.map((name) => ({ name, raw: fs.readFileSync(path.join(CONTENT_DIR, name), "utf8") }))
+  // Root markdown: exactly a hub landing (00-start.md) and a demo landing (00-demo.md).
+  const rootEntries = fs.readdirSync(CONTENT_DIR, { withFileTypes: true })
+  const rootMarkdown = rootEntries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => entry.name)
+    .sort()
+  for (const name of rootMarkdown) {
+    if (name !== "00-start.md" && name !== "00-demo.md")
+      throw new BuildError(`content/${name}`, 0, "root markdown is limited to 00-start.md and 00-demo.md; move chapters into a module folder")
+  }
+  for (const entry of rootEntries) {
+    if (entry.isDirectory() && !moduleIds.has(entry.name))
+      throw new BuildError(`content/${entry.name}`, 0, "directory is not declared in doc.config.json `modules`")
+  }
+  if (!rootMarkdown.includes("00-start.md")) throw new BuildError("content/00-start.md", 0, "missing hub landing")
+  if (!rootMarkdown.includes("00-demo.md")) throw new BuildError("content/00-demo.md", 0, "missing demo landing")
 
-  // First pass: parse deep chapters to build the heading index for `open:` links.
-  const draftChapters = rawFiles
-    .map(({ name, raw }) => ({ name, raw, meta: parseFrontMatter(name, raw).meta }))
-    .filter((item) => item.meta.layout !== "landing")
-    .map(({ name, raw }) => parseChapter(name, raw))
-
-  const landings = rawFiles
-    .map(({ name, raw }) => ({ name, raw, meta: parseFrontMatter(name, raw).meta }))
-    .filter((item) => item.meta.layout === "landing")
-  if (landings.length !== 1) throw new BuildError("content", 0, "exactly one chapter must declare `layout: landing`")
-  if (!landings[0].name.startsWith("00-")) throw new BuildError(`content/${landings[0].name}`, 0, "landing must be 00-*.md")
-
-  const landingRaw = resolveOpenLinks(landings[0].name, landings[0].raw, draftChapters, { external: true })
-  const landing = parseChapter(landings[0].name, landingRaw, { landing: true })
-
-  const chapters = rawFiles
-    .filter(({ name }) => name !== landings[0].name)
-    .map(({ name, raw }) => parseChapter(name, resolveOpenLinks(name, raw, draftChapters)))
-
-  const continueRegistry = loadContinueLinks(chapters)
-  applyContinueBacklinks(chapters, continueRegistry.refsByAnchor)
-
-  // ── chapter metadata, cards (landing) and expanded chapters (chapters.html) ──
-  const levelCounts = new Map()
-  for (const chapter of chapters) {
-    const level = chapter.meta.level ?? "进阶"
-    levelCounts.set(level, (levelCounts.get(level) ?? 0) + 1)
+  // First pass: parse every chapter to build the global heading index for `open:` links.
+  const slugOf = (moduleId, fileName) => {
+    const base = fileName.replace(/\.md$/, "")
+    return moduleId === "context" ? base : `${moduleId}-${base}`
+  }
+  const draftChapters = []
+  const seenSlugs = new Set()
+  for (const module of modules) {
+    for (const name of module.files) {
+      const file = `${module.id}/${name}`
+      const raw = fs.readFileSync(path.join(module.dir, name), "utf8")
+      const meta = parseFrontMatter(file, raw).meta
+      if (meta.layout) throw new BuildError(`content/${file}`, 0, "module chapters must not declare `layout`")
+      const slug = slugOf(module.id, name)
+      if (seenSlugs.has(slug)) throw new BuildError(`content/${file}`, 0, `duplicate chapter slug: ${slug}`)
+      seenSlugs.add(slug)
+      draftChapters.push(parseChapter(file, raw, { slug, module: module.id }))
+    }
   }
 
-  const filterChips = [
-    ["all", "全部", chapters.length],
-    ...Array.from(levelCounts.entries()).map(([level, count]) => [level, level, count]),
-  ]
-    .map(
-      ([value, label, count], index) =>
-        `<button class="filter-chip${index === 0 ? " active" : ""}" type="button" data-level-filter="${escapeHtml(value)}">${escapeHtml(label)} <span>${count}</span></button>`,
-    )
-    .join("")
+  const landingFile = "00-start.md"
+  const landingRaw = fs.readFileSync(path.join(CONTENT_DIR, landingFile), "utf8")
+  const landingMeta = parseFrontMatter(landingFile, landingRaw).meta
+  if (landingMeta.layout !== "landing") throw new BuildError("content/00-start.md", 0, "must declare `layout: landing`")
+  const landing = parseChapter(
+    landingFile,
+    resolveOpenLinks(landingFile, landingRaw, draftChapters, { landing: true }),
+    { landing: true },
+  )
 
-  const cardsHtml = chapters
-    .map((chapter, position) => {
-      const num = String(position + 1).padStart(2, "0")
-      const level = chapter.meta.level ?? "进阶"
-      const minutes = chapter.meta.minutes ?? 5
-      const tags = chapter.meta.tags ?? []
-      return (
-        `<a class="chapter-card" href="chapters.html#ch-${chapter.slug}" target="opencode-doc-chapters" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="在新页面打开章节：${escapeHtml(chapter.title)}">` +
-        `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
-        `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
-        `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
-        `<div class="card-foot"><span class="card-tags">${tags.slice(0, 3).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">打开 <span aria-hidden="true">↗</span></span></div>` +
-        `</a>`
+  const demoFile = "00-demo.md"
+  const demoRaw = fs.readFileSync(path.join(CONTENT_DIR, demoFile), "utf8")
+  const demoMeta = parseFrontMatter(demoFile, demoRaw).meta
+  if (demoMeta.layout !== "demo") throw new BuildError("content/00-demo.md", 0, "must declare `layout: demo`")
+  const demo = parseChapter(
+    demoFile,
+    resolveOpenLinks(demoFile, demoRaw, draftChapters, { landing: true }),
+    { demo: true },
+  )
+
+  // Final pass: parse chapters again with module-aware `open:` links resolved.
+  for (const module of modules) {
+    module.chapters = module.files.map((name) => {
+      const file = `${module.id}/${name}`
+      const raw = fs.readFileSync(path.join(module.dir, name), "utf8")
+      const slug = slugOf(module.id, name)
+      return parseChapter(
+        file,
+        resolveOpenLinks(file, raw, draftChapters, { sourceModule: module.id }),
+        { slug, module: module.id },
       )
     })
-    .join("\n")
-
-  const tocHtml = chapters
-    .map((chapter, position) => {
-      const num = String(position + 1).padStart(2, "0")
-      const level = chapter.meta.level ?? "进阶"
-      return (
-        `<a class="toc-chapter" href="#ch-${chapter.slug}" data-toc-chapter="${chapter.slug}" data-level="${escapeHtml(level)}">` +
-        `<span class="toc-num">${num}</span>` +
-        `<span class="toc-label">${escapeHtml(chapter.title)}</span>` +
-        `</a>`
-      )
-    })
-    .join("\n")
-
-  const chaptersHtml = chapters
-    .map((chapter, position) => {
-      const num = String(position + 1).padStart(2, "0")
-      const level = chapter.meta.level ?? "进阶"
-      const minutes = chapter.meta.minutes ?? 5
-      const tags = chapter.meta.tags ?? []
-      const questions = chapter.meta.questions ?? []
-
-      const sectionsHtml = chapter.sections
-        .map((section, index) => {
-          return (
-            `<section class="doc-section" id="${section.id}">` +
-            `<h3 class="doc-section-title">` +
-            `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
-            `<span class="sec-title">${inline(section.text)}</span>` +
-            `<a class="anchor" href="#${section.id}" aria-hidden="true" tabindex="-1">#</a>` +
-            `</h3>` +
-            `<div class="section-body">${section.html}</div>` +
-            `</section>`
-          )
-        })
-        .join("\n")
-
-      return (
-        `<article class="chapter-doc" id="ch-${chapter.slug}" data-chapter-doc="${chapter.slug}" data-level="${escapeHtml(level)}">` +
-        `<header class="chapter-doc-head">` +
-        `<div class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="chapter-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
-        `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
-        `<p class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
-        `<div class="chapter-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
-        `</header>` +
-        (chapter.leadHtml ? `<div class="chapter-lead chapter-lead-open">${chapter.leadHtml}</div>` : "") +
-        (questions.length
-          ? `<div class="chapter-questions-box chapter-questions-open"><div class="cq-head"><span class="cq-label">本章回答</span>${questions.length} 个问题</div><ul>${questions
-              .map((q) => `<li>${escapeHtml(q)}</li>`)
-              .join("")}</ul></div>`
-          : "") +
-        `<div class="doc-sections">${sectionsHtml}</div>` +
-        `</article>`
-      )
-    })
-    .join("\n")
-
-  const explorerHtml =
-    `<section class="explorer" id="chapters">\n` +
-    `<div class="explorer-head">\n` +
-    `<div><div class="eyebrow">Deep dives</div><h2 class="explorer-title">深入章节</h2>` +
-    `<p class="explorer-desc">共 ${chapters.length} 章 · 约 ${chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)} 分钟 · 独立页面全部展开，不再折叠</p></div>\n` +
-    `<div class="explorer-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
-    `<a class="btn btn-primary btn-small" href="chapters.html" target="opencode-doc-chapters" id="open-chapters-btn">打开深入章节 <span aria-hidden="true">↗</span></a>` +
-    `<button class="ghost-btn" type="button" id="side-by-side-btn" title="在右侧新窗口打开深入章节，可与演示页并排">并排阅读</button></div>\n` +
-    `</div>\n` +
-    `<div class="chapter-grid" id="chapter-grid">\n${cardsHtml}\n</div>\n` +
-    `<p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
-    `<p class="explorer-note">点击卡片或演示里的「继续看」，会在同一个新页面里定位到对应章节 / 小节；两个页面并排摆放、来回切换时各自保留阅读位置。</p>\n` +
-    `</section>`
-
-  const docData = {
-    chapters: chapters.map((chapter, position) => ({
-      num: String(position + 1).padStart(2, "0"),
-      slug: chapter.slug,
-      id: `ch-${chapter.slug}`,
-      title: chapter.title,
-      level: chapter.meta.level ?? "进阶",
-      minutes: chapter.meta.minutes ?? 5,
-      tags: chapter.meta.tags ?? [],
-      summary: chapter.meta.summary ?? "",
-      questions: chapter.meta.questions ?? [],
-      toc: chapter.toc.map((item) => ({ id: item.id, text: inlineToText(item.text), level: item.level })),
-    })),
-    continueLinks: continueRegistry.bySource,
+    module.minutes = module.chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)
   }
+  let techIndex = 0
+  for (const module of modules) {
+    if (module.kind === "meta") module.num = "M"
+    else {
+      techIndex++
+      module.num = String(techIndex).padStart(2, "0")
+    }
+  }
+  const allChapters = modules.flatMap((module) => module.chapters)
+  const demoModule = modules.find((module) => module.demo) ?? null
+  const metaModule = modules.find((module) => module.kind === "meta") ?? null
+  const techModules = modules.filter((module) => module.kind === "tech")
+  const moduleById = new Map(modules.map((module) => [module.id, module]))
+
+  const continueRegistry = loadContinueLinks(allChapters)
+  applyContinueBacklinks(allChapters, continueRegistry.refsByAnchor)
 
   const source = config.source ?? {}
   const title = escapeHtml(config.title)
   const description = escapeHtml(config.description ?? "")
-  const landingMeta = landing.meta ?? {}
-  const tagline = escapeHtml(landingMeta.tagline ?? config.description ?? "")
-  const totalMinutes = chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)
   const generatedNote = `基于 OpenCode ${escapeHtml(source.version ?? "")} (${escapeHtml(String(source.commit ?? "").slice(0, 10))}) 源码整理 · 仅覆盖 2.0+ 架构`
-  const docDataScript = `<script id="doc-data" type="application/json">${JSON.stringify(docData).replace(/</g, "\\u003c")}</script>`
+
+  const moduleDto = (module) => ({
+    id: module.id,
+    num: module.num,
+    kind: module.kind,
+    title: module.title,
+    eyebrow: module.eyebrow ?? "",
+    tagline: module.tagline ?? "",
+    description: module.description ?? "",
+    tags: module.tags ?? [],
+    page: `${module.id}.html`,
+    target: windowForModule(module.id),
+    demo: module.demo ?? null,
+    chapterCount: module.chapters.length,
+    minutes: module.minutes,
+    chapterSlugs: module.chapters.map((chapter) => chapter.slug),
+    relations: (module.relations ?? []).map((rel) => ({
+      module: rel.module,
+      title: moduleById.get(rel.module)?.title ?? rel.module,
+      note: rel.note ?? "",
+    })),
+    searchText: [
+      module.num,
+      module.title,
+      module.tagline ?? "",
+      module.description ?? "",
+      ...(module.tags ?? []),
+      ...module.chapters.flatMap((chapter) => [
+        chapter.title,
+        chapter.meta.summary ?? "",
+        ...(chapter.meta.tags ?? []),
+        ...(chapter.meta.questions ?? []),
+        ...chapter.toc.map((item) => inlineToText(item.text)),
+      ]),
+    ]
+      .join(" ")
+      .toLowerCase(),
+  })
+  const chapterDto = (chapter, position, module) => ({
+    num: String(position + 1).padStart(2, "0"),
+    slug: chapter.slug,
+    id: `ch-${chapter.slug}`,
+    module: module.id,
+    moduleTitle: module.title,
+    moduleNum: module.num,
+    page: `${module.id}.html`,
+    target: windowForModule(module.id),
+    title: chapter.title,
+    level: chapter.meta.level ?? "进阶",
+    minutes: chapter.meta.minutes ?? 5,
+    tags: chapter.meta.tags ?? [],
+    summary: chapter.meta.summary ?? "",
+    questions: chapter.meta.questions ?? [],
+    toc: chapter.toc.map((item) => ({ id: item.id, text: inlineToText(item.text), level: item.level })),
+  })
+  const modulesData = modules.map(moduleDto)
+  const chaptersData = modules.flatMap((module) => module.chapters.map((chapter, position) => chapterDto(chapter, position, module)))
+  const moduleDataById = new Map(modulesData.map((item) => [item.id, item]))
+
+  const filterChipsHtml = (chapters) => {
+    const levelCounts = new Map()
+    for (const chapter of chapters) {
+      const level = chapter.meta.level ?? "进阶"
+      levelCounts.set(level, (levelCounts.get(level) ?? 0) + 1)
+    }
+    return [
+      ["all", "全部", chapters.length],
+      ...Array.from(levelCounts.entries()).map(([level, count]) => [level, level, count]),
+    ]
+      .map(
+        ([value, label, count], index) =>
+          `<button class="filter-chip${index === 0 ? " active" : ""}" type="button" data-level-filter="${escapeHtml(value)}">${escapeHtml(label)} <span>${count}</span></button>`,
+      )
+      .join("")
+  }
+
+  const renderChapterDoc = (chapter, position) => {
+    const num = String(position + 1).padStart(2, "0")
+    const level = chapter.meta.level ?? "进阶"
+    const minutes = chapter.meta.minutes ?? 5
+    const tags = chapter.meta.tags ?? []
+    const questions = chapter.meta.questions ?? []
+    const sectionsHtml = chapter.sections
+      .map((section, index) => {
+        return (
+          `<section class="doc-section" id="${section.id}">` +
+          `<h3 class="doc-section-title">` +
+          `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
+          `<span class="sec-title">${inline(section.text)}</span>` +
+          `<a class="anchor" href="#${section.id}" aria-hidden="true" tabindex="-1">#</a>` +
+          `</h3>` +
+          `<div class="section-body">${section.html}</div>` +
+          `</section>`
+        )
+      })
+      .join("\n")
+    return (
+      `<article class="chapter-doc" id="ch-${chapter.slug}" data-chapter-doc="${chapter.slug}" data-level="${escapeHtml(level)}">` +
+      `<header class="chapter-doc-head">` +
+      `<div class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="chapter-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
+      `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
+      `<p class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
+      `<div class="chapter-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
+      `</header>` +
+      (chapter.leadHtml ? `<div class="chapter-lead chapter-lead-open">${chapter.leadHtml}</div>` : "") +
+      (questions.length
+        ? `<div class="chapter-questions-box chapter-questions-open"><div class="cq-head"><span class="cq-label">本章回答</span>${questions.length} 个问题</div><ul>${questions
+            .map((q) => `<li>${escapeHtml(q)}</li>`)
+            .join("")}</ul></div>`
+        : "") +
+      `<div class="doc-sections">${sectionsHtml}</div>` +
+      `</article>`
+    )
+  }
+
+  const renderChapterCards = (chapters, module) =>
+    chapters
+      .map((chapter, position) => {
+        const num = String(position + 1).padStart(2, "0")
+        const level = chapter.meta.level ?? "进阶"
+        const minutes = chapter.meta.minutes ?? 5
+        const tags = chapter.meta.tags ?? []
+        return (
+          `<a class="chapter-card" href="${module.id}.html#ch-${chapter.slug}" target="${windowForModule(module.id)}" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="打开章节：${escapeHtml(chapter.title)}">` +
+          `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
+          `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
+          `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
+          `<div class="card-foot"><span class="card-tags">${tags.slice(0, 3).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">打开 <span aria-hidden="true">↗</span></span></div>` +
+          `</a>`
+        )
+      })
+      .join("\n")
+
   const topbarActions =
     `<div class="topbar-actions">` +
     `<div class="search-box">` +
-    `<input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" autocomplete="off" aria-label="搜索章节">` +
+    `<input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" autocomplete="off" aria-label="搜索">` +
     `<kbd>/</kbd>` +
     `</div>` +
     `<button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题" title="切换浅色/深色主题">◐</button>` +
@@ -844,108 +976,323 @@ function buildPages() {
     `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<meta name="description" content="${description}">\n<title>${pageTitle}</title>\n` +
     `<link rel="stylesheet" href="../site/style.css">\n<script defer src="../site/app.js"></script>\n</head>\n`
+  const docDataScript = (page) =>
+    `<script id="doc-data" type="application/json">${JSON.stringify({
+      page,
+      chapters: chaptersData,
+      modules: modulesData,
+      continueLinks: continueRegistry.bySource,
+    }).replace(/</g, "\\u003c")}</script>`
+  const footerHtml = (bodyLine) =>
+    `  <footer class="page-footer">\n` +
+    `    <div class="footer-rule"></div>\n` +
+    `    <p>${generatedNote}</p>\n` +
+    `    <p>${bodyLine}</p>\n` +
+    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "3.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
+    `  </footer>\n`
 
-  const landingPage =
+  const totalMinutesAll = modules.reduce((sum, module) => sum + module.minutes, 0)
+  const totalChaptersAll = allChapters.length
+
+  // ── hub page (index.html) ──────────────────────────────────────────────
+  const renderModuleCard = (module) => {
+    const dto = moduleDataById.get(module.id)
+    const shown = module.chapters.slice(0, 4)
+    const rest = module.chapters.length - shown.length
+    const chapterItems = shown
+      .map(
+        (chapter, index) =>
+          `<li><span class="mc-num">${String(index + 1).padStart(2, "0")}</span><span class="mc-title">${escapeHtml(chapter.title)}</span></li>`,
+      )
+      .join("")
+    const more = rest > 0 ? `<li class="mc-more">还有 ${rest} 章…</li>` : ""
+    return (
+      `<a class="module-card${module.kind === "meta" ? " module-card-meta" : ""}" href="${module.id}.html" target="${windowForModule(module.id)}" data-card="${module.id}" data-kind="${module.kind}" aria-label="进入模块：${escapeHtml(module.title)}">` +
+      `<div class="module-card-top"><span class="module-num">${escapeHtml(module.num)}</span><span class="module-meta">${module.chapters.length} 章 · 约 ${module.minutes} 分钟</span></div>` +
+      `<h3 class="module-title">${escapeHtml(module.title)}</h3>` +
+      `<p class="module-tagline">${escapeHtml(module.tagline ?? "")}</p>` +
+      `<ul class="module-chapter-list">${chapterItems}${more}</ul>` +
+      `<div class="card-foot"><span class="card-tags">${(dto.tags ?? []).slice(0, 4).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">进入模块 <span aria-hidden="true">→</span></span></div>` +
+      `</a>`
+    )
+  }
+  const moduleGridHtml = techModules.map(renderModuleCard).join("\n")
+  const metaRowHtml = metaModule
+    ? `<div class="meta-module-row"><span class="meta-row-label">关于这份文档</span>${renderModuleCard(metaModule)}</div>`
+    : ""
+  const relationsHtml = modules
+    .filter((module) => (module.relations ?? []).length > 0)
+    .map((module) => {
+      const items = module.relations
+        .map((rel) => {
+          const target = moduleById.get(rel.module)
+          return (
+            `<li><a class="relation-target" href="${rel.module}.html" target="${windowForModule(rel.module)}">${escapeHtml(target.title)}</a>` +
+            `<span class="relation-note">${escapeHtml(rel.note ?? "")}</span></li>`
+          )
+        })
+        .join("")
+      return (
+        `<div class="relation-card">` +
+        `<a class="relation-source" href="${module.id}.html" target="${windowForModule(module.id)}"><span class="card-num">${escapeHtml(module.num)}</span><span>${escapeHtml(module.title)}</span></a>` +
+        `<ul>${items}</ul>` +
+        `</div>`
+      )
+    })
+    .join("\n")
+  const demoCalloutHtml = demoModule
+    ? `<section class="hub-demo" id="demo">\n` +
+      `<div class="hub-demo-copy"><div class="eyebrow">Interactive demo</div><h2>动手看上下文机制</h2>` +
+      `<p>「${escapeHtml(demoModule.title)}」模块另有一页互动演示：6 个可动手的组件，配合章节页并排阅读。演示不堆在首页，按需进入即可。</p>` +
+      `<div class="hero-actions"><a class="btn btn-primary" href="${demoModule.demo}" target="${WINDOW_DEMO}" id="open-demo-btn">打开互动演示 <span aria-hidden="true">↗</span></a>` +
+      `<a class="btn btn-ghost" href="${demoModule.id}.html" target="${windowForModule(demoModule.id)}">直接看上下文模块</a></div></div>\n` +
+      `<ul class="hub-demo-list">` +
+      `<li><strong>五步流水线</strong><span>输入 → 装配 → 度量 → 压缩 → 调用恢复</span></li>` +
+      `<li><strong>窗口预算</strong><span>触发点、maxTokens、overflow 收缩</span></li>` +
+      `<li><strong>压缩模拟器</strong><span>后台预备摘要与 checkpoint 换入</span></li>` +
+      `<li><strong>前缀与撤销</strong><span>缓存复用与 Undo / Redo 影响</span></li>` +
+      `<li><strong>子代理</strong><span>父子上下文隔离与合成回报</span></li>` +
+      `<li><strong>按问题找答案</strong><span>从问题直达上下文章节</span></li>` +
+      `</ul>\n</section>`
+    : ""
+  const hubNav = [
+    `<a href="#modules">模块</a>`,
+    `<a href="#relations">模块关系</a>`,
+    demoModule ? `<a href="${demoModule.demo}" target="${WINDOW_DEMO}">上下文演示 ↗</a>` : "",
+    metaModule ? `<a href="${metaModule.id}.html" target="${windowForModule(metaModule.id)}">维护指南</a>` : "",
+  ]
+    .filter(Boolean)
+    .join("\n    ")
+
+  const hubPage =
     headHtml(title) +
-    `<body data-page="landing">\n` +
+    `<body data-page="hub">\n` +
     `<div class="reading-progress" id="reading-progress"></div>\n` +
     `<header class="topbar">\n` +
     `  <a class="brand" href="#top">\n` +
     `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
     `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
     `  </a>\n` +
-    `  <nav class="topnav" aria-label="页面导航">\n` +
-    `    <a href="#top">概览</a>\n` +
-    `    <a href="#widget-pipeline">流水线</a>\n` +
-    `    <a href="#widget-budget">演示</a>\n` +
-    `    <a href="chapters.html" target="opencode-doc-chapters">深入章节 ↗</a>\n` +
-    `  </nav>\n` +
+    `  <nav class="topnav" aria-label="页面导航">\n    ${hubNav}\n  </nav>\n` +
+    `  ${topbarActions}\n` +
+    `</header>\n` +
+    `<main class="page hub-page" id="content">\n` +
+    `  <div id="top"></div>\n` +
+    `  <header class="hero hero-hub">\n` +
+    `    <div class="hero-kicker">OpenCode ${escapeHtml(source.version ?? "")} · Architecture Overview · 交互式文档</div>\n` +
+    `    <h1>${escapeHtml(landing.title)}</h1>\n` +
+    `    <p class="hero-desc">${escapeHtml(landingMeta.tagline ?? config.description ?? "")}</p>\n` +
+    `    <div class="hero-actions">\n` +
+    `      <a class="btn btn-primary" href="#modules">浏览模块</a>\n` +
+    (demoModule ? `      <a class="btn" href="${demoModule.demo}" target="${WINDOW_DEMO}">打开上下文演示</a>\n` : "") +
+    (metaModule ? `      <a class="btn btn-ghost" href="${metaModule.id}.html" target="${windowForModule(metaModule.id)}">维护指南 ↗</a>\n` : "") +
+    `    </div>\n` +
+    `    <div class="hero-meta">\n` +
+    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
+    `      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
+    `      <span class="badge" title="模块与预计阅读时间">${techModules.length} 个模块 · ${totalChaptersAll} 章 · 约 ${totalMinutesAll} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+    `    </div>\n` +
+    `  </header>\n` +
+    `  <section class="landing hub-landing" id="landing">\n${landing.html}\n  </section>\n` +
+    `  <section class="hub-modules" id="modules">\n` +
+    `    <div class="section-head"><div><div class="eyebrow">Modules</div><h2 class="explorer-title">模块</h2>` +
+    `<p class="explorer-desc">${techModules.length} 个技术模块各自成页、章节全部展开 · 点击卡片进入；每个模块都会复用同一个标签 / 窗口</p></div></div>\n` +
+    `    <div class="module-grid" id="module-grid">\n${moduleGridHtml}\n    </div>\n` +
+    `    ${metaRowHtml}\n` +
+    `    <p class="search-empty" id="search-empty" hidden>没有匹配的模块，换个关键词试试。</p>\n` +
+    `  </section>\n` +
+    `  <section class="hub-relations" id="relations">\n` +
+    `    <div class="section-head"><div><div class="eyebrow">Connections</div><h2 class="explorer-title">模块之间怎么联系</h2>` +
+    `<p class="explorer-desc">模块各自独立，只在交叉处互相链接；每条关系都标出两个模块在哪里衔接</p></div></div>\n` +
+    `    <div class="relation-grid">\n${relationsHtml}\n    </div>\n` +
+    `  </section>\n` +
+    `  ${demoCalloutHtml}\n` +
+    footerHtml(
+      `这份文档按「模块首页 → 模块页（章节全部展开）」组织，上下文机制另有互动演示页；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见${metaModule ? ` <a href="${metaModule.id}.html" target="${windowForModule(metaModule.id)}">文档维护指南</a>` : "文档维护指南"}。`,
+    ) +
+    `</main>\n` +
+    `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
+    docDataScript({ kind: "hub", module: null }) + `\n</body>\n</html>\n`
+
+  // ── demo page (demo.html) ──────────────────────────────────────────────
+  const demoTitle = escapeHtml(demo.title || demoMeta.title || "上下文机制 · 互动演示")
+  const demoTagline = escapeHtml(demoMeta.tagline ?? "")
+  const demoChapters = demoModule ? demoModule.chapters : []
+  const demoMinutes = demoModule ? demoModule.minutes : 0
+  const demoTarget = demoModule ? windowForModule(demoModule.id) : WINDOW_HUB
+  const demoNav = [
+    `    <a href="index.html#top" target="${WINDOW_HUB}">首页</a>`,
+    `    <a href="index.html#modules" target="${WINDOW_HUB}">模块</a>`,
+    `    <a href="#top">概览</a>`,
+    `    <a href="#widget-pipeline">流水线</a>`,
+    `    <a href="#widget-budget">演示</a>`,
+    demoModule ? `    <a href="${demoModule.id}.html" target="${demoTarget}">深入章节 ↗</a>` : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+  const demoExplorerHtml = demoModule
+    ? `<section class="explorer" id="chapters">\n` +
+      `<div class="explorer-head">\n` +
+      `<div><div class="eyebrow">Deep dives · ${escapeHtml(demoModule.title)}</div><h2 class="explorer-title">深入章节</h2>` +
+      `<p class="explorer-desc">共 ${demoChapters.length} 章 · 约 ${demoMinutes} 分钟 · 在独立页面全部展开，不再折叠</p></div>\n` +
+      `<div class="explorer-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChipsHtml(demoChapters)}</div>` +
+      `<a class="btn btn-primary btn-small" href="${demoModule.id}.html" target="${demoTarget}" id="open-chapters-btn">打开深入章节 <span aria-hidden="true">↗</span></a>` +
+      `<button class="ghost-btn" type="button" id="side-by-side-btn" title="在右侧新窗口打开上下文模块页，可与演示页并排">并排阅读</button></div>\n` +
+      `</div>\n` +
+      `<div class="chapter-grid" id="chapter-grid">\n${renderChapterCards(demoChapters, demoModule)}\n</div>\n` +
+      `<p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
+      `<p class="explorer-note">点击卡片或演示里的「继续看」，会在同一个上下文模块页面里定位到对应章节 / 小节；演示页与上下文模块页并排摆放、来回切换时各自保留阅读位置。</p>\n` +
+      `</section>`
+    : ""
+  const demoPage =
+    headHtml(`${escapeHtml(config.shortTitle ?? config.title)} · 上下文机制 · 互动演示`) +
+    `<body data-page="demo">\n` +
+    `<div class="reading-progress" id="reading-progress"></div>\n` +
+    `<header class="topbar">\n` +
+    `  <a class="brand" href="index.html#top" target="${WINDOW_HUB}">\n` +
+    `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
+    `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
+    `  </a>\n` +
+    `  <nav class="topnav" aria-label="页面导航">\n${demoNav}\n  </nav>\n` +
     `  ${topbarActions}\n` +
     `</header>\n` +
     `<main class="page" id="content">\n` +
     `  <div id="top"></div>\n` +
     `  <header class="hero">\n` +
-    `    <div class="hero-kicker">OpenCode 2.x · Context Engineering · 交互式文档</div>\n` +
-    `    <h1>${escapeHtml(landing.title)}</h1>\n` +
-    `    <p class="hero-desc">${tagline}</p>\n` +
+    `    <div class="hero-kicker">OpenCode ${escapeHtml(source.version ?? "")} · 上下文机制 · 互动演示</div>\n` +
+    `    <h1>${demoTitle}</h1>\n` +
+    `    <p class="hero-desc">${demoTagline}</p>\n` +
     `    <div class="hero-actions">\n` +
     `      <a class="btn btn-primary" href="#widget-pipeline">五步看懂一次请求</a>\n` +
     `      <a class="btn" href="#widget-budget">动手玩演示</a>\n` +
-    `      <a class="btn btn-ghost" href="chapters.html" target="opencode-doc-chapters">深入章节（新页面）↗</a>\n` +
+    (demoModule ? `      <a class="btn btn-ghost" href="${demoModule.id}.html" target="${demoTarget}">上下文模块（新页面）↗</a>\n` : "") +
     `    </div>\n` +
     `    <div class="hero-meta">\n` +
-    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>\n` +
+    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
     `      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
-    `      <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+    `      <span class="badge" title="章节与预计时间">上下文机制 · ${demoChapters.length} 章 · 约 ${demoMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
     `    </div>\n` +
     `  </header>\n` +
-    `  <section class="landing" id="landing">\n${landing.html}\n  </section>\n` +
-    `${explorerHtml}\n` +
-    `  <footer class="page-footer">\n` +
-    `    <div class="footer-rule"></div>\n` +
-    `    <p>${generatedNote}</p>\n` +
-    `    <p>这份文档按「概览 → 互动演示 → 深入章节（独立页面）」组织：内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见第 13 章「文档维护指南」。</p>\n` +
-    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
-    `  </footer>\n` +
+    `  <section class="landing" id="landing">\n${demo.html}\n  </section>\n` +
+    `${demoExplorerHtml}\n` +
+    footerHtml(
+      `本页是「上下文机制」模块的互动演示；返回 <a href="index.html#top" target="${WINDOW_HUB}">模块首页</a> 或打开${demoModule ? ` <a href="${demoModule.id}.html" target="${demoTarget}">上下文机制</a>` : "上下文机制"}深入章节。内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成。`,
+    ) +
     `</main>\n` +
     `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
-    docDataScript + `\n</body>\n</html>\n`
+    docDataScript({
+      kind: "demo",
+      module: demoModule ? demoModule.id : null,
+      sideBySide: demoModule ? { href: `${demoModule.id}.html`, target: demoTarget } : null,
+    }) + `\n</body>\n</html>\n`
 
-  const chaptersPage =
-    headHtml(`${escapeHtml(config.shortTitle ?? config.title)} · 深入章节`) +
-    `<body data-page="chapters">\n` +
-    `<div class="reading-progress" id="reading-progress"></div>\n` +
-    `<header class="topbar">\n` +
-    `  <a class="brand" href="index.html#top" target="opencode-doc-demo">\n` +
-    `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
-    `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
-    `  </a>\n` +
-    `  <nav class="topnav" aria-label="页面导航">\n` +
-    `    <a href="index.html#top" target="opencode-doc-demo">演示页</a>\n` +
-    `    <a href="index.html#widget-pipeline" target="opencode-doc-demo">流水线</a>\n` +
-    `    <a href="index.html#widget-budget" target="opencode-doc-demo">演示</a>\n` +
-    `    <a href="#chapters-top">深入章节</a>\n` +
-    `  </nav>\n` +
-    `  ${topbarActions}\n` +
-    `</header>\n` +
-    `<main class="page chapters-page" id="content">\n` +
-    `  <div id="chapters-top"></div>\n` +
-    `  <div class="chapters-layout">\n` +
-    `    <aside class="chapters-toc" aria-label="章节目录">\n` +
-    `      <a class="toc-back" href="index.html#top" target="opencode-doc-demo">← 返回演示页</a>\n` +
-    `      <div class="toc-eyebrow">Deep dives</div>\n` +
-    `      <div class="toc-title">深入章节</div>\n` +
-    `      <nav class="toc-list">${tocHtml}</nav>\n` +
-    `      <div class="toc-foot">共 ${chapters.length} 章 · 约 ${totalMinutes} 分钟</div>\n` +
-    `    </aside>\n` +
-    `    <div class="chapters-content">\n` +
-    `      <header class="chapters-hero">\n` +
-    `        <div class="hero-kicker">Deep dives · 全部展开</div>\n` +
-    `        <h1>深入章节</h1>\n` +
-    `        <p class="hero-desc">${chapters.length} 章全部直接展开，不再折叠；可与演示页并排摆放，来回切换会各自记住阅读位置。</p>\n` +
-    `        <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
-    `<span class="chapters-hint">在演示页点卡片或「继续看」会直接定位到这里</span></div>\n` +
-    `        <div class="hero-meta">\n` +
-    `          <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>\n` +
-    `          <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
-    `          <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
-    `        </div>\n` +
-    `      </header>\n` +
-    `      <p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
-    `      <div class="chapters-list" id="chapters-list">\n${chaptersHtml}\n</div>\n` +
-    `    </div>\n` +
-    `  </div>\n` +
-    `  <footer class="page-footer">\n` +
-    `    <div class="footer-rule"></div>\n` +
-    `    <p>${generatedNote}</p>\n` +
-    `    <p>本页由 <code>node build.mjs</code> 从 <code>content/</code> 生成；演示页与说明见 <a href="index.html#top" target="opencode-doc-demo">OpenCode 2.x 上下文维护机制</a>。</p>\n` +
-    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
-    `  </footer>\n` +
-    `</main>\n` +
-    `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
-    docDataScript + `\n</body>\n</html>\n`
+  // ── module pages (<module>.html) ───────────────────────────────────────
+  const renderModulePage = (module) => {
+    const chapters = module.chapters
+    const levelChips = filterChipsHtml(chapters)
+    const tocHtml = chapters
+      .map((chapter, position) => {
+        const num = String(position + 1).padStart(2, "0")
+        const level = chapter.meta.level ?? "进阶"
+        return (
+          `<a class="toc-chapter" href="#ch-${chapter.slug}" data-toc-chapter="${chapter.slug}" data-level="${escapeHtml(level)}">` +
+          `<span class="toc-num">${num}</span>` +
+          `<span class="toc-label">${escapeHtml(chapter.title)}</span>` +
+          `</a>`
+        )
+      })
+      .join("\n")
+    const chaptersHtml = chapters.map((chapter, position) => renderChapterDoc(chapter, position)).join("\n")
+    const relationsAside = (module.relations ?? []).length
+      ? `<div class="toc-related"><div class="toc-related-title">相关模块</div>${module.relations
+          .map((rel) => {
+            const target = moduleById.get(rel.module)
+            return `<a class="toc-related-link" href="${rel.module}.html" target="${windowForModule(rel.module)}"><span class="card-num">${escapeHtml(target.num)}</span><span>${escapeHtml(target.title)}</span></a>`
+          })
+          .join("")}</div>`
+      : ""
+    const relationsBlock = (module.relations ?? []).length
+      ? `<div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接会在对应模块的窗口里打开</span></div><ul>${module.relations
+          .map((rel) => {
+            const target = moduleById.get(rel.module)
+            return `<li><a href="${rel.module}.html" target="${windowForModule(rel.module)}"><span class="card-num">${escapeHtml(target.num)}</span>${escapeHtml(target.title)}</a><span class="mr-note">${escapeHtml(rel.note ?? "")}</span></li>`
+          })
+          .join("")}</ul></div>`
+      : ""
+    const demoAction = module.demo
+      ? `      <a class="btn btn-primary btn-small" href="${escapeHtml(module.demo)}" target="${WINDOW_DEMO}">打开互动演示 <span aria-hidden="true">↗</span></a>\n`
+      : ""
+    const nav = [
+      `    <a href="index.html#top" target="${WINDOW_HUB}">首页</a>`,
+      `    <a href="index.html#modules" target="${WINDOW_HUB}">模块</a>`,
+      demoModule ? `    <a href="${demoModule.demo}" target="${WINDOW_DEMO}">上下文演示</a>` : "",
+      `    <a href="#module-top">${escapeHtml(module.title)}</a>`,
+    ]
+      .filter(Boolean)
+      .join("\n")
+    const footerLine =
+      `本页是「${escapeHtml(module.title)}」模块；返回 <a href="index.html#modules" target="${WINDOW_HUB}">模块首页</a>` +
+      (metaModule && metaModule.id !== module.id
+        ? `，或阅读 <a href="${metaModule.id}.html" target="${windowForModule(metaModule.id)}">文档维护指南</a>`
+        : "") +
+      `。内容源在 <code>content/${module.id}/</code>，运行 <code>node build.mjs</code> 重新生成。`
+    return (
+      headHtml(`${escapeHtml(config.shortTitle ?? config.title)} · ${escapeHtml(module.title)}`) +
+      `<body data-page="module" data-module="${module.id}">\n` +
+      `<div class="reading-progress" id="reading-progress"></div>\n` +
+      `<header class="topbar">\n` +
+      `  <a class="brand" href="index.html#top" target="${WINDOW_HUB}">\n` +
+      `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
+      `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
+      `  </a>\n` +
+      `  <nav class="topnav" aria-label="页面导航">\n${nav}\n  </nav>\n` +
+      `  ${topbarActions}\n` +
+      `</header>\n` +
+      `<main class="page chapters-page module-page" id="content">\n` +
+      `  <div id="module-top"></div>\n` +
+      `  <div class="chapters-layout">\n` +
+      `    <aside class="chapters-toc" aria-label="章节目录">\n` +
+      `      <a class="toc-back" href="index.html#modules" target="${WINDOW_HUB}">← 模块首页</a>\n` +
+      `      <div class="toc-eyebrow">${escapeHtml(module.eyebrow ?? "")}</div>\n` +
+      `      <div class="toc-title">${escapeHtml(module.title)}</div>\n` +
+      `      <nav class="toc-list">${tocHtml}</nav>\n` +
+      `      <div class="toc-foot">共 ${chapters.length} 章 · 约 ${module.minutes} 分钟</div>\n` +
+      `      ${relationsAside}\n` +
+      `    </aside>\n` +
+      `    <div class="chapters-content">\n` +
+      `      <header class="chapters-hero">\n` +
+      `        <div class="hero-kicker">${escapeHtml(module.eyebrow ?? "")} · 全部展开</div>\n` +
+      `        <h1>${escapeHtml(module.title)}</h1>\n` +
+      `        <p class="hero-desc">${escapeHtml(module.description ?? module.tagline ?? "")}</p>\n` +
+      (module.demo ? `        <div class="hero-actions module-hero-actions">\n${demoAction}        </div>\n` : "") +
+      `        <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${levelChips}</div>` +
+      `<span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>\n` +
+      relationsBlock +
+      `        <div class="hero-meta">\n` +
+      `          <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
+      `          <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
+      `          <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${module.minutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+      `        </div>\n` +
+      `      </header>\n` +
+      `      <p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
+      `      <div class="chapters-list" id="chapters-list">\n${chaptersHtml}\n</div>\n` +
+      `    </div>\n` +
+      `  </div>\n` +
+      footerHtml(footerLine) +
+      `</main>\n` +
+      `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
+      docDataScript({ kind: "module", module: module.id }) +
+      `\n</body>\n</html>\n`
+    )
+  }
 
-  return { landing: landingPage, chapters: chaptersPage }
+  const modulePages = modules.map((module) => ({
+    id: module.id,
+    file: path.join(DOCS_DIR, `${module.id}.html`),
+    html: renderModulePage(module),
+  }))
+
+  return { hub: hubPage, demo: demoPage, modules: modulePages }
 }
 
 // ──────────────────────────────────────────────────────────────── main ──
@@ -954,8 +1301,9 @@ try {
   const check = process.argv.includes("--check")
   const pages = buildPages()
   const outputs = [
-    [OUTPUT_FILE, pages.landing],
-    [CHAPTERS_FILE, pages.chapters],
+    [OUTPUT_FILE, pages.hub],
+    [DEMO_FILE, pages.demo],
+    ...pages.modules.map((page) => [page.file, page.html]),
   ]
   let stale = false
   for (const [file, body] of outputs) {
@@ -974,7 +1322,7 @@ try {
   }
   if (check) {
     if (stale) process.exit(1)
-    console.log("docs/index.html and docs/chapters.html are up to date.")
+    console.log(`docs/index.html, docs/demo.html and ${pages.modules.length} module pages are up to date.`)
   }
 } catch (error) {
   if (error instanceof BuildError) {

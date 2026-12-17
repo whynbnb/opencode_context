@@ -4,6 +4,19 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [3.0.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**:
+  - 多模块结构：站点从「上下文机制」单一主题扩展为 7 个技术模块（上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端）+ 文档维护模块，各自成页、由 `doc.config.json` 的 `modules` 定义，并通过 `relations` 与正文 `open:` 链接互相引用。
+  - 新增 12 个章节：`session/`（事件流与投影；后台任务、回退与保留）、`agent/`（Agent 模型；Commands、Skills 与子代理编排）、`tools/`（工具注册/执行/快照；Shell 与权限引擎）、`model/`（Provider 与模型解析；@opencode/ai 请求通道与重试）、`extend/`（配置系统；插件与 MCP）、`server/`（HTTP API、事件流与 SDK；客户端、自动化与运行形态）。
+  - 页码与页面产物：`docs/index.html` 改为模块首页（模块卡片 + 关系表 + 演示入口），`docs/demo.html` 为上下文互动演示，`docs/<module>.html` 为 8 个模块页（上下文 12 章 + 各模块 2 章 + 维护 1 章）。
+- **changed**:
+  - 演示页从首页拆出为 `demo.html`；「继续看」改为指向 `context.html`，反向链接改为 `demo.html#widget-…`；按问题入口只取 context 模块章节的问题。
+  - 命名窗口改为按页面区分：`opencode-doc-hub`、`opencode-doc-demo`、`opencode-doc-module-<id>`；滚动位置记忆按 hub / demo / 各模块分别存储。
+  - 章节锚点规则：context 模块保留旧的 `<NN-name>` slug 以兼容既有锚点，其他模块使用 `<module>-<NN-name>`；`open:` 链接支持跨模块解析（同模块为 `#…`，跨模块为 `<module>.html#…`）。
+  - 维护指南移至 `content/meta/01-maintenance.md` 并重写；README、生成器校验与 `--check` 同步更新；文档版本升至 3.0.0。
+
 ## [2.5.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

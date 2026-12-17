@@ -1,0 +1,91 @@
+---
+level: 进阶
+minutes: 7
+summary: Shell 执行、规则策略求值、审批流、外部目录与密钥保护。
+tags: [Shell, 权限, 审批, 安全]
+questions:
+  - 一条 shell 命令怎么被解析成权限请求？
+  - allow / ask / deny 规则的优先级是怎样的？
+  - 「Allow always」保存了什么，为什么有些目录或命令还会再问？
+  - 环境密钥与受保护路径是如何防泄漏的？
+---
+# Shell 与权限引擎
+
+> 对应源码：`packages/schema/src/permission.ts`、`core/permission.ts`、`permission/policy.ts`、`permission/saved.ts`、`shell.ts`、`shell/{select,scan,parse,permissions}.ts`、`file-access.ts`、`filesystem/protected.ts`、`env-secret.ts`、`env-secret/redact.ts`、`managed-policy.ts`、`server/handlers/permission.ts`
+
+工具定义只说明"能做什么"，真正决定"这次调用放不放行"的是权限引擎：它把 agent 规则、会话规则、已保存授权与组织策略合成一个策略，对每个资源求值；需要询问用户时挂起调用，等待 `permission.replied` 事件再继续或拒绝。
+
+## 1. 规则与策略：`PermissionPolicy`
+
+一条规则是 `{ action, resource, effect }`，`effect` 为 `allow | ask | deny`；`action` 与 `resource` 都支持通配符（`*`、`**` 等，`Wildcard.match`）。`Policy` 有两种组合方式：
+
+| 组合 | 语义 | 用途 |
+| --- | --- | --- |
+| `override(base, ...rulesets)` | 有序层叠，**最后匹配的规则生效**（`matchLast`）；新层追加在 base 之后 | 默认 → agent 权限 → 会话权限；插件 `permission.evaluate` 钩子改 effect 后也会按层叠覆写 |
+| `fallback(base, secondary)` | 只有 base 的结果是 `ask` 时才用 secondary 结算；base 的 `allow` / `deny` 原样保留 | 已保存的"Allow always"授权只负责把 `ask` 变成 `allow`，不能推翻拒绝 |
+
+`evaluateAll(policy, action, resources)` 把多个资源的结果按**效果格**合并：只要有一个 `deny` 就是 `deny`，否则只要有一个 `ask` 就是 `ask`，全部 `allow` 才 `allow`。没有任何规则匹配时默认是 `ask`（未知动作不会默认放行）。
+
+路径类 action（`external_directory`、`read`、`edit`）按大小写不敏感匹配（macOS / Windows 默认，或根据远程机器的 `hello` 信息）；macOS 和 Windows 上 `.OPENCODE/x` 与 `.opencode/x` 会被视为同一路径，规则匹配也遵循这一点。`explicitActions`（目前是 `artifact_publish`）只能被显式命名的 allow 规则授予，通配 `allow *` 不会自动放行它。
+
+## 2. 求值顺序：一次 `Permission.assert` 经过什么
+
+```text
+Permission.assert(input)
+  1. configured = fromRules(agent.permissions, session.permissions)
+       - 找不到 agent 时退化为全体 deny
+  2. 若 configured 已 deny → 直接 BlockedError
+  3. ManagedPolicy.toolPolicy(policies, input)
+       - policies 来自配置/组织文档的 `policies`（tool.use / experimental.tool.auto 等）
+       - tool.use deny 优先于一切；experimental.tool.auto deny 强制每次重新询问
+  4. saveDenied = ManagedPolicy.saveDenied(policies, input)
+       - experimental.permission.save deny 时：不读取、也不保存"Allow always"
+  5. effective = fallback(configured, savedPolicy(projectID))
+  6. effect = evaluateAll(effective, action, resources)
+  7. 触发插件钩子 permission.evaluate（可改 effect / message）
+  8. Unattended（无人值守，例如定时自动化）：ask 会被规则结算，否则直接 deny
+```
+
+- **`ask` 时**：创建 `Permission.Request`（`id = per_…`）挂到 `pending` Map，发布 `permission.asked` 事件；调用方等待一个 `Deferred`。HTTP 层由 `POST /api/session/:sessionID/permission` 创建、`POST …/permission/:requestID/reply` 回复（`once` / `always` / `reject`，可带文字反馈）；`GET /api/permission/request` 列出待处理请求。
+- **`reply`**：`once` 放行本次；`always` 放行并把可保存的资源写入 `permission` 表（按 `project_id` 记录 `action + resource` 为 `allow`，之后作为 fallback 生效）；`reject` 以 `DeclinedError` 失败，带反馈时以 `CorrectedError(feedback)` 把用户意见回传给模型；会话关闭时所有挂起请求以 `CancelledError` 结束。
+- **`Unattended`**：没有人在场（自动化、cron 触发的会话）时，`ask` 必须被显式 `Unattended` 规则允许，否则拒绝并提示"没人能批准"；配置里 `required: true` 的请求永远询问，不会被无人值守规则吞掉。
+- **保存的授权**：`PermissionSaved` 的 `add/list/update/remove` 对应 HTTP `permission.saved.*`，供 UI 管理。只影响 `ask → allow`；对于 web URL，`site(url)` 只保存 origin 与 `origin/*`，防止"允许一个页面"变成"允许整个互联网"；含通配符或凭据的 URL 不保存模式。
+
+## 3. Shell 命令如何变成权限请求
+
+`shell` 工具的权限请求由 `shell/permissions.ts` 的 `requests()` 生成，核心是 `ShellParse.scan(command, program, cwd)`：
+
+- **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表显式禁止 `fish` 与 `nu`（`deny: true`，不兼容约定的 shell 语法/钩子），`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 服务本身负责进程生命周期：持久 PTY 守护进程让命令在服务重启后仍可接管，输出捕获文件保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。
+- **扫描结果**：解析器把命令拆成各子命令（`&&`、`||`、`;`、管道等）与重定向/目录参数，生成：
+  - 目录请求：命令参数中解析出的目录若落在项目目录之外，产生 `external_directory` 请求（资源为目标目录）；
+  - shell 请求：每个子命令产生 `shell` 资源（同时给出可保存的前缀模式 `save`）；`once` 模式下用整条原始命令作为资源。
+- **无法解析的命令**（`OpaqueReason`：命令替换、复合命令、动态命令名、heredoc、动态执行等）：不猜测。如果当前策略里存在任何 `shell` 的 deny 规则，直接以 `UnverifiableError` 拒绝（"无法验证是否违反 deny，请改写命令"）；否则生成 `external_directory: *` 与 `shell: <原始命令>` 两个请求，且 `save` 为空——这类命令**永远不能**被"Allow always"记住。
+- **工具侧**：`shell` 工具在执行前把 `requests()` 的结果逐个交给 `Permission.assert`；被拒则抛 `Permission.BlockedError`，反馈式拒绝抛 `CorrectedError`，Step 根据错误类型决定结束或让模型继续。
+
+## 4. 文件、目录与密钥保护
+
+- **外部目录边界**（`FileAccess`）：所有文件工具先把路径解析成 `Target`（绝对路径、环境/机器、资源标识），落在项目外部时先请求 `external_directory`，再请求 `read` / `edit`。同一个目标在不同环境（本机 / 配对机器）即使路径相同也是两个文件（key 带环境 ID）。"Always" 对文件动作保存的是目标机器上的通配符 `*`（或 `<machine>:*`），而不是单个文件。
+- **受保护目录**（`filesystem/protected.ts`）：扫描用户 home 目录时跳过系统目录（macOS 的 Music/Pictures/Movies/Downloads/Desktop/Documents/Public/Applications/Library；Windows 的 AppData/Downloads/Desktop/Documents/Pictures/Music/Videos/OneDrive），避免默认搜索/遍历把私人目录卷进来。
+- **环境密钥**（`env-secret.ts`，`env_secrets` flag）：密钥以**只写**方式存于 `env_secret` 表，接口只返回摘要（名称、作用域、时间），`set/remove` 从不记录值；保留名（`PATH`、`HOME`、`LD_PRELOAD`、`NODE_OPTIONS`、`OPENCODE_*` 等）禁止写入。运行时 `resolve(projectID)` 注入到 shell 环境（项目级覆盖全局级），`redactor(projectID)` 用缓存的正则把输出中出现的密钥值替换掉，覆盖当前与近期轮换/删除的密钥。`request_secret` 工具让模型可以请求用户在对话中补全密钥，再由用户选择作用域保存。
+
+## 5. 组织策略（Managed Policy）
+
+配置/组织文档里的 `policies` 由 `ManagedPolicy` 解释，动作包括：
+
+| action | resource | 效果 |
+| --- | --- | --- |
+| `provider.use` / `websearch.use` | provider / 搜索提供方 ID | 禁止或允许使用某提供方 |
+| `tool.use` | `<tool>:<input>` | deny 直接阻止工具调用（优先于权限规则） |
+| `experimental.tool.auto` | 同上 | deny 要求每次重新确认，不允许"Allow always" |
+| `experimental.permission.save` | 同上 | 关闭保存与重放授权，但不把已允许调用变成询问 |
+| `integration.connect` / `integration.use` | 集成 ID / `<integration>#<account>` | 控制哪些集成/账号可作为模型与工具来源 |
+| `mcp.use` / `skill.use` / `plugin.use` | 服务器名 / 技能 ID / 插件目标 | 阻止 MCP、技能或插件 |
+| `experimental.server.pair` | `*` | 关闭远程配对、已配对设备与隧道 |
+
+加载优先级上，托管策略（系统目录、macOS MDM plist、Windows 组策略、集成文档）在配置合并时被拆出并放到最前面，因为策略按"最早加载者赢"求值；项目文件无法通过覆盖配置来移除组织策略施加的限制。
+
+## 6. 与其他模块的连接
+
+- 权限拒绝会作为 `Tool.Error` 进入工具结果，最终成为模型可见的错误信息（见 [工具注册、执行与快照](open:tools-01-tool-registry)）。
+- 会话可以携带自己的 `permissions` 规则集（`session.permissions` 由 `switchAgent` / `Session.setPermissions` 更新），从而临时收紧或放宽（见 [事件流与投影](open:session-01-event-store)）。
+- 自动化运行在无人值守模式，相关策略与 `Unattended` 逻辑见 [客户端、自动化与运行形态](open:server-02-clients-automation-runtime)。

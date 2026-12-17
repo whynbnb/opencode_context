@@ -1,54 +1,46 @@
-# OpenCode 2.x 大模型上下文维护机制 · 交互式文档
+# OpenCode 2.x 架构全景 · 交互式文档
 
-长期迭代的静态文档项目：用**交互式 HTML 页面**（由 Markdown 源生成）由浅入深地说明 **OpenCode 2.0+** 如何维护大模型的上下文。
+长期迭代的静态文档项目：用**交互式 HTML 页面**（由 Markdown 源生成）按模块说明 **OpenCode 2.0+** 的架构。上下文机制只是其中一个模块，其余方面各自成页、相互链接。
 
-- 生成的站点入口：演示页 **[`docs/index.html`](docs/index.html)** 与深入章节页 **[`docs/chapters.html`](docs/chapters.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
+- 生成入口：模块首页 **[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - 只覆盖 **2.0+ 架构**；1.0 及更早版本不在范围内。
 - 当前对照源码：`opencode v2.6.0`（提交 `853d4fed00`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。
 
-## 阅读方式（由浅入深，不平铺）
+## 模块地图
 
-1. **3 分钟概览**：`content/00-start.md` 的首屏只给「记住 4 句话」。
-2. **互动演示**（无需读长文）：
-   - **五步流水线**：点击 输入 → 装配 → 度量 → 压缩决策 → 调用恢复 任一阶段，看它做什么并直达对应章节；
-   - **上下文预算计算器**：拖动窗口 / 预留比例 / 输出上限 / 已用 token，实时看自动压缩触发点、`maxTokens`、摘要空间与 overflow 收缩档位；
-   - **压缩模拟器**：点「发送一轮对话」「手动 /compact」「模拟 overflow」，观察后台预计算、held 摘要换入、checkpoint 与缓存状态变化。
-   - **前缀与撤销**：点「追加消息 / 改 AGENTS.md / 压缩落地」看哪些字节可被 prompt cache 复用；另一个标签页说明 Undo（staged）/ Redo（clear）/ commit 对消息、文件、上下文与缓存前缀的影响。
-   - **子代理**：父子两栏演示派生子会话、子代理独立执行、空闲回报与父会话压缩；展示父子上下文如何隔离、报告如何以合成消息回流。
-   - **继续看**：每个演示的主面板与细节折叠条里都有「继续看」芯片，直达对应深入章节的具体小节；映射是**多对多**的（[`continue-links.json`](continue-links.json)，一个来源可跳多处、一处可被多个来源引用），被引用的小节末尾也有「演示里提到」可跳回演示。
-3. **按问题进入**：首页列出常见问题，点一个问题在深入章节页打开对应章节。
-4. **深入章节不再折叠**：点击卡片、问题或「继续看」会在独立页面 `chapters.html` 定位到对应章节 / 小节；13 章全部直接展开，带粘性章节目录、搜索与「入门 / 进阶 / 深入」筛选。
-5. **并排阅读 + 位置记忆**：演示页与章节页可并排摆放或来回切换，各自保留滚动位置（刷新也能恢复）；演示页的「并排阅读」按钮会在屏幕右侧另开窗口，所有跨页链接复用同一个章节页标签 / 窗口，不会越点越多。
-6. **线性阅读 / 打印**：章节页可直接整页打印（全部内容已展开），演示页打印前也会自动打开组件内的折叠细节。
-
-## 深入章节一览
-
-| # | 难度 | 章节 | 主题 |
+| # | 模块 | 页面 | 内容 |
 | --- | --- | --- | --- |
-| 01 | 入门 | 总览 | 分层架构、维护时机、术语（Boundary / Anchor / Epoch / Native） |
-| 02 | 进阶 | 请求解剖 | `select`/`load`、System、指令排序、工具快照、`baseTranscript`、`outputLimit`、亲和头 |
-| 03 | 深入 | 消息投影与历史边界 | 三种 Boundary、`messageEntries`、`toLLMMessages` 全类型规则、Assistant 重放、Checkpoint 渲染 |
-| 04 | 进阶 | 执行生命周期 | `drain`、`advanceToStep`、`runStep`、物理尝试、恢复分支、输出续写 |
-| 05 | 进阶 | 指令系统 | 值/哈希/Delta/Blob、初始同步与增量、缓存友好排序、纪元推进、revert 回滚 |
-| 06 | 进阶 | 工具输出与媒体 | 截断落盘、附件与图片规范化、`unsupportedParts`、`boundMedia` 滞回、学习式 `MediaLimit` |
-| 07 | 深入 | 度量与预算 | `estimatePrompt` 锚点、媒体估算、`calculateCeiling`、上下文用量分析与校准 |
-| 08 | 深入 | 总结式压缩 | 触发、摘要模板、NUDGE、`summarize`、`deliver` 收缩循环、五级转录退化 |
-| 09 | 深入 | 后台 / 空闲 / 原生压缩 | `precompute`、held 摘要换入、`idle_compaction`、`compactNatively`、原生窗口重放 |
-| 10 | 深入 | 缓存与 Provider 适配 | 前缀友好布局、压缩缓存策略、TTL、OpenAI/Claude caps、`OptimizePlugin` |
-| 11 | 进阶 | 配置与可观测性 | 配置热更新、Flags、事件、计费、HTTP 接口、日志排障 |
-| 12 | 深入 | 参考 | 常量速查、不变量、单页全流程伪代码、源码地图、FAQ |
-| 13 | 入门 | 文档维护指南 | 仓库结构、构建、源码同步流程、核对清单、交互组件约定 |
+| 01 | 上下文机制 | [`docs/context.html`](docs/context.html) + 互动演示 [`docs/demo.html`](docs/demo.html) | 12 章：请求解剖、消息投影、执行生命周期、指令系统、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考；6 个互动组件 |
+| 02 | 会话与存储 | [`docs/session.html`](docs/session.html) | 持久事件与事务内投影、会话表、Inbox、Job 后台任务、Undo/Redo 回退、内容寻址 Blob、KV 与数据保留 |
+| 03 | 代理与技能 | [`docs/agent.html`](docs/agent.html) | Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报 |
+| 04 | 工具与权限 | [`docs/tools.html`](docs/tools.html) | 工具注册/执行管线/模型策略快照、内置工具、Code Mode、Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略 |
+| 05 | 模型与 Provider | [`docs/model.html`](docs/model.html) | Provider 接入包与内置插件、models.dev 目录、模型 Ref/变体、凭据/OAuth/身份、@opencode/ai 协议适配、错误分类与重试 |
+| 06 | 配置与扩展 | [`docs/extend.html`](docs/extend.html) | 配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件、MCP 生命周期与连接池、Formatter |
+| 07 | 服务与客户端 | [`docs/server.html`](docs/server.html) | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
+| M | 文档维护 | [`docs/meta.html`](docs/meta.html) | 仓库结构、构建校验、新增模块/章节/组件、跨模块 `open:` 链接、继续看映射、源码同步清单 |
+
+模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块页显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一页。
+
+## 阅读方式
+
+1. **模块首页**：模块卡片网格、模块关系表与上下文演示入口；搜索框按标题/摘要/标签/问题/小节标题过滤模块。
+2. **模块页**：每章与小节**全部直接展开、不再折叠**；左侧粘性章节目录随滚动高亮，支持难度筛选与搜索；「本章回答」列出本章解决的问题。
+3. **上下文互动演示**（`demo.html`，独立页面）：五步流水线、窗口预算计算器、压缩模拟器、前缀与撤销、子代理、按问题找答案；可与 `context.html` 并排摆放、来回切换。
+4. **命名窗口复用**：每个页面有稳定的 `window.name`（`opencode-doc-hub` / `opencode-doc-demo` / `opencode-doc-module-<id>`），跨页链接带对应 `target`，重复点击复用同一标签/窗口，不会越点越多；演示页「并排阅读」在屏幕右侧打开上下文模块页。
+5. **滚动位置记忆**：各页面用 `sessionStorage["opencode-context-doc-scroll:<page>"]` 记住位置，刷新/返回后恢复（带 hash 的深链优先）。
+6. **继续看**：演示组件里的「继续看」按 `continue-links.json` 多对多映射直达 `context.html#…` 小节，被引用小节末尾有「演示里提到」可切回 `demo.html#widget-…`。
+7. **打印**：模块页整页打印（全部已展开）；演示页打印前自动展开组件内折叠细节。
 
 ## 构建
 
 需要 Node 18+，**无第三方依赖**：
 
 ```bash
-node build.mjs           # 重新生成 docs/index.html 与 docs/chapters.html
-node build.mjs --check   # 校验两份生成产物是否都与 content/ 同步
+node build.mjs           # 重新生成 docs/index.html、docs/demo.html 与 8 个模块页
+node build.mjs --check   # 校验所有生成产物是否都与 content/ 同步
 ```
 
-`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/*.md`、`site/style.css`、`site/app.js`、`continue-links.json`、`doc.config.json` 后请重新构建并提交 `docs/index.html` 与 `docs/chapters.html`。
+`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/`、`doc.config.json`、`site/style.css`、`site/app.js`、`continue-links.json` 后请重新构建并提交 `docs/*.html`。
 
 ## 目录结构
 
@@ -57,25 +49,30 @@ node build.mjs --check   # 校验两份生成产物是否都与 content/ 同步
 ├── .gitignore            # 忽略 sample/、.DS_Store、node_modules
 ├── README.md
 ├── CHANGELOG.md          # 文档自身变更记录
-├── doc.config.json       # 标题、文档版本、对照源码版本/提交
-├── continue-links.json   # 首页演示 ↔ 深入小节的「继续看」多对多映射（构建期解析校验）
+├── doc.config.json       # 站点元数据 + 模块清单（id / title / tagline / relations / demo / kind）
+├── continue-links.json   # 演示 ↔ 上下文小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json
-├── build.mjs             # 零依赖生成器：front matter、演示页、展开章节页、卡片、互动组件占位、校验
+├── build.mjs             # 零依赖生成器：front matter、首页、演示页、模块页、校验
 ├── site/
 │   ├── style.css
-│   └── app.js            # 演示页与章节页逻辑（跨页复用、位置记忆、搜索）+ 6 个互动组件
+│   └── app.js            # 页面级逻辑（命名窗口、位置记忆、搜索筛选、深链）+ 6 个互动组件
 ├── content/
-│   ├── 00-start.md       # 交互式首页（layout: landing，含 :::widget 指令）
-│   ├── 01-overview.md … 13-maintenance.md   # 深入章节（带 front matter 元数据）
+│   ├── 00-start.md       # 模块首页（layout: landing）
+│   ├── 00-demo.md        # 上下文互动演示（layout: demo，含 :::widget）
+│   ├── context/          # 01-overview.md … 12-reference.md
+│   ├── session/ agent/ tools/ model/ extend/ server/   # 各 2 章
+│   └── meta/01-maintenance.md
 └── docs/
-    ├── index.html        # 演示页（提交入库）
-    └── chapters.html     # 深入章节页，全部展开（提交入库）
+    ├── index.html        # 模块首页
+    ├── demo.html         # 上下文互动演示
+    ├── context.html session.html agent.html tools.html model.html extend.html server.html meta.html
 ```
 
 ## 长期维护
 
-- **对照源码更新后**：按 [`content/13-maintenance.md`](content/13-maintenance.md) 的同步流程操作——查看 `sample/opencode` 从 `doc.config.json` 记录的 `commit` 到新版本的差异，核对常量与逻辑，更新受影响的 `content/*.md`，更新 `doc.config.json` 的 `source.version`、`source.commit`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
-- **新增章节**：在 `content/` 下按序号命名（如 `14-mcp-skills.md`），写好 front matter（`level`、`minutes`、`summary`、`tags`、`questions`），构建器会校验编号连续、章节以 `# ` 开头、代码围栏成对、表格列数一致。
-- **新增互动组件**：在 `content/00-start.md` 里写 `:::widget <name>`，然后在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现，并在 `continue-links.json` 按需登记「继续看」来源；详见维护指南。
-- **Markdown 子集**：标题、段落、列表（最多两层缩进）、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<章节>|<小节标题>` 深链；不支持原始 HTML。
+- **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——查看 `sample/opencode` 从 `doc.config.json` 记录的 `commit` 到新版本的差异，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
+- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`）；构建器校验编号连续。
+- **新增模块**：在 `content/<id>/` 写 `01-*.md…`，并把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用）。
+- **新增互动组件**：在 `content/00-demo.md` 写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现，并在 `continue-links.json` 登记「继续看」来源。
+- **Markdown 子集**：标题、段落、列表、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<slug>|<小节片段>` 深链；不支持原始 HTML。
 - **可复现构建**：生成产物不写入当前时间，`--check` 可在 CI 中防止忘记重建页面。

@@ -2,7 +2,7 @@
   "name": "opencode-context-docs",
   "version": "1.0.0",
   "private": true,
-  "description": "Long-lived documentation for OpenCode 2.x LLM context maintenance (generated static HTML).",
+  "description": "Multi-module interactive architecture docs for OpenCode 2.x (generated static HTML).",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

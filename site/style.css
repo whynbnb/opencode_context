@@ -410,6 +410,22 @@ button {
 .landing strong {
   font-weight: 700;
 }
+.hub-landing > ul > li {
+  display: block;
+  position: relative;
+  padding: 10px 14px 10px 28px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--text-soft);
+}
+.hub-landing > ul > li::before {
+  position: absolute;
+  left: 14px;
+  top: 1.45em;
+}
+.hub-landing > ul > li strong {
+  color: var(--text);
+}
 .anchor {
   margin-left: 8px;
   font-size: 0.8em;
@@ -2472,9 +2488,354 @@ thead th code {
 }
 
 /* ── responsive ── */
+
+/* ── hub: module cards, relations, demo callout ── */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.hub-modules,
+.hub-relations,
+.hub-demo {
+  margin-top: 26px;
+}
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-elev);
+  color: var(--text);
+  text-decoration: none;
+  padding: 16px 18px 13px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.16s, box-shadow 0.16s, border-color 0.16s;
+  outline: none;
+  min-width: 0;
+}
+.module-card:hover,
+.module-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  text-decoration: none;
+}
+.module-card.hidden-by-filter {
+  display: none;
+}
+.module-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.module-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.module-meta {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.module-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.module-tagline {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-soft);
+}
+.module-chapter-list {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.module-chapter-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-soft);
+  min-width: 0;
+}
+.mc-num {
+  flex: none;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.mc-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.module-chapter-list .mc-more {
+  color: var(--text-faint);
+  font-size: 11.5px;
+  padding-left: 20px;
+}
+.module-card .card-foot {
+  margin-top: auto;
+}
+.meta-module-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.meta-row-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding-left: 4px;
+}
+.module-card-meta {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 15px 10px;
+  gap: 4px;
+}
+.module-card-meta .module-title {
+  font-size: 15.5px;
+  margin: 0;
+}
+.module-card-meta .module-chapter-list,
+.module-card-meta .module-tagline {
+  display: none;
+}
+.relation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.relation-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  padding: 12px 15px 8px;
+  min-width: 0;
+}
+.relation-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--text);
+  text-decoration: none;
+}
+.relation-source:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+.relation-card ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.relation-card li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px dashed var(--border);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.relation-target {
+  font-weight: 650;
+  color: var(--accent);
+  font-size: 12.5px;
+}
+.relation-note {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.hub-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  padding: 24px 28px;
+}
+.hub-demo h2 {
+  margin: 4px 0 8px;
+  font-size: 23px;
+  letter-spacing: -0.01em;
+}
+.hub-demo p {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.hub-demo .hero-actions {
+  margin: 0;
+}
+.hub-demo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.hub-demo-list li {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.hub-demo-list strong {
+  font-size: 12.5px;
+  color: var(--text);
+}
+.hub-demo-list span {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+
+/* ── module page: relations ── */
+.module-hero-actions {
+  margin: 0 0 14px;
+}
+.module-relations {
+  margin: 0 0 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.mr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.mr-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.mr-hint {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.module-relations ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 14px;
+}
+.module-relations li {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.module-relations a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mr-note {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.toc-related {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.toc-related-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding: 0 4px 5px;
+}
+.toc-related-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-soft);
+  text-decoration: none;
+}
+.toc-related-link:hover {
+  background: var(--bg-soft);
+  color: var(--accent);
+  text-decoration: none;
+}
+
 @media (max-width: 1020px) {
   .chapter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hub-demo {
+    grid-template-columns: 1fr;
   }
   .chapters-layout {
     grid-template-columns: 1fr;
@@ -2536,6 +2897,28 @@ thead th code {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .chapters-toc .toc-related {
+    display: none;
+  }
+  .module-grid,
+  .relation-grid,
+  .module-relations ul {
+    grid-template-columns: 1fr;
+  }
+  .hub-demo {
+    padding: 18px 16px;
+  }
+  .hub-demo h2 {
+    font-size: 20px;
+  }
+  .meta-module-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .module-relations a {
+    white-space: normal;
   }
   .chapter-doc {
     padding: 18px 16px 20px;
@@ -2690,6 +3073,9 @@ thead th code {
   .section-toc,
   .explorer-tools,
   .chapter-grid,
+  .hub-modules,
+  .hub-relations,
+  .hub-demo,
   .widget,
   .hero-actions,
   .chapters-toc,
