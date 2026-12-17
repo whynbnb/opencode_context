@@ -21,7 +21,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
 const OUTPUT_FILE = path.join(ROOT, "docs", "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
-const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "scenarios"])
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
 
 class BuildError extends Error {
   constructor(file, line, message) {

@@ -7,6 +7,7 @@ questions:
   - 一次用户消息会经历哪些步骤？
   - provider 拒绝或断流时会发生什么？
   - 为什么输出超长还能自动续写？
+  - 子代理的上下文是怎么隔离和回报的？
 ---
 # 执行生命周期：Drain、Step 与恢复分支
 
@@ -304,7 +305,64 @@ Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(c
                                                 └─ Completed ─▶ precompute(idle) ───────┘
 ```
 
-## 5. 本章源码索引
+## 5. 子代理（Subagent）的上下文
+
+子代理不是父会话里的一段循环，而是一个**独立的子 Session**（`parentID` 指向父会话）：父会话历史不进入子会话，子会话的完整 transcript 也不会回流父会话，父会话只收到一条很小的合成报告。
+
+### 5.1 派发：`subagent` 工具
+
+`tool/plugin/subagent.ts` 只向非 primary、非 hidden、且父会话策略允许的 agent 暴露；工具描述末尾自动附上 `Available subagents` 清单。
+
+```text
+subagent({ agent, description, prompt, model?, sessionID? }):
+  1. SubagentDepth.reached(parent, sessions, config)   // experimental.subagent_depth，默认 2
+     超限 → ToolFailure("Subagent depth limit reached (N)")
+  2. 解析 agent（不能是 primary）→ 权限检查 action "subagent"
+  3. 若带 sessionID：必须 existing.parentID == 当前会话；可切换 agent / model（续聊）
+  4. 新子会话 model = 显式 model ?? agent.model ?? 父会话 model
+     父会话若是 OpenAI persistent 变体则降级为普通变体（不隐式继承持久推理）
+  5. sessions.create({ parentID, title: description, agent: agent.id, model })
+       ├─ 继承父会话的 location / directory / project / permissions / metadata
+       └─ 历史为空：不复制父会话任何消息（全新上下文）
+  6. sessions.prompt(child.id, {
+       text: 新会话 ? "You are a subagent spawned by another session.\n" + prompt : prompt,
+       ...(正在运行 ? {} : { resume: false })      // 未运行的由 SubagentJob.start 负责唤醒
+     })
+  7. SubagentJob.start({ kind: "subagent", parentSessionID, childSessionID, agent, description })
+       → 后台 Job: execution.resume(childID) → jobs.awaitHeld(childID)
+  8. 立即返回 { sessionID: child.id, status: "running", output: 不要轮询的提示 }
+```
+
+上下文相关的要点：
+
+- **独立装配**：子会话有自己的 `select`/`load`、指令基线、工具快照与历史；`SessionAffinity.get(session) = parentID`，子会话与父会话共享缓存路由（请求头亲和 ID 相同），但前缀内容仍各自独立。
+- **不做空闲压缩**：`idleAnchor` 遇到 `session.parentID` 直接返回；子会话仍可自动/手动/overflow 压缩，有自己的边界与指令纪元。
+- **深度限制**：沿 `parentID` 链向上数到 `experimental.subagent_depth`（默认 2）；达到上限时父会话工具快照把 `subagent` 加入隐藏集，直接调用也会失败。
+
+### 5.2 回报：`<background-result kind="subagent">`
+
+子代理运行在 `SubagentJob` 后台 Job 中；父会话通过**合成消息**获知结果（`session/subagent-completion.ts`）：
+
+```text
+子代理完成一轮并空闲:
+  body  = 子助手最后一条 assistant 文本（无文本则 "Subagent completed without a text response."）
+  state = completed && 仍有 outstanding（子代理自己的 shell / codemode / 孙代理…） ? "running" : 原状态
+  text  = BackgroundResult.render(
+            `kind="subagent" sessionID="${childID}" state="${state}" description="${description}"`,
+            formatBody(body, childID, outstanding))
+  sessions.synthetic({ sessionID: parentSessionID, description, text,
+                       metadata: { source: "subagent", childID, agent, state } })
+```
+
+- 父会话收到一条 `type: "synthetic"` 消息，`toLLMMessages` 渲染为 `user` 消息；**只含结果文本与仍在运行的后台项列表**，不含子会话历史、工具调用或推理。`context-usage` 把 `metadata.source = "subagent"` 归入 `agents` 桶。
+- 若子代理还有未完成的后台工作，`state` 保持 `running` 并附 `Background work still running:` 列表，等真正空闲后再报一次；`subagent_join` flag 会关闭这种等待列表与 `running` 状态。
+- 父会话可用同一个 `sessionID` 再次调用 `subagent` 续聊（对正在运行的子会话会加入其当前运行）。
+
+### 5.3 父会话压缩后的 `<subagents>` 列表
+
+`compaction_jobs` flag 开启时，父会话压缩落地时由 `SessionCompactionSubagents.collect` 生成 `<subagents>` 块（见第 8 章）：列出父会话的直接非归档子会话——运行中（有 outstanding 或 `time.busy > time.idle`）的全列，再加最多 10 个最近空闲，总计最多 20 个；排除 automation 与 Code Mode `agent()` 子会话（除非正作为 `subagent` 被追踪）。每行 `- <sessionID> (<agent>, <running|idle>): <title>`，所以父会话压缩后仍知道子代理的 ID 与状态，可以继续派活。
+
+## 6. 本章源码索引
 
 | 内容 | 位置 |
 | --- | --- |
@@ -315,4 +373,6 @@ Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(c
 | 重试策略 | `session/runner/retry.ts`、`packages/core/src/model-retry.ts` |
 | 模型解析 | `session/runner/model.ts` |
 | 手动压缩入口 | `session/session.ts` `Session.compact` |
+| 子代理工具 / 深度 / 后台 Job / 回报 | `tool/plugin/subagent.ts`、`session/subagent-depth.ts`、`session/subagent-job.ts`、`session/subagent-completion.ts` |
+| 父会话压缩中的子代理列表 | `session/compaction-subagents.ts` |
 | 契约说明 | `specs/v2/session.md`「One Step May Have Several Physical Attempts」「Retry Is Narrow And Observable」 |

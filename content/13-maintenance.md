@@ -23,8 +23,8 @@ questions:
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → docs/index.html）
 ├── site/
-│   ├── style.css             # 样式（浅色/深色、折叠章节、5 个互动组件、打印）
-│   └── app.js                # 渐进式界面逻辑 + 5 个互动组件实现
+│   ├── style.css             # 样式（浅色/深色、折叠章节、6 个互动组件、打印）
+│   └── app.js                # 渐进式界面逻辑 + 6 个互动组件实现
 ├── content/
 │   ├── 00-start.md           # 交互式首页（layout: landing，含 :::widget 指令）
 │   └── 01-overview.md … 13-maintenance.md   # 深入章节（带 front matter）
@@ -34,7 +34,7 @@ questions:
 
 文档采用**由浅入深**的阅读结构：
 
-1. `00-start.md` 是首页：只有 4 句要点、5 个互动组件与按问题入口；
+1. `00-start.md` 是首页：只有 4 句要点、6 个互动组件与按问题入口；
 2. `01`–`13` 是深入章节，渲染为「卡片网格 + 折叠手风琴」，卡片默认只显示标题与一句话摘要；点击卡片才展开章节；
 3. 每章内部的 `##` 小节**全部默认折叠**，`<summary>` 折叠条上带自动生成的预览句；导语、源码对照与「本章回答」也各收在一个折叠条里；
 4. 顶部搜索框按标题 / 摘要 / 标签 / 问题 / 小节标题过滤章节卡片与章节；难度筛选按 `level` 过滤。
@@ -95,7 +95,7 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 
 - front matter：`layout: landing`、`tagline`（展示在首屏大标题下）。
 - 一级标题渲染为首页 hero 的 `<h1>`；其余 Markdown 渲染在首页卡片中（`##` 不折叠、正常显示）。
-- 用单独一行的 `:::widget <name>` 嵌入互动组件占位容器（当前白名单：`pipeline`、`budget`、`compaction`、`prefix`、`scenarios`）。构建只输出 `<div class="widget" data-widget="…">`，内容由 `site/app.js` 在加载时渲染。
+- 用单独一行的 `:::widget <name>` 嵌入互动组件占位容器（当前白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）。构建只输出 `<div class="widget" data-widget="…">`，内容由 `site/app.js` 在加载时渲染。
 - 首页的「深入章节」卡片网格、折叠章节列表由生成器自动追加，不需要在 Markdown 里写占位。
 - 首页第一个一级无序列表（`- `）会渲染成 2 列要点卡片；**首页只写短句**，一个要点一行、尽量不超过 20 字，长解释与源码细节留给章节。
 - 首页文案保持克制：先讲清"是什么"，细节都在互动组件与折叠章节里。
@@ -118,7 +118,7 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 
 ## 4. 交互组件约定
 
-五个组件均位于 `site/app.js`，各有独立初始化函数，由 `buildPage()` 输出的 `data-widget` 容器驱动：
+六个组件均位于 `site/app.js`，各有独立初始化函数，由 `buildPage()` 输出的 `data-widget` 容器驱动：
 
 | 组件 | 容器 | 初始化函数 | 说明 |
 | --- | --- | --- | --- |
@@ -126,6 +126,7 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 | 预算计算器 | `[data-widget="budget"]` | `initBudget()` | 复刻 `calculateCeiling` / `outputLimit` / `summaryRoom` 的简化公式；默认只显示进度条、4 个指标与一句状态，公式与 overflow 收缩档位（85% → 70% → 50% → 35%）收在「公式与 overflow 收缩」折叠条里 |
 | 压缩模拟器 | `[data-widget="compaction"]` | `initCompaction()` | 状态机模拟：发送对话（+15k）、达到动态预计算线后延迟 1.5s 生成 held 摘要、到 170k 触发点换入 / 前台 summarize、手动 `/compact`、overflow 85% 收缩；日志文案保持一行一条的短句 |
 | 前缀与撤销 | `[data-widget="prefix"]` | `initPrefix()` | 两个标签页：「前缀机制」可点 追加消息 / 改 AGENTS.md / 压缩落地，观察哪些字节可复用、哪段前缀被重写；「Undo / Redo 的影响」说明 staged / clear / commit 对消息、文件、缓存前缀的影响（细节收在折叠条里） |
+| 子代理 | `[data-widget="subagent"]` | `initSubagent()` | 父子两栏演示：派生子会话（新历史，仅继承 Location/权限）、子代理独立跑 Step（父上下文不变）、空闲回报合成 `<background-result>`、父会话压缩保留 `<subagents>` 列表；细节（权限、模型、深度、缓存亲和）收在折叠条里 |
 | 按问题进入 | `[data-widget="scenarios"]` | `initScenarios()` | 从 `#doc-data` 里各章 `questions` 生成按钮，默认只显示前 6 个，可展开全部；点击调用 `openChapter(slug)` |
 
 新增组件步骤：

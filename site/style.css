@@ -1488,6 +1488,109 @@ thead th code {
   margin-top: 4px;
 }
 
+/* ── subagent widget ── */
+.sub-note {
+  font-size: 12px;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+.sub-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.sub-pane {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  padding: 11px 13px;
+  min-width: 0;
+}
+.sub-pane.parent {
+  border-top: 3px solid color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+.sub-pane.child {
+  border-top: 3px solid color-mix(in srgb, var(--accent-2) 65%, var(--border));
+}
+.sub-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.sub-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.sub-tag.parent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sub-tag.child {
+  background: var(--accent-2-soft);
+  color: var(--accent-2);
+}
+.sub-tokens {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.sub-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 28px;
+  align-items: flex-start;
+}
+.sub-empty {
+  font-size: 12px;
+  color: var(--text-faint);
+  padding: 3px 2px;
+}
+.sub-more {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.sub-more > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+  list-style: none;
+  user-select: none;
+}
+.sub-more > summary::-webkit-details-marker {
+  display: none;
+}
+.sub-more > summary::before {
+  content: "▸ ";
+  display: inline-block;
+}
+.sub-more[open] > summary::before {
+  content: "▾ ";
+}
+.sub-more ul {
+  margin: 8px 0 8px;
+  padding-left: 19px;
+  line-height: 1.65;
+}
+.sub-more li {
+  margin: 4px 0;
+}
+.sub-more .pd-source {
+  margin-top: 4px;
+}
+
 /* ── explorer ── */
 .explorer {
   margin-top: 6px;
@@ -2051,6 +2154,9 @@ thead th code {
     margin-left: 0;
   }
   .undo-grid {
+    grid-template-columns: 1fr;
+  }
+  .sub-split {
     grid-template-columns: 1fr;
   }
   .landing > ul {

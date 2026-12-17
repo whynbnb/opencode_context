@@ -1042,10 +1042,127 @@
     render()
   }
 
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: subagents (isolated context + synthetic reports)
+  // ════════════════════════════════════════════════════════════════════════
+  const initSubagent = () => {
+    const container = $('[data-widget="subagent"]')
+    if (!container) return
+    let moreOpen = false
+    const makeInitial = () => ({
+      launched: false,
+      childTurns: 0,
+      reportedTurns: 0,
+      reportCount: 0,
+      parentCompacted: false,
+      parentTokens: 72000,
+      childTokens: 0,
+      logs: [{ kind: "info", text: "还没有子代理。点「派生子代理」，看父子两个会话如何各自维护上下文。" }],
+    })
+    let state = makeInitial()
+    const log = (text, kind = "info") => {
+      state.logs.push({ kind, text })
+      if (state.logs.length > 20) state.logs = state.logs.slice(-20)
+    }
+
+    const render = () => {
+      const parentChips = ['<span class="hist-item turn">主对话历史</span>']
+      if (state.launched) parentChips.push('<span class="hist-item">subagent 调用 → sessionID</span>')
+      if (state.parentCompacted) parentChips.push('<span class="hist-item checkpoint">S1 checkpoint + &lt;subagents&gt; 列表</span>')
+      for (let i = 1; i <= state.reportCount; i++) parentChips.push(`<span class="hist-item checkpoint">子代理报告 #${i}</span>`)
+
+      const childChips = []
+      if (!state.launched) childChips.push('<span class="sub-empty">尚未创建</span>')
+      else {
+        childChips.push('<span class="hist-item checkpoint">parentID = 父会话</span>')
+        childChips.push('<span class="hist-item turn">全新历史（不继承父历史）</span>')
+        childChips.push('<span class="hist-item">独立工具 / 指令 / 压缩</span>')
+        for (let i = 1; i <= state.childTurns; i++) childChips.push(`<span class="hist-item turn">E${i} · Step</span>`)
+        if (state.childTurns > state.reportedTurns) childChips.push('<span class="hist-item checkpoint">空闲，待回报</span>')
+        else if (state.childTurns > 0) childChips.push('<span class="hist-item">已回报</span>')
+      }
+
+      const disabled = (cond) => (cond ? " disabled" : "")
+      container.innerHTML =
+        `<div class="sim-controls">` +
+        `<button class="btn btn-primary btn-small" type="button" data-sub="launch"${disabled(state.launched)}>派生子代理</button>` +
+        `<button class="btn btn-small" type="button" data-sub="turn"${disabled(!state.launched)}>子代理做一轮工作</button>` +
+        `<button class="btn btn-small" type="button" data-sub="report"${disabled(!state.launched || state.childTurns <= state.reportedTurns)}>子代理空闲回报</button>` +
+        `<button class="btn btn-small" type="button" data-sub="compact">父会话压缩</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-sub="reset">重置</button>` +
+        `</div>` +
+        `<div class="sub-note">父 → 子：一次工具调用；子 → 父：一条合成报告（只含结果文本）。</div>` +
+        `<div class="sub-split">` +
+        `<div class="sub-pane parent"><div class="sub-pane-head"><span class="sub-tag parent">父会话</span><span class="sub-tokens">~${fmt(state.parentTokens)} tokens（示意）</span></div><div class="sub-chips">${parentChips.join("")}</div></div>` +
+        `<div class="sub-pane child"><div class="sub-pane-head"><span class="sub-tag child">子会话</span><span class="sub-tokens">~${fmt(state.childTokens)} tokens（示意）</span></div><div class="sub-chips">${childChips.join("")}</div></div>` +
+        `</div>` +
+        `<div class="sim-log" id="sub-log" aria-live="polite">${state.logs
+          .map(
+            (item, index) =>
+              `<div class="log-line ${item.kind}"><span class="log-idx">${String(index + 1).padStart(2, "0")}</span><span class="log-text">${esc(
+                item.text,
+              )}</span></div>`,
+          )
+          .join("")}</div>` +
+        `<details class="sub-more"${moreOpen ? " open" : ""}><summary>细节：权限、模型、深度、缓存与压缩列表</summary><ul>` +
+        `<li><strong>不是 fork</strong>：子会话不复制父消息，只继承 Location / 权限 / metadata；系统提示、工具、指令都按子代理 agent 独立装配。模型优先级：显式 <code>model</code> &gt; agent 配置 &gt; 父会话模型（OpenAI 的 <code>persistent</code> 推理变体会降级为普通变体）。</li>` +
+        `<li><strong>可选 agent</strong>：不能是 primary，且需父会话策略允许；工具描述末尾自动附上 <code>Available subagents</code> 清单。</li>` +
+        `<li><strong>深度</strong>：<code>experimental.subagent_depth</code> 默认 2（最多两代）；到上限后父会话工具列表直接隐藏 <code>subagent</code>，强行调用也会报错。</li>` +
+        `<li><strong>缓存亲和</strong>：<code>SessionAffinity = parentID</code>，子会话请求与父会话走同一缓存路由；但两者前缀内容各自独立。子会话不做空闲压缩（<code>idleAnchor</code> 跳过带 <code>parentID</code> 的会话），自己的压缩与指令纪元照常运行。</li>` +
+        `<li><strong>多次回报</strong>：子代理还有未完成后台工作（shell / codemode / 孙代理等）时报告带 <code>state="running"</code> 和等待列表，真正空闲后再报一次；<code>subagent_join</code> flag 可关闭这一行为。报告合成消息的 <code>metadata.source = "subagent"</code>，在上下文用量里归入 <code>agents</code> 桶。</li>` +
+        `<li><strong>父会话压缩列表</strong>：<code>compaction_jobs</code> flag 开启时，checkpoint 附加 <code>&lt;subagents&gt;</code> 块——运行中的直接子会话全部列出，再加最多 10 个最近空闲，总计最多 20 个，格式 <code>- &lt;sessionID&gt; (&lt;agent&gt;, running|idle): &lt;title&gt;</code>；排除 automation 与 Code Mode <code>agent()</code> 子会话（除非正被 <code>subagent</code> 追踪）。</li>` +
+        `</ul><div class="pd-source">tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts</div></details>`
+
+      for (const button of $$("[data-sub]", container)) {
+        button.addEventListener("click", () => {
+          const action = button.dataset.sub
+          if (action === "launch") {
+            if (state.launched) return
+            state.launched = true
+            state.childTokens = 3000
+            state.parentTokens += 900
+            log("父调用 subagent：立即返回 sessionID。子会话继承 Location / 权限，但历史从零开始。", "good")
+          } else if (action === "turn") {
+            state.childTurns++
+            state.childTokens += 15000
+            log(`子会话独立跑完一轮 Step（+15k）→ 父会话上下文不变（仍 ~${fmt(state.parentTokens)}）。`, "info")
+          } else if (action === "report") {
+            const covered = state.childTurns - state.reportedTurns
+            state.reportedTurns = state.childTurns
+            state.reportCount++
+            state.parentTokens += 700
+            log(
+              `子代理空闲：父会话收到 synthetic <background-result kind="subagent">（累计 ${covered} 轮，仅结果文本，约 +0.7k）。`,
+              "good",
+            )
+          } else if (action === "compact") {
+            state.parentCompacted = true
+            state.parentTokens = 10000
+            log(
+              state.launched
+                ? "父会话压缩落地：历史重写为 checkpoint，但 <subagents> 块保留子代理 ID 与状态，之后仍可续聊。"
+                : "父会话压缩落地：没有子代理时 checkpoint 不会包含 <subagents> 块。",
+              "warn",
+            )
+          } else if (action === "reset") {
+            state = makeInitial()
+          }
+          render()
+        })
+      }
+      const more = $(".sub-more", container)
+      more?.addEventListener("toggle", () => {
+        moreOpen = more.open
+      })
+    }
+    render()
+  }
+
   // ── boot widgets ─────────────────────────────────────────────────────────
   initPipeline()
   initBudget()
   initCompaction()
   initPrefix()
+  initSubagent()
   initScenarios()
 })()

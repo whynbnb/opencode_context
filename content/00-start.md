@@ -27,6 +27,10 @@ tagline: 先看 3 分钟概览，动手点两个演示，再按兴趣展开章�
 
 :::widget prefix
 
+## 子代理
+
+:::widget subagent
+
 ## 按问题找答案
 
 :::widget scenarios
