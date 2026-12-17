@@ -20,7 +20,8 @@ OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一
 
 ```text
 [system[0] 基础 prompt（按模型可能被 OptimizePlugin 改写，同一模型恒定）]
-[system[1] 指令基线：按"跨会话共享度"排序的来源依次拼接]
+[system[1] # Your Model（IdentityPlugin 注入的模型身份，随模型变化）]
+[system[2] 指令基线：按"跨会话共享度"排序的来源依次拼接]
 [tools    工具定义（同一 agent/policy/模型下稳定）]
 [messages 历史：旧 → 新，压缩 / 指令更新只追加在尾部；媒体切割点带滞回]
 ```
@@ -136,6 +137,7 @@ hook(event):
 - 合并模式：`override` 整体替换；`append` 追加到末尾；`after-first-line` 插在首行之后（标题行保持在前）。
 - 所有模板同样支持 `${OPENCODE_TOOL_GUIDANCE}` 占位符渲染。
 - 由于改写只取决于模型与工具集合，对同一模型的所有会话仍然是一个稳定前缀。
+- 完整匹配规则、各模板内容的逐项分析，以及从 txt 模板到 `system` 数组与 Provider 协议的加载链路见 [系统提示词](open:06-system-prompt)。
 
 ### 2.5 请求传输与超时
 

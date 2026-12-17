@@ -97,6 +97,6 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 ## 5. Connection to the Context Module
 
-- Before tool results enter history they go through unified truncation (2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:06-limits-media-tools).
-- Tool definitions sit as part of the stable prefix after system / instructions, so changes to the tool list rewrite the prefix; therefore snapshot order and content should stay deterministic, see [Request Anatomy](open:02-request-assembly) and [Caching and Provider Adaptation](open:10-caching-providers).
+- Before tool results enter history they go through unified truncation (2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:07-limits-media-tools).
+- Tool definitions sit as part of the stable prefix after system / instructions, so changes to the tool list rewrite the prefix; therefore snapshot order and content should stay deterministic, see [Request Anatomy](open:02-request-assembly) and [Caching and Provider Adaptation](open:11-caching-providers).
 - For the types and replay rules of tool calls/results in message projection, see [Message Projection and History Boundaries](open:03-message-projection).

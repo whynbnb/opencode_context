@@ -13,7 +13,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 
 | # | Module | Route | Content |
 | --- | --- | --- | --- |
-| 01 | Context Management | `#/m/context` + demo `#/demo` | 12 chapters: request anatomy, message projection, execution lifecycle, instructions, tool output and media, measurement and budget, summary compaction, background/native compaction, caching and provider adaptation, config and observability, quick reference; 6 interactive widgets |
+| 01 | Context Management | `#/m/context` + demo `#/demo` | 13 chapters: overview, request anatomy, message projection, execution lifecycle, instructions, system prompt analysis and loading mechanism, tool output and media, measurement and budget, summary compaction, background/native compaction, caching and provider adaptation, config and observability, quick reference; 6 interactive widgets |
 | 02 | Sessions & Storage | `#/m/session` | Durable events and in-transaction projection, session tables, Inbox, background Jobs, Undo/Redo revert, content-addressed Blobs, KV and data retention |
 | 03 | Agents & Skills | `#/m/agent` | Agent fields and built-in roles, config/Markdown loading and permission merging, slash-command templates, SKILL.md skills, subagent dispatch and reporting |
 | 04 | Tools & Permissions | `#/m/tools` | Tool registration/execution pipeline/model-policy snapshots, built-in tools, Code Mode, shell command parsing, permission rule layering, approvals and saved grants, external directories/secret protection, managed policies |
@@ -66,7 +66,7 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 ├── content/
 │   ├── 00-start.md       # hub view (layout: landing)
 │   ├── 00-demo.md        # interactive context demo view (layout: demo, with :::widget)
-│   ├── context/          # 01-overview.md … 12-reference.md
+│   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ server/   # 2 chapters each
 │   ├── meta/01-maintenance.md
 │   └── en/               # English mirror: 00-start.md, 00-demo.md and same-named chapters for all 8 modules (content/en/<module>/NN-*.md)

@@ -30,7 +30,7 @@ questions:
 ├── content/                  # Chinese source (default language)
 │   ├── 00-start.md           # module hub (layout: landing)
 │   ├── 00-demo.md            # interactive context-mechanism demo view (layout: demo, contains :::widget directives)
-│   ├── context/              # module: context mechanism (01-overview ... 12-reference)
+│   ├── context/              # module: context mechanism (01-overview ... 13-reference)
 │   ├── session/              # module: session and storage
 │   ├── agent/                # module: agents and skills
 │   ├── tools/                # module: tools and permissions
@@ -147,7 +147,7 @@ questions:                   # questions answered by this chapter; the demo page
 - **Route links**: the generator uses `routeHub(anchor)` / `routeDemo(anchor)` / `routeModule(module, anchor)` to emit `#/hub/…`, `#/demo/…`, `#/m/<module>/…`; no internal link has `target`, and SPA click interception switches within the current page. Markdown body text does not need hand-written routes; the `open:` syntax is resolved at build time and located across modules:
 
 ```markdown
-[Look at trigger conditions](open:08-compaction-summary|Trigger and master control)        # → #/m/context/h-…
+[Look at trigger conditions](open:09-compaction-summary|Trigger and master control)        # → #/m/context/h-…
 [View session table](open:session-01-event-store|Session tables after projection)     # → #/m/session/h-…
 [Which tools exist](open:tools-01-tool-registry)                 # → #/m/tools/ch-tools-01-tool-registry
 ```
@@ -218,7 +218,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 
 | Module | Key files and symbols |
 | --- | --- |
-| Context mechanism | `session/compaction.ts` constants and `SUMMARY_TEMPLATE` / `deliver` / `flatten`; `context.ts` instruction ordering and subagent filtering; `model-request.ts` output limits and media budget; `history.ts` boundaries; `instructions/*` and `instruction-state.ts`; `tool-output.ts`; `media-limit.ts`; `context-usage*.ts`; `plugin/provider/*-context-caps.ts`; `plugin/optimize.ts`; `packages/schema/src/config/{compaction,flag}.ts` |
+| Context mechanism | `session/compaction.ts` constants and `SUMMARY_TEMPLATE` / `deliver` / `flatten`; `context.ts` instruction ordering and subagent filtering; `model-request.ts` output limits and media budget; `history.ts` boundaries; `instructions/*` and `instruction-state.ts`; `tool-output.ts`; `media-limit.ts`; `context-usage*.ts`; `plugin/provider/*-context-caps.ts`; `runner/prompt/system.txt` and `session/system-prompt.ts`; `plugin/optimize.ts` and `plugin/system-prompt/*.txt` (matching rules, templates, and combination modes); `plugin/identity.ts` (`# Your Model`); `tool/plugin/opencode.ts` (worktree hint); `plugin/provider/claude-agent/*` (Claude Code prompt path); `packages/schema/src/config/{compaction,flag}.ts` |
 | Session and storage | `session-event.ts` event list; `projector.ts` `projectSession` branches; `sql.ts` table schema; `revert.ts`; `job.ts`; `blob-store.ts`; `kv.ts`; `database.ts` / `migration`; retention constants (7 days, `COMPLETED_LIMIT = 25`) |
 | Agents and skills | `schema/src/agent.ts` fields and defaults; `plugin/agent.ts` built-in agents; `agent.ts` default selection order; `config/plugin/agent.ts` loading and permission expansion; `command.ts` + `config/plugin/command.ts` (`$ARGUMENTS` / `$N` / shell inline `!` + backtick command); `skill.ts` / `instruction` rendering; `subagent` tool, `subagent-depth.ts`, `subagent-job.ts` |
 | Tools and permissions | `tool.ts` / `tool/runtime.ts` execute and hooks; `tool/plugin/*` list and `model-policy.ts`; `permission.ts` / `permission/policy.ts` / `saved.ts`; `shell/{select,scan,parse,permissions}.ts`; `file-access.ts`; `env-secret.ts`; `managed-policy.ts`; `schema/src/config/policy.ts` |

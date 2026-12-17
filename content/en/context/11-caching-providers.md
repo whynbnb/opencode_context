@@ -20,7 +20,8 @@ A request's stable prefix is arranged from top to bottom as:
 
 ```text
 [system[0] base prompt (may be rewritten by OptimizePlugin per model, constant for the same model)]
-[system[1] instruction baseline: concatenated in order of sources sorted by "cross-session shareability"]
+[system[1] # Your Model (model identity injected by IdentityPlugin, varies with the model)]
+[system[2] instruction baseline: concatenated in order of sources sorted by "cross-session shareability"]
 [tools    tool definitions (stable under the same agent/policy/model)]
 [messages history: old → new; compaction / instruction updates only append at the tail; media cut points have hysteresis]
 ```
@@ -136,6 +137,7 @@ hook(event):
 - Merge modes: `override` replaces entirely; `append` appends to the end; `after-first-line` inserts after the first line (the title line stays first).
 - All templates likewise support `${OPENCODE_TOOL_GUIDANCE}` placeholder rendering.
 - Since rewriting depends only on the model and tool set, it is still a stable prefix for all sessions of the same model.
+- For the full matching rules, an item-by-item analysis of each template, and the loading pipeline from txt templates to the `system` array and provider protocols, see [System Prompt](open:06-system-prompt).
 
 ### 2.5 Request Transport and Timeout
 

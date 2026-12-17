@@ -91,7 +91,7 @@ configured default_agent（且可选）
 
 在请求装配阶段（`session/context.ts`）：
 
-- **系统提示**：`baseTranscript` 在 `agent.system` 与默认 `SessionSystemPrompt` 之间二选一（`agent.system` 整体替换默认提示）；`agent.instructions` 作为 `core/agent` 指令源纳入指令系统，选中/取消选中通过增量通知模型（见 [指令系统](open:05-instructions)）。
+- **系统提示**：`baseTranscript` 在 `agent.system` 与默认 `SessionSystemPrompt` 之间二选一（`agent.system` 整体替换默认提示并跳过模型特化提示词）。`agent.instructions` 作为 `core/agent` 指令源纳入指令系统，选中/取消选中通过增量通知模型（见 [指令系统](open:05-instructions)）；默认提示词、模型特化与加载链路的完整说明见 [系统提示词](open:06-system-prompt)。
 - **工具快照**：`Tool.snapshot(policy, options)` 以当前 agent 与会话的有效权限过滤工具；`subagent` 工具描述末尾附带可用子代理清单；达到子代理深度上限时工具被隐藏；Code Mode 开启时按 `full_codemode` 与模型策略裁剪（GPT-5+ 等 `usesPatch` 模型隐藏 `edit/write`、只暴露 `patch`；其余模型隐藏 `patch`、暴露 `edit/write`）。
 - **模型与参数**：解析顺序为 会话显式模型 → agent 配置的 `model` → 该会话最近一次运行用过的模型（`SessionStore.lastModel`）→ resolver 的 fallback；`agent.request` 目前不参与请求合并。
 - **步数**：`agent.steps` 限制单次执行的步数预算，`build` 等默认不限制由全局逻辑控制。

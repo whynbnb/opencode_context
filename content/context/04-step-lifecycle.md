@@ -363,7 +363,7 @@ subagent({ agent, description, prompt, model?, sessionID? }):
 
 ### 5.3 父会话压缩后的 `<subagents>` 列表
 
-`compaction_jobs` flag 开启时，父会话压缩落地时由 `SessionCompactionSubagents.collect` 生成 `<subagents>` 块（见第 8 章）：列出父会话的直接非归档子会话——运行中（有 outstanding 或 `time.busy > time.idle`）的全列，再加最多 10 个最近空闲，总计最多 20 个；排除 automation 与 Code Mode `agent()` 子会话（除非正作为 `subagent` 被追踪）。每行 `- <sessionID> (<agent>, <running|idle>): <title>`，所以父会话压缩后仍知道子代理的 ID 与状态，可以继续派活。
+`compaction_jobs` flag 开启时，父会话压缩落地时由 `SessionCompactionSubagents.collect` 生成 `<subagents>` 块（见第 9 章）：列出父会话的直接非归档子会话——运行中（有 outstanding 或 `time.busy > time.idle`）的全列，再加最多 10 个最近空闲，总计最多 20 个；排除 automation 与 Code Mode `agent()` 子会话（除非正作为 `subagent` 被追踪）。每行 `- <sessionID> (<agent>, <running|idle>): <title>`，所以父会话压缩后仍知道子代理的 ID 与状态，可以继续派活。
 
 ## 6. 本章源码索引
 

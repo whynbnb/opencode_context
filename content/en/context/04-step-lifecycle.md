@@ -363,7 +363,7 @@ subagent finishes a turn and goes idle:
 
 ### 5.3 The `<subagents>` List After Parent Session Compaction
 
-When the `compaction_jobs` flag is on, when the parent session's compaction lands, `SessionCompactionSubagents.collect` generates a `<subagents>` block (see chapter 8): it lists the parent session's direct non-archived child sessions — all running ones (with outstanding work or `time.busy > time.idle`) are listed, plus up to 10 most recently idle ones, at most 20 in total; automation and Code Mode `agent()` child sessions are excluded (unless currently tracked as `subagent`). Each line is `- <sessionID> (<agent>, <running|idle>): <title>`, so after compaction the parent session still knows subagent IDs and statuses and can keep assigning work.
+When the `compaction_jobs` flag is on, when the parent session's compaction lands, `SessionCompactionSubagents.collect` generates a `<subagents>` block (see chapter 9): it lists the parent session's direct non-archived child sessions — all running ones (with outstanding work or `time.busy > time.idle`) are listed, plus up to 10 most recently idle ones, at most 20 in total; automation and Code Mode `agent()` child sessions are excluded (unless currently tracked as `subagent`). Each line is `- <sessionID> (<agent>, <running|idle>): <title>`, so after compaction the parent session still knows subagent IDs and statuses and can keep assigning work.
 
 ## 6. Chapter Source Index
 

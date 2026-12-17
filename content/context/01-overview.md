@@ -20,7 +20,7 @@ questions:
 | --- | --- | --- |
 | 装配（Assembly） | 这一步发给模型的 `system`、`tools`、`messages`、`maxTokens` 到底是什么 | `session/context.ts`、`session/model-request.ts`、`session/runner/to-llm-message.ts` |
 | 历史边界（History Boundary） | 从 SQLite 的完整 transcript 中，从哪一条开始读才是"活跃历史" | `session/history.ts` |
-| 指令状态（Instructions） | 系统提示、AGENTS.md、环境信息等如何随环境变化增量更新，同时不破坏缓存前缀 | `session/instruction-state.ts`、`instructions/index.ts` |
+| 指令状态（Instructions） | 指令基线（AGENTS.md、日期/环境、技能目录等）如何随环境变化增量更新，同时不破坏缓存前缀 | `session/instruction-state.ts`、`instructions/index.ts` |
 | 预算与度量（Budget） | 如何知道请求有多大、窗口还剩多少、输出留多少 | `session/compaction.ts`（`estimatePrompt`/`calculateCeiling`）、`session/context-usage.ts` |
 | 压缩（Compaction） | 接近窗口上限或已被 provider 拒绝时，如何用摘要或原生 checkpoint 替换旧历史 | `session/compaction.ts` |
 | 降级与截断（Degradation） | 工具输出太大、媒体太大/太多/不支持、流式失败、输出超长时如何收敛 | `tool-output.ts`、`session/model-request.ts`、`session/media-limit.ts`、`session/runner/step.ts` |
@@ -77,7 +77,8 @@ questions:
 ```text
 ┌──────────────────────────── LLMRequest ────────────────────────────┐
 │ system:  [0] 基础 harness 提示词 / agent.system                     │
-│          [1] 指令基线（Instructions.join(initial)）                  │
+│          [1] # Your Model（IdentityPlugin 注入的模型身份）            │
+│          [2] 指令基线（Instructions.join(initial)）                  │
 │ tools:   Tool.Snapshot 中过滤后的工具定义（含 Code Mode 目录）        │
 │ messages: toLLMMessages(活跃历史)                                   │
 │           ├─ 历史 user / synthetic / skill / shell / system …       │
@@ -91,7 +92,7 @@ questions:
 
 其中：
 
-- **系统提示词**由 `SessionSystemPrompt.make(toolNames)` 基于 `session/runner/prompt/system.txt` 渲染，并把 `shell`/`write`/`edit`/`question` 等工具引导语注入 `${OPENCODE_TOOL_GUIDANCE}`；若 agent 自己定义了 `system`，则直接使用 agent 的文本。
+- **系统提示词**由 `SessionSystemPrompt.make(toolNames)` 基于 `session/runner/prompt/system.txt` 渲染，并把 `shell`/`write`/`edit`/`question` 等工具引导语注入 `${OPENCODE_TOOL_GUIDANCE}`；随后 `session.context` 钩子按模型应用提示词特化（`OptimizePlugin`）、在 `system[1]` 插入 `# Your Model`（`IdentityPlugin`）并在需要时追加 worktree 提示；若 agent 自己定义了 `system`，则直接使用 agent 的文本并跳过模型特化。逐段分析与完整加载链路见 [系统提示词](open:06-system-prompt)。
 - **指令基线**是"初始指令值"在每步开头的渲染结果，存放于 `instruction_state.initial_values`，按固定顺序拼接，以最大化 prompt cache 复用。
 - **历史消息**是 `SessionHistory.entriesForRunner` 在"最近一次可重放压缩边界"之后读出的行，经 `toLLMMessages` 转换；某些行（`agent-switched`、`idle`、运行中的 compaction、后台 shell 的占位记录等）会被直接跳过。
 - **请求前后还有插件钩子**：`session.context`、`session.model.request`、`session.http.request/response`、`session.retry` 等可以改写 system、messages、tools、options、headers（`model-request.ts`）。
@@ -134,6 +135,7 @@ questions:
 | 执行与恢复 | `packages/core/src/session/runner/llm.ts`、`runner/step.ts`、`runner/retry.ts` |
 | 压缩 | `packages/core/src/session/compaction.ts`、`compaction-background.ts`、`compaction-subagents.ts` |
 | 指令 | `packages/core/src/session/instruction-state.ts`、`instruction-entry.ts`、`packages/core/src/instructions/*` |
+| 系统提示词 | `packages/core/src/session/system-prompt.ts`、`session/runner/prompt/system.txt`、`plugin/optimize.ts`、`plugin/system-prompt/*.txt`、`plugin/identity.ts` |
 | 预算与度量 | `packages/core/src/session/compaction.ts`（`estimatePrompt` 等）、`session/context-usage.ts` |
 | 截断与媒体 | `packages/core/src/tool-output.ts`、`session/media-limit.ts`、`packages/core/src/session/runner/*` |
 | 语义规范 | `specs/v2/session.md`、仓库根 `AGENTS.md` 的 Session Core 节 |

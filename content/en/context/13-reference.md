@@ -182,7 +182,9 @@ questions:
 | `session/instruction-state.ts` | Instruction state rows, observe/commit, apply, advanceEpoch, at, rewind, preview |
 | `session/instruction-entry.ts` | Session-level `api/<key>` dynamic entries |
 | `session/cwd-instructions.ts` | The session cwd's own AGENTS.md/CLAUDE.md source and its discoverability |
-| `session/system-prompt.ts` | Base prompt rendering and tool guidance text |
+| `session/system-prompt.ts` | Default prompt rendering, conditional tool guidance, Code Mode parallel constants |
+| `session/runner/prompt/system.txt`, `plugin/system-prompt/*.txt` | Default harness prompt template and per-model override templates (see [System Prompt](open:06-system-prompt)) |
+| `plugin/identity.ts`, `tool/plugin/opencode.ts` | `# Your Model` identity block and worktree hint hook |
 | `session/compaction.ts` | All compaction logic: triggering, summarization, background precompute, idle compaction, native compaction, shrinking, estimation, ceiling |
 | `session/compaction-background.ts` / `compaction-subagents.ts` | Background task / subagent lists in compaction metadata |
 | `session/recent-text.ts` | Text serialization for the retained suffix and older messages, 1250-character truncation |
@@ -199,7 +201,7 @@ questions:
 | `tool-output.ts` | Tool output truncation, full output persistence to disk, 7-day cleanup |
 | `tool/read-filesystem.ts`, `tool/plugin/read.ts` | Read pagination, nearby AGENTS.md discovery and injection |
 | `plugin/provider/openai-context-caps.ts` / `claude-context-caps.ts` | Provider window/caps plugins |
-| `plugin/optimize.ts` + `plugin/system-prompt/*.txt` | Model-specific system prompts |
+| `plugin/optimize.ts` | Matching rules and combination modes (override / append / after-first-line) for model-specific prompts |
 | `instructions/index.ts`, `instructions/builtins.ts`, `instructions/agent.ts` | Instruction value delta model and concrete sources |
 | `packages/schema/src/config/compaction.ts`, `config/flag.ts` | Config and flag contracts |
 | `packages/ai/src/text.ts`, `packages/ai/src/route/client.ts` | Low-level `canCompact` / `compact` native compaction |
@@ -225,6 +227,9 @@ A: The full history is used for auditing, revert, fork, context usage retrospect
 
 **Q: Why do instruction update notices disappear after compaction?**
 A: When compaction ends, `advanceEpoch` turns `current_values` into the new `initial_values`, and `history.ts` filters out instructions notices with `seq < epoch_start`; the new request's system baseline already contains the current values.
+
+**Q: Where is the default system prompt loaded, and how is it overridden per model?**
+A: `system.txt` and `plugin/system-prompt/*.txt` are inlined into strings at build time by Bun's `text` loader; `baseTranscript` first renders with `SessionSystemPrompt.make(toolNames)` and injects tool guidance (replacing the parallel line when `full_codemode` is on), `OptimizePlugin` hooks apply override / append / after-first-line on `system[0]` by model id/family, and `IdentityPlugin` inserts `# Your Model` after it. See [System Prompt](open:06-system-prompt) for the section-by-section analysis and the full pipeline.
 
 **Q: Why is overflow compaction allowed only once?**
 A: After one overflow compaction, the request is rebuilt within the same logical Step; if it still overflows after compaction, the remaining content (for example, the latest turn being too large) cannot be resolved by compaction, and further retries would only loop forever or consume cost, so the second one is a terminal failure (the error lands in the session via `StepFailedError`).

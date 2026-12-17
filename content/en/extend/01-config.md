@@ -93,7 +93,7 @@ A few constraints:
 - The `ui` list (`full_codemode`, `mcp_apps`, `env_secrets`, `sidebar_multi_select`, `no_project`) is exposed to clients via `GET /api/experimental/flag` for UI adaptation;
 - Modules that depend on a flag listen to `Flag.changes()` and reload related state after toggling (for example, `full_codemode` triggers `agent.reload()`, and `models-dev` refreshes the model catalog when `model_speeds` / `model_promotions` toggles).
 
-Context-related flags (`compaction_jobs`, `idle_compaction`, `subagent_join`, `full_codemode`, `codemode_repl`, `codemode_agents`, `sqlite_fts`, etc.) are described together in [Config, Flags, Events, and Observability](open:11-config-observability).
+Context-related flags (`compaction_jobs`, `idle_compaction`, `subagent_join`, `full_codemode`, `codemode_repl`, `codemode_agents`, `sqlite_fts`, etc.) are described together in [Config, Flags, Events, and Observability](open:12-config-observability).
 
 ## 6. Common Pitfalls
 

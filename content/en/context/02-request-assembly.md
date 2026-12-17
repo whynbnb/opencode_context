@@ -99,7 +99,9 @@ system = [
 
 Furthermore, when `full_codemode` is enabled and the `execute` tool exists in the toolset, `model-request.ts` replaces the "parallel tool calls" line in the system prompt with the Code Mode parallel hint (`CODEMODE_PARALLEL_LINE`), telling the model that each `execute` is a whole model turn and work should be batched in a single script.
 
-> Note: the base prompt depends only on the **set of tool names**; all sessions with the same tool set get exactly the same bytes, making it the most stable prompt-cache prefix.
+The above is only the raw pair of parts produced by `baseTranscript`. When `SessionModelRequest.prepare` triggers the `session.context` hooks, `OptimizePlugin` replaces or appends `system[0]` with a model-specific prompt according to the model, `IdentityPlugin` inserts `# Your Model` right after `system[0]` (shifting the instruction baseline to `system[2]`), and a local environment may push a worktree hint at the end. See [System Prompt](open:06-system-prompt) for the section-by-section analysis of the default prompt, the model matching rules, and the full loading pipeline.
+
+> Note: the base prompt depends only on the **set of tool names** (and the `full_codemode` flag); all sessions with the same tool set get exactly the same bytes, making it the most stable prompt-cache prefix.
 
 ### 2.2 Instruction Baseline (second system part)
 

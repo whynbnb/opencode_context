@@ -30,7 +30,7 @@ questions:
 ├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
-│   ├── context/              # 模块：上下文机制（01-overview … 12-reference）
+│   ├── context/              # 模块：上下文机制（01-overview … 13-reference）
 │   ├── session/              # 模块：会话与存储
 │   ├── agent/                # 模块：代理与技能
 │   ├── tools/                # 模块：工具与权限
@@ -147,7 +147,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 - **路由链接**：生成器用 `routeHub(anchor)` / `routeDemo(anchor)` / `routeModule(module, anchor)` 输出 `#/hub/…`、`#/demo/…`、`#/m/<module>/…`；所有内部链接都没有 `target`，由 SPA 点击拦截在当前页切换。Markdown 正文不需要手写路由，`open:` 语法由构建期解析并跨模块定位：
 
 ```markdown
-[看看触发条件](open:08-compaction-summary|触发与总控)        # → #/m/context/h-…
+[看看触发条件](open:09-compaction-summary|触发与总控)        # → #/m/context/h-…
 [查看会话表](open:session-01-event-store|投影后的会话表)     # → #/m/session/h-…
 [工具有哪些](open:tools-01-tool-registry)                 # → #/m/tools/ch-tools-01-tool-registry
 ```
@@ -218,7 +218,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 | 模块 | 重点文件与符号 |
 | --- | --- |
-| 上下文机制 | `session/compaction.ts` 常量与 `SUMMARY_TEMPLATE` / `deliver` / `flatten`；`context.ts` 指令排序与 subagent 过滤；`model-request.ts` 输出上限与媒体预算；`history.ts` 边界；`instructions/*` 与 `instruction-state.ts`；`tool-output.ts`；`media-limit.ts`；`context-usage*.ts`；`plugin/provider/*-context-caps.ts`；`plugin/optimize.ts`；`packages/schema/src/config/{compaction,flag}.ts` |
+| 上下文机制 | `session/compaction.ts` 常量与 `SUMMARY_TEMPLATE` / `deliver` / `flatten`；`context.ts` 指令排序与 subagent 过滤；`model-request.ts` 输出上限与媒体预算；`history.ts` 边界；`instructions/*` 与 `instruction-state.ts`；`tool-output.ts`；`media-limit.ts`；`context-usage*.ts`；`plugin/provider/*-context-caps.ts`；`runner/prompt/system.txt` 与 `session/system-prompt.ts`；`plugin/optimize.ts` 与 `plugin/system-prompt/*.txt`（匹配规则、模板与合并模式）；`plugin/identity.ts`（`# Your Model`）；`tool/plugin/opencode.ts`（worktree 提示）；`plugin/provider/claude-agent/*`（Claude Code 提示词路径）；`packages/schema/src/config/{compaction,flag}.ts` |
 | 会话与存储 | `session-event.ts` 事件清单；`projector.ts` 的 `projectSession` 分支；`sql.ts` 表结构；`revert.ts`；`job.ts`；`blob-store.ts`；`kv.ts`；`database.ts` / `migration`；保留期常量（7 天、`COMPLETED_LIMIT = 25`） |
 | 代理与技能 | `schema/src/agent.ts` 字段与默认值；`plugin/agent.ts` 内置 agent；`agent.ts` 默认选择顺序；`config/plugin/agent.ts` 加载与权限展开；`command.ts` + `config/plugin/command.ts`（`$ARGUMENTS` / `$N` / shell 内联 `!` + 反引号命令）；`skill.ts` / `instruction` 渲染；`subagent` 工具、`subagent-depth.ts`、`subagent-job.ts` |
 | 工具与权限 | `tool.ts` / `tool/runtime.ts` 的 execute 与钩子；`tool/plugin/*` 列表与 `model-policy.ts`；`permission.ts` / `permission/policy.ts` / `saved.ts`；`shell/{select,scan,parse,permissions}.ts`；`file-access.ts`；`env-secret.ts`；`managed-policy.ts`；`schema/src/config/policy.ts` |

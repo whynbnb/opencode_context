@@ -99,7 +99,9 @@ system = [
 
 此外，当 `full_codemode` 开启且工具集中存在 `execute` 时，`model-request.ts` 会把系统提示中的"并行工具调用"一行替换成 Code Mode 并行提示（`CODEMODE_PARALLEL_LINE`），告诉模型每次 `execute` 都是一整个模型回合，应在一个脚本里批量完成。
 
-> 注意：基础提示词只取决于**工具名集合**，同一组工具的所有会话得到完全相同的字节，这使它成为最稳定的 prompt-cache 前缀。
+上面只是 `baseTranscript` 产出的原始两段。`SessionModelRequest.prepare` 触发 `session.context` 钩子时，`OptimizePlugin` 会按模型把 `system[0]` 替换或追加为模型特化提示词，`IdentityPlugin` 在 `system[0]` 之后插入 `# Your Model`（原指令基线后移为 `system[2]`），本地环境下还可能向末尾追加 worktree 提示。默认提示词的逐段分析、模型匹配规则与完整加载链见 [系统提示词](open:06-system-prompt)。
+
+> 注意：基础提示词只取决于**工具名集合**（以及 `full_codemode` 开关），同一组工具的所有会话得到完全相同的字节，这使它成为最稳定的 prompt-cache 前缀。
 
 ### 2.2 指令基线（第二段 system）
 

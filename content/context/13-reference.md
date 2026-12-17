@@ -182,7 +182,9 @@ questions:
 | `session/instruction-state.ts` | 指令状态行、观察/提交、apply、advanceEpoch、at、rewind、preview |
 | `session/instruction-entry.ts` | 会话级 `api/<key>` 动态条目 |
 | `session/cwd-instructions.ts` | 会话 cwd 自身 AGENTS.md/CLAUDE.md 源及其可发现性 |
-| `session/system-prompt.ts` | 基础提示词渲染与工具引导语 |
+| `session/system-prompt.ts` | 默认提示词渲染、条件工具引导语、Code Mode 并行常量 |
+| `session/runner/prompt/system.txt`、`plugin/system-prompt/*.txt` | 默认 harness 提示词模板与各模型 override 模板（详见 [系统提示词](open:06-system-prompt)） |
+| `plugin/identity.ts`、`tool/plugin/opencode.ts` | `# Your Model` 身份段与 worktree 提示钩子 |
 | `session/compaction.ts` | 压缩全部逻辑：触发、摘要、后台预计算、空闲压缩、原生压缩、收缩、估算、天花板 |
 | `session/compaction-background.ts` / `compaction-subagents.ts` | 压缩元数据里的后台任务/子代理列表 |
 | `session/recent-text.ts` | 保留段与旧消息的文本序列化、1250 字符截断 |
@@ -199,7 +201,7 @@ questions:
 | `tool-output.ts` | 工具输出截断、完整输出落盘、7 天清理 |
 | `tool/read-filesystem.ts`、`tool/plugin/read.ts` | 读取分页、附近 AGENTS.md 发现注入 |
 | `plugin/provider/openai-context-caps.ts` / `claude-context-caps.ts` | provider 窗口/caps 插件 |
-| `plugin/optimize.ts` + `plugin/system-prompt/*.txt` | 按模型定制的系统提示词 |
+| `plugin/optimize.ts` | 模型特化提示词的匹配规则与合并模式（override / append / after-first-line） |
 | `instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts` | 指令值增量模型与具体源 |
 | `packages/schema/src/config/compaction.ts`、`config/flag.ts` | 配置与 flag 契约 |
 | `packages/ai/src/text.ts`、`packages/ai/src/route/client.ts` | `canCompact` / `compact` 原生压缩底层 |
@@ -225,6 +227,9 @@ A：完整历史用于审计、revert、fork、上下文用量回溯与模型切
 
 **Q：为什么指令更新通知在压缩后消失了？**
 A：压缩结束时 `advanceEpoch` 把 `current_values` 变成新的 `initial_values`，`history.ts` 过滤 `seq < epoch_start` 的 instructions 通知；新请求的 system 基线里已经是当前值。
+
+**Q：默认系统提示词在哪里加载，如何按模型覆盖？**
+A：`system.txt` 与 `plugin/system-prompt/*.txt` 在构建期被 Bun 的 `text` loader 内联为字符串；`baseTranscript` 先用 `SessionSystemPrompt.make(toolNames)` 渲染并注入工具引导（`full_codemode` 时替换并行行），`OptimizePlugin` 钩子按模型 id/family 对 `system[0]` 做 override / append / after-first-line，`IdentityPlugin` 在其后插入 `# Your Model`。逐段分析与完整链路见 [系统提示词](open:06-system-prompt)。
 
 **Q：溢出压缩为什么只允许一次？**
 A：一次 overflow 压缩后会在同一逻辑 Step 重建请求；若压缩后仍溢出，说明剩余内容（例如最新一轮过大）无法通过压缩解决，继续重试只会无限循环或消耗成本，因此第二次是终止性失败（错误会通过 `StepFailedError` 落到会话）。

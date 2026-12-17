@@ -14,7 +14,7 @@
 
 | # | 模块 | 路由 | 内容 |
 | --- | --- | --- | --- |
-| 01 | 上下文机制 | `#/m/context` + 演示 `#/demo` | 12 章：请求解剖、消息投影、执行生命周期、指令系统、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考；6 个互动组件 |
+| 01 | 上下文机制 | `#/m/context` + 演示 `#/demo` | 13 章：总览、请求解剖、消息投影、执行生命周期、指令系统、系统提示词逐段分析与加载机制、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考；6 个互动组件 |
 | 02 | 会话与存储 | `#/m/session` | 持久事件与事务内投影、会话表、Inbox、Job 后台任务、Undo/Redo 回退、内容寻址 Blob、KV 与数据保留 |
 | 03 | 代理与技能 | `#/m/agent` | Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报 |
 | 04 | 工具与权限 | `#/m/tools` | 工具注册/执行管线/模型策略快照、内置工具、Code Mode、Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略 |
@@ -67,7 +67,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── content/
 │   ├── 00-start.md       # 首页视图（layout: landing）
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
-│   ├── context/          # 01-overview.md … 12-reference.md
+│   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ server/   # 各 2 章
 │   ├── meta/01-maintenance.md
 │   └── en/               # 英文镜像：00-start.md、00-demo.md 与 8 个模块同名章节（content/en/<module>/NN-*.md）

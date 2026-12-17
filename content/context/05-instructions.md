@@ -13,7 +13,7 @@ questions:
 
 > 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`
 
-"指令"是除对话历史与工具定义之外，模型需要持续看到的全部**环境性上下文**：系统日期、运行环境（目录、git、平台）、AGENTS.md / CLAUDE.md、MCP 使用说明、技能目录、引用源、机器说明、环境密钥说明、Code Mode 说明、当前 agent 的专属指令，以及会话级动态条目（`api/<key>`）。
+"指令"是除对话历史、工具定义与 `system[0]` 基础提示词之外，模型需要持续看到的全部**环境性上下文**：系统日期、运行环境（目录、git、平台）、AGENTS.md / CLAUDE.md、MCP 使用说明、技能目录、引用源、机器说明、环境密钥说明、Code Mode 说明、当前 agent 的专属指令，以及会话级动态条目（`api/<key>`）。`system[0]` 的默认 harness 提示词、模型特化与加载机制见 [系统提示词](open:06-system-prompt)。
 
 OpenCode 2.x 不把这些拼成一个大字符串每步重发，而是把它们建模为**一组有 key 的指令源（Sources）**，每个源的值是规范化 JSON，按内容哈希存储；每步只需对比哈希，发生变化时才把一段"更新说明"作为系统消息追加进历史——而初始值则在每步请求的 system 段重放为稳定基线。
 

@@ -32,7 +32,7 @@ type Provider.Info = {
 ```
 
 - **Provider 包加载**（`Provider.loadPackage`）：`package` 可以是内置的 `@opencode/ai/providers/*` 入口、`file://` 模块、已安装包，或任意 npm 包；找不到时调用 `npm.add(root)` 自动安装后再 `resolveModule` 加载。包导出 `model(modelID, settings)`，返回 `@opencode/ai` 的 `LanguageModel`（图片/视频等媒体模型走同一入口的媒体子路径）。
-- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:10-caching-providers)）。
+- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:11-caching-providers)）。
 - **`Provider.Settings`**（也是 `Agent.request.settings` 与模型 settings 的公共字段）：`timeout`、`headerTimeout`、`chunkTimeout`、`compaction`（`summary` / `native`）、`cache`（`ttl`、`warming`）、`transport`（`http` / `websocket`）、`encoding`（`zstd` / `gzip` / `none`）、`tls`（mTLS 证书），其余键全部原样传给 provider 包（如 `baseURL`、`apiKey`、`region`）。超时默认值：总超时 `timeout` 未设；响应头超时 `300s`（`gemini` / `deepseek` 族为 `600s`）；chunk 超时 `900s`。
 
 ## 2. Model：能力、窗口、价格与变体
@@ -86,6 +86,6 @@ ModelResolver.Service.resolve(session/agent 选中的 Ref → prepare(selected, 
 ## 4. 与上下文模块的关系
 
 - 模型目录里的 `limit.context` / `limit.output` 是上下文窗口与 `calculateCeiling` 的输入；`openai-context-caps` / `claude-context-caps` 会按登录方式与模型族改写这些上限（Claude 1M 窗口压缩到 432k，使自动压缩在约 367k 触发）。
-- 模型 `cost`（含上下文档位与缓存读写价）用于 `session/usage.ts` 的计费；`usage` 与 `cache` 统计见 [度量与预算](open:07-measurement-window)。
-- 切换模型或凭据会让原生压缩 checkpoint 不再可重放，从而重写缓存前缀，见 [缓存与 Provider 适配](open:10-caching-providers)。
+- 模型 `cost`（含上下文档位与缓存读写价）用于 `session/usage.ts` 的计费；`usage` 与 `cache` 统计见 [度量与预算](open:08-measurement-window)。
+- 切换模型或凭据会让原生压缩 checkpoint 不再可重放，从而重写缓存前缀，见 [缓存与 Provider 适配](open:11-caching-providers)。
 - 请求的流式传输、错误分类与重试策略在下一章 [@opencode/ai 请求通道与重试](open:model-02-ai-route-retry)。

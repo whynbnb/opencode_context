@@ -97,6 +97,6 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 ## 5. 与上下文模块的衔接
 
-- 工具结果进入历史前要经过统一截断（2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:06-limits-media-tools)。
-- 工具定义作为稳定前缀的一部分排在 system / 指令之后，工具列表变化会改写前缀；因此快照顺序与内容应保持确定，见 [请求解剖](open:02-request-assembly) 与 [缓存与 Provider 适配](open:10-caching-providers)。
+- 工具结果进入历史前要经过统一截断（2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:07-limits-media-tools)。
+- 工具定义作为稳定前缀的一部分排在 system / 指令之后，工具列表变化会改写前缀；因此快照顺序与内容应保持确定，见 [请求解剖](open:02-request-assembly) 与 [缓存与 Provider 适配](open:11-caching-providers)。
 - 工具调用/结果在消息投影中的类型与重放规则，见 [消息投影与历史边界](open:03-message-projection)。

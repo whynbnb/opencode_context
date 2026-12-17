@@ -20,7 +20,7 @@ The "context" of an LLM request is not a continuously growing array; rather, it 
 | --- | --- | --- |
 | Assembly | What exactly are the `system`, `tools`, `messages`, and `maxTokens` sent to the model on this step | `session/context.ts`, `session/model-request.ts`, `session/runner/to-llm-message.ts` |
 | History Boundary | Starting from which entry in the full SQLite transcript does reading yield the "active history" | `session/history.ts` |
-| Instructions | How the system prompt, AGENTS.md, environment info, etc. are incrementally updated as the environment changes without breaking the cached prefix | `session/instruction-state.ts`, `instructions/index.ts` |
+| Instructions | How the instruction baseline (AGENTS.md, date/environment, skill catalog, etc.) is incrementally updated as the environment changes without breaking the cached prefix | `session/instruction-state.ts`, `instructions/index.ts` |
 | Budget | How to know how big the request is, how much room the window has left, and how much to leave for output | `session/compaction.ts` (`estimatePrompt`/`calculateCeiling`), `session/context-usage.ts` |
 | Compaction | How to replace old history with a summary or native checkpoint when approaching the window cap or when the provider has already rejected the request | `session/compaction.ts` |
 | Degradation | How to converge when tool output is too large, media is too large/too many/unsupported, streaming fails, or output is too long | `tool-output.ts`, `session/model-request.ts`, `session/media-limit.ts`, `session/runner/step.ts` |
@@ -77,7 +77,8 @@ The `LLMRequest` finally received by the model is assembled from four pieces:
 ```text
 ┌──────────────────────────── LLMRequest ────────────────────────────┐
 │ system:  [0] base harness prompt / agent.system                     │
-│          [1] instruction baseline (Instructions.join(initial))      │
+│          [1] # Your Model (model identity injected by IdentityPlugin) │
+│          [2] instruction baseline (Instructions.join(initial))      │
 │ tools:   filtered tool definitions in Tool.Snapshot (incl. Code Mode catalog) │
 │ messages: toLLMMessages(active history)                             │
 │           ├─ history user / synthetic / skill / shell / system …    │
@@ -91,7 +92,7 @@ The `LLMRequest` finally received by the model is assembled from four pieces:
 
 Among them:
 
-- The **system prompt** is rendered by `SessionSystemPrompt.make(toolNames)` based on `session/runner/prompt/system.txt`, injecting guidance for tools such as `shell`/`write`/`edit`/`question` into `${OPENCODE_TOOL_GUIDANCE}`; if the agent defines its own `system`, the agent's text is used directly.
+- The **system prompt** is rendered by `SessionSystemPrompt.make(toolNames)` based on `session/runner/prompt/system.txt`, injecting guidance for tools such as `shell`/`write`/`edit`/`question` into `${OPENCODE_TOOL_GUIDANCE}`; then `session.context` hooks apply model-specific specialisation (`OptimizePlugin`), insert `# Your Model` at `system[1]` (`IdentityPlugin`), and push a worktree hint when applicable; if the agent defines its own `system`, the agent's text is used directly and model specialisation is skipped. See [System Prompt](open:06-system-prompt) for the section-by-section analysis and the full loading pipeline.
 - The **instruction baseline** is the rendered result of the "initial instruction values" at the start of each step, stored in `instruction_state.initial_values`, concatenated in a fixed order to maximize prompt cache reuse.
 - **History messages** are the rows read by `SessionHistory.entriesForRunner` after the "most recent replayable compaction boundary", converted by `toLLMMessages`; certain rows (`agent-switched`, `idle`, in-progress compaction, placeholder records for background shells, etc.) are skipped directly.
 - **There are also plugin hooks before and after the request**: `session.context`, `session.model.request`, `session.http.request/response`, `session.retry`, etc. can rewrite system, messages, tools, options, and headers (`model-request.ts`).
@@ -134,6 +135,7 @@ Among them:
 | Execution and recovery | `packages/core/src/session/runner/llm.ts`, `runner/step.ts`, `runner/retry.ts` |
 | Compaction | `packages/core/src/session/compaction.ts`, `compaction-background.ts`, `compaction-subagents.ts` |
 | Instructions | `packages/core/src/session/instruction-state.ts`, `instruction-entry.ts`, `packages/core/src/instructions/*` |
+| System prompt | `packages/core/src/session/system-prompt.ts`, `session/runner/prompt/system.txt`, `plugin/optimize.ts`, `plugin/system-prompt/*.txt`, `plugin/identity.ts` |
 | Budget and metrics | `packages/core/src/session/compaction.ts` (`estimatePrompt`, etc.), `session/context-usage.ts` |
 | Truncation and media | `packages/core/src/tool-output.ts`, `session/media-limit.ts`, `packages/core/src/session/runner/*` |
 | Semantic spec | `specs/v2/session.md`, Session Core section of `AGENTS.md` at the repo root |

@@ -93,7 +93,7 @@ OPENCODE_CONFIG_CONTENT
 - `ui` 列表（`full_codemode`、`mcp_apps`、`env_secrets`、`sidebar_multi_select`、`no_project`）通过 `GET /api/experimental/flag` 暴露给客户端做 UI 适配；
 - 依赖 flag 的模块监听 `Flag.changes()`，切换后重载相关状态（例如 `full_codemode` 会触发 `agent.reload()`、`models-dev` 在 `model_speeds` / `model_promotions` 切换时刷新模型目录）。
 
-与上下文相关的 flag（`compaction_jobs`、`idle_compaction`、`subagent_join`、`full_codemode`、`codemode_repl`、`codemode_agents`、`sqlite_fts` 等）在 [配置、Flags、事件与可观测性](open:11-config-observability) 中集中说明。
+与上下文相关的 flag（`compaction_jobs`、`idle_compaction`、`subagent_join`、`full_codemode`、`codemode_repl`、`codemode_agents`、`sqlite_fts` 等）在 [配置、Flags、事件与可观测性](open:12-config-observability) 中集中说明。
 
 ## 6. 常见坑
 

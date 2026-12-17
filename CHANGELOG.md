@@ -4,6 +4,17 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.2.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**（默认系统提示词逐段分析与提示词加载机制）:
+  - 新增第 06 章《系统提示词：默认提示词的逐段分析与加载机制》（中英文同步 `content/context/06-system-prompt.md` / `content/en/context/06-system-prompt.md`）：`system.txt` 全文与逐段分析（开场身份、`# Harness` 的 Markdown / `<system-update>` / `<background-result>` / 并行调用四条协议规则、`# Communication`、`# Working in codebases`、`${OPENCODE_TOOL_GUIDANCE}` 占位符，以及“没有写进默认提示词”的内容）；按工具集合注入的四条引导（`shell` / `write` / `edit` / `question`）与固定顺序；`full_codemode` 下 `PARALLEL_TOOLS_LINE` → `CODEMODE_PARALLEL_LINE` 的替换条件；`OptimizePlugin` 五个模型规则插件（OpenAI / Anthropic / Arcee / Meta / Kimi）的精确匹配条件、`override` / `append` / `after-first-line` 三种合并模式与 9 个 `plugin/system-prompt/*.txt` 模板的逐文件内容分析；完整加载机制（构建期 `.txt` / `.md` text loader 内联、`baseTranscript` → Optimize → Identity → OpenCodeTools → `prepare` 的 `system` 数组写入顺序、四类请求入口、内置 agent `system` / `instructions` 与自定义 agent Markdown 加载、Claude Agent provider 的提示词路径、Provider 协议序列化与缓存边界、`context-usage` 的提示词分解）；附源码索引与常见问题。
+  - 上下文模块章节顺延：原 06–12 章重命名为 07–13（`07-limits-media-tools` … `13-reference`），`open:` 链接、`continue-links.json` 的 `chapter` 字段、维护指南目录与 README 同步更新；README 模块地图与 `doc.config.json` 描述更新为 13 章。
+  - `continue-links.json` 为 `pipeline.assemble` 与 `prefix.rewrite` 增加指向新章节的「继续看」目标（中英文齐全），对应小节自动获得「演示里提到」反向链接。
+  - 总览、请求解剖、指令系统、缓存与 Provider 适配、速查参考、代理模型等章节补充系统提示词章节的交叉链接；`system` 数组示意图加入 `# Your Model`（`IdentityPlugin`）并更新索引编号说明。
+- **changed**:
+  - 文档版本升至 4.2.0。
+
 ## [4.1.1] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

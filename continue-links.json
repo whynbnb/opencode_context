@@ -57,6 +57,13 @@
           "label": "压缩与指令纪元",
           "sectionEn": "4. Epoch: Connecting Compaction and Instructions",
           "labelEn": "Compaction and instruction epochs"
+        },
+        {
+          "chapter": "06-system-prompt",
+          "section": "加载机制：从文件到请求",
+          "label": "系统提示词的加载链路",
+          "sectionEn": "5. Loading Mechanism: From File to Request",
+          "labelEn": "System prompt loading pipeline"
         }
       ],
       "labelEn": "Pipeline · Context Assembly"
@@ -65,14 +72,14 @@
       "label": "流水线 · 度量预算",
       "targets": [
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "当前请求大小",
           "label": "estimatePrompt 估算",
           "sectionEn": "2. Current request size `estimatePrompt(context)`",
           "labelEn": "estimatePrompt"
         },
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "何时判定",
           "label": "due 触发判定",
           "sectionEn": "4. When to decide \"it's time to compact\" `due`",
@@ -86,7 +93,7 @@
           "labelEn": "maxTokens fitting"
         },
         {
-          "chapter": "06-limits-media-tools",
+          "chapter": "07-limits-media-tools",
           "section": "媒体预算",
           "label": "媒体预算与滞回",
           "sectionEn": "4. Media Budget `boundMedia` (Default Threshold + Hysteresis)",
@@ -99,28 +106,28 @@
       "label": "流水线 · 压缩决策",
       "targets": [
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "触发与总控",
           "label": "compact(trigger) 总控",
           "sectionEn": "2. Trigger and master control `compact(trigger)`",
           "labelEn": "compact(trigger) master control"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "后台摘要预计算",
           "label": "后台预计算与换入",
           "sectionEn": "1. Background Summary Precompute (`precompute`)",
           "labelEn": "Background precompute and swap-in"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "deliver",
           "label": "deliver 收缩重试",
           "sectionEn": "5. `deliver`: shrinking retry loop with feedback",
           "labelEn": "deliver shrink retries"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "原生压缩",
           "label": "原生压缩",
           "sectionEn": "3. Native Compaction",
@@ -147,14 +154,14 @@
           "labelEn": "attempt stream and error classes"
         },
         {
-          "chapter": "06-limits-media-tools",
+          "chapter": "07-limits-media-tools",
           "section": "工具输出截断",
           "label": "ToolOutput 截断",
           "sectionEn": "1. Tool Output Truncation `ToolOutput`",
           "labelEn": "ToolOutput truncation"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "Provider 限制适配",
           "label": "Provider 限制与传输",
           "sectionEn": "2. Provider Limit Adaptation",
@@ -167,28 +174,28 @@
       "label": "窗口预算 · 主面板",
       "targets": [
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "窗口模型",
           "label": "窗口模型与 99% 拟合",
           "sectionEn": "3. Window model",
           "labelEn": "Window model and 99% fit"
         },
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "自动压缩阈值",
           "label": "触发点 calculateCeiling",
           "sectionEn": "3.2 Auto-compaction threshold `calculateCeiling`",
           "labelEn": "Trigger point calculateCeiling"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.1 触发",
           "label": "预计算触发 60k lead",
           "sectionEn": "1.1 Trigger",
           "labelEn": "Precompute trigger and 60k lead"
         },
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "何时判定",
           "label": "due 与预计算",
           "sectionEn": "4. When to decide \"it's time to compact\" `due`",
@@ -201,14 +208,14 @@
       "label": "窗口预算 · 公式与 overflow",
       "targets": [
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "自动压缩阈值",
           "label": "触发点 calculateCeiling",
           "sectionEn": "3.2 Auto-compaction threshold `calculateCeiling`",
           "labelEn": "Trigger point calculateCeiling"
         },
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "摘要空间",
           "label": "摘要空间 summaryRoom",
           "sectionEn": "3.3 Summary room `summaryRoom`",
@@ -222,21 +229,21 @@
           "labelEn": "Output limit outputLimit"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "deliver",
           "label": "overflow 收缩重试",
           "sectionEn": "5. `deliver`: shrinking retry loop with feedback",
           "labelEn": "overflow shrink retries"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "flattenAndDropOldest",
           "label": "五级退化转录",
           "sectionEn": "5.1 `flattenAndDropOldest`: five-level degraded transcript",
           "labelEn": "Five-level degraded transcript"
         },
         {
-          "chapter": "07-measurement-window",
+          "chapter": "08-measurement-window",
           "section": "输入窗口",
           "label": "输入窗口 inputWindow",
           "sectionEn": "3.1 Input window `inputWindow(limit)`",
@@ -249,42 +256,42 @@
       "label": "压缩过程 · 主面板",
       "targets": [
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "触发与总控",
           "label": "compact(trigger) 总控",
           "sectionEn": "2. Trigger and master control `compact(trigger)`",
           "labelEn": "compact(trigger) master control"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "summarize",
           "label": "summarize 拆分保留段",
           "sectionEn": "4. `summarize`: split the retained suffix, prepare the request, deliver",
           "labelEn": "summarize retained-suffix split"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "deliver",
           "label": "deliver 收缩重试",
           "sectionEn": "5. `deliver`: shrinking retry loop with feedback",
           "labelEn": "deliver shrink retries"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "后台摘要预计算",
           "label": "后台预计算 precompute",
           "sectionEn": "1. Background Summary Precompute (`precompute`)",
           "labelEn": "Background precompute"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "空闲压缩",
           "label": "空闲压缩 idle_compaction",
           "sectionEn": "2. Idle Compaction (`idle_compaction`)",
           "labelEn": "Idle compaction idle_compaction"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "原生压缩",
           "label": "原生压缩 Native",
           "sectionEn": "3. Native Compaction",
@@ -297,42 +304,42 @@
       "label": "压缩过程 · 预备摘要",
       "targets": [
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.1 触发",
           "label": "预计算何时触发",
           "sectionEn": "1.1 Trigger",
           "labelEn": "When precompute triggers"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.2 后台摘要任务",
           "label": "startSummary 后台任务",
           "sectionEn": "1.2 Background summary task `startSummary`",
           "labelEn": "startSummary background task"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.3 换入预备摘要",
           "label": "usePrecomputed 换入",
           "sectionEn": "1.3 Swapping in the held summary `usePrecomputed`",
           "labelEn": "usePrecomputed swap-in"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.5 换入的完整判定链",
           "label": "换入判定链",
           "sectionEn": "1.5 Full decision chain for swap-in (when automatic compaction is due)",
           "labelEn": "Swap-in decision chain"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "1.3 压缩的缓存策略",
           "label": "压缩的缓存策略",
           "sectionEn": "1.3 Compaction Cache Strategy",
           "labelEn": "Compaction cache strategy"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "1.4 失败计数",
           "label": "失败计数与丢弃",
           "sectionEn": "1.4 Failure count",
@@ -345,35 +352,35 @@
       "label": "前缀与撤销 · 前缀机制",
       "targets": [
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "前缀友好的布局",
           "label": "前缀友好的布局",
           "sectionEn": "1. Prefix-Friendly Layout",
           "labelEn": "Prefix-friendly layout"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "指令排序",
           "label": "指令排序",
           "sectionEn": "1.1 Instruction Ordering",
           "labelEn": "Instruction ordering"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "指令增量而非回改基线",
           "label": "指令增量不回改基线",
           "sectionEn": "1.2 Instruction Delta Rather Than Rewriting the Baseline",
           "labelEn": "Instruction deltas don't rewrite the baseline"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "压缩的缓存策略",
           "label": "压缩的缓存策略",
           "sectionEn": "1.3 Compaction Cache Strategy",
           "labelEn": "Compaction cache strategy"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "何时缓存会",
           "label": "何时缓存会失效",
           "sectionEn": "3. When the Cache (Deliberately) Invalidates",
@@ -393,7 +400,7 @@
       "label": "前缀与撤销 · 什么会重写前缀",
       "targets": [
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "何时缓存会",
           "label": "何时缓存会失效",
           "sectionEn": "3. When the Cache (Deliberately) Invalidates",
@@ -407,7 +414,7 @@
           "labelEn": "Revert and instruction rewind"
         },
         {
-          "chapter": "06-limits-media-tools",
+          "chapter": "07-limits-media-tools",
           "section": "媒体预算",
           "label": "媒体预算滞回",
           "sectionEn": "4. Media Budget `boundMedia` (Default Threshold + Hysteresis)",
@@ -419,6 +426,13 @@
           "label": "历史边界与 checkpoint",
           "sectionEn": "2. History Boundary `Boundary`",
           "labelEn": "History boundary and checkpoints"
+        },
+        {
+          "chapter": "06-system-prompt",
+          "section": "模型特化提示词：OptimizePlugin",
+          "label": "模型特化的系统提示词",
+          "sectionEn": "4. Model-Specific Prompts: OptimizePlugin",
+          "labelEn": "Model-specific system prompts"
         }
       ],
       "labelEn": "Prefix & Undo · What Rewrites the Prefix"
@@ -448,7 +462,7 @@
           "labelEn": "Boundary after deleting a checkpoint"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "事件投影为消息",
           "label": "checkpoint 事件投影",
           "sectionEn": "2.1 Event projection to messages",
@@ -475,7 +489,7 @@
           "labelEn": "History boundary after revert"
         },
         {
-          "chapter": "08-compaction-summary",
+          "chapter": "09-compaction-summary",
           "section": "事件投影为消息",
           "label": "删除 checkpoint 的后果",
           "sectionEn": "2.1 Event projection to messages",
@@ -516,7 +530,7 @@
           "labelEn": "The <subagents> list after compaction"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "会话亲和",
           "label": "SessionAffinity = parentID",
           "sectionEn": "1.4 Session Affinity",
@@ -543,7 +557,7 @@
           "labelEn": "Depth limit and tool hiding"
         },
         {
-          "chapter": "09-compaction-background-native",
+          "chapter": "10-compaction-background-native",
           "section": "2.1 资格",
           "label": "子会话不做空闲压缩",
           "sectionEn": "2.1 Eligibility `idleAnchor`",
@@ -557,7 +571,7 @@
           "labelEn": "Subagent list in checkpoints"
         },
         {
-          "chapter": "10-caching-providers",
+          "chapter": "11-caching-providers",
           "section": "会话亲和",
           "label": "缓存亲和",
           "sectionEn": "1.4 Session Affinity",
