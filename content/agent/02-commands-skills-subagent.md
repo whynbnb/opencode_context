@@ -33,7 +33,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
 !`shell cmd`    在当前项目目录执行命令，把 stdout/stderr 结果原地替换进模板（并发 2）
 ```
 
-展开规则：模板里**既没有** `$N` 也**没有** `$ARGUMENTS` 且用户输入非空时，把输入追加到模板末尾；否则严格按占位符替换，多余参数被忽略。
+展开规则：模板里**既没有** `$N` 也**没有** `$ARGUMENTS` 且用户输入非空时，把输入追加到模板末尾；否则按占位符替换：最后一个位置占位符会吸收剩余全部参数（`args.slice(last - 1).join(" ")`），越界的位置占位符替换为空串。
 
 执行时（`config/plugin/command.ts`）：
 
@@ -48,7 +48,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
 技能进入上下文分两步：
 
 1. **目录注入**：`SkillInstructions` 把当前权限策略未拒绝、且 `autoinvoke !== false` 的技能整理成 `<available_skills>` 目录（每项 `id / name / description`），作为指令源 `core/skill-guidance` 进入指令系统。技能增删改会走指令增量通知（见 [指令系统](open:05-instructions)）。
-2. **按需读取**：模型（或用户）调用 `skill` 工具，传入 `skill://<id>` 或 id，`Skill.toModelOutput` 返回 `<skill_content name="…">` 块：正文 + 技能目录/`skill://` 地址 + 最多 10 个附带文件清单。用户直接在消息里触发技能时，注入的 `skill_content` 块形状相同，模型无需再次调用 `skill` 工具。权限上通过 `skill` 动作与 `skill.use` 策略控制（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
+2. **按需读取**：模型（或用户）调用 `skill` 工具时传入技能 ID（`skill://<id>/<file>` 形式的虚拟文件由 `read` 工具读取），`Skill.toModelOutput` 返回 `<skill_content name="…">` 块：正文 + 技能目录/`skill://` 地址 + 最多 10 个附带文件清单。用户直接在消息里触发技能时，注入的 `skill_content` 块形状相同，模型无需再次调用 `skill` 工具。权限上通过 `skill` 动作与 `skill.use` 策略控制（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
 
 ## 3. 子代理：派生、限制与回报
 
@@ -62,12 +62,12 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
 ```
 
 - **全新上下文**：子会话不是 fork，只有 `parentID`、Location、权限与 metadata 继承自父会话，历史从零开始；系统提示、工具、指令、压缩都按子代理 agent 独立装配（详见 [执行生命周期](open:04-step-lifecycle) 的"子代理的上下文"一节）。
-- **始终后台运行**：调用立即返回 `sessionID`；子会话第一次空闲（以及之后每轮后续工作空闲）时，父会话收到一条合成消息 `<background-result kind="subagent">`。开启 `subagent_join` flag 时，子代理会等自己未完成的后台工作（持久 shell、孙代理等）结束后再报告，并关闭 `wait` 工具的提供。
+- **始终后台运行**：调用立即返回 `sessionID`；子会话第一次空闲（以及之后每轮后续工作空闲）时，父会话收到一条合成消息 `<background-result kind="subagent">`。开启 `subagent_join` flag 时，子代理会等自己未完成的**非持久**后台工作（普通 shell、孙代理、待处理 inbox 等）结束后再报告，并停止提供 `wait` 工具；持久 shell 被排除在阻塞项之外，可以继续运行到报告之后。
 - **续聊**：把同一个 `sessionID` 再传给 `subagent` 工具，会给现有子会话发后续消息；对正在运行的子代理，这会 join 到它当前这一轮而不是另起会话。
 - **深度限制**：`SubagentDepth.reached` 从当前会话沿 `parentID` 向上走 `experimental.subagent_depth`（默认 2）代；到达上限时 `subagent` 工具的执行直接报错 `Subagent depth limit reached`，上下文装配时也会把该工具从快照隐藏（见 [请求解剖](open:02-request-assembly)）。
 - **模型解析**：`model` 参数（必须是聊天模型，`provider/model#variant` 格式）> 子代理 agent 配置的模型 > 父会话模型（OpenAI `persistent` 推理变体会降级为普通变体）；`resolveModelRef` 会校验模型存在且可用。
-- **权限**：派发前先对父会话执行 `permission.assert({ action: "subagent", resources: [agent.id], save: [agent.id] })`；不能选 `primary` 模式或 `hidden` 的 agent；`subagent` 工具的说明会附上 `Available subagents` 清单。
-- **结果回流**：`SubagentJob` 负责恢复任务与完成报告；`prepareSubagentReport` 在子会话空闲时检查它是否还有未完成的后台工作，有则带 `state="running"` 和等待列表，否则给最终结果；父会话侧由 `Job` 写入合成消息。`compaction_jobs` flag 开启时，父会话压缩出的 checkpoint 会附带 `<subagents>` 列表（运行中的直接子会话 + 最多 10 个最近空闲，总数上限 20），让压缩后的模型仍知道这些子代理的存在，之后可以继续用 `sessionID` 续聊。
+- **权限**：派发前先对父会话执行 `permission.assert({ action: "subagent", resources: [agent.id], save: [agent.id] })`；执行路径拒绝 `mode === "primary"` 的 agent；`hidden` 或当前策略拒绝的 agent 不会出现在工具说明末尾的 `Available subagents` 清单里（执行处不单独校验 `hidden`）。
+- **结果回流**：`SubagentJob` 负责恢复任务与完成报告；`SubagentReport.prepare` 通过 `SessionBackground.outstanding` 检查子会话是否还有未完成的非持久后台工作，`Job.prepareSubagentReport` / `recordSubagentReport` 负责把后台 Job 标记为已报告并写入 `job` 表的 outbox 行；父会话侧的合成消息 `<background-result kind="subagent">`（有未完成工作时 `state="running"` 并附等待列表，否则给最终结果）由 `SubagentCompletion.deliver` 通过 `sessions.synthetic` 写入。`compaction_jobs` flag 开启时，父会话压缩出的 checkpoint 会附带 `<subagents>` 列表（运行中的直接子会话 + 最多 10 个最近空闲，总数上限 20），让压缩后的模型仍知道这些子代理的存在，之后可以继续用 `sessionID` 续聊。
 
 ## 4. 三者如何协作
 

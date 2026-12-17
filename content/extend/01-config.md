@@ -24,17 +24,17 @@ OpenCode 的配置不是"读一个 `opencode.json`"，而是从系统、用户�
 | 系统目录 | macOS `/Library/Application Support/opencode`、Linux `/etc/opencode`、Windows `C:\ProgramData\opencode` | 系统级配置文件与目录；可用 `options.system` 替换 |
 | 平台托管 | macOS 的 MDM plist `ai.opencode.managed.plist`；Windows 注册表 `HKLM\SOFTWARE\Policies\opencode` 的 `Config` 值 | 仅平台托管开启时读取；macOS 用 `plutil -convert json` 转换后套同样的解析与变量替换 |
 | 全局目录 | `~/.config/opencode`（`Global.config`） | 用户级配置与 `agents/commands/skills/plugins` 等目录 |
-| 兼容目录 | `~/.claude`、`~/.agents` 以及项目上层的 `.claude` / `.agents` | 兼容 Claude Code / agents 约定；`options.claude: false` 可关闭 |
-| 显式文件 | `--config <file>` / `OPENCODE_CONFIG` | 只读这一个文件 |
+| 兼容目录 | `~/.claude`、`~/.agents` 以及项目上层的 `.claude` / `.agents` | 兼容 Claude Code / agents 约定；`options.claude: false` 只关闭 `.claude` 目录，`.agents` 始终读取 |
+| 显式文件 | `OPENCODE_CONFIG`（`options.file`） | 作为单独一层参与合并（在全局补充之后、内联内容与项目补充之前），不跳过系统、全局或项目发现 |
 | 项目目录 | 从当前目录向上查找的每个 `.opencode`、`.agents`、`.claude` 目录，以及目录中的 `opencode.json` / `opencode.jsonc` | 目录条目既包含配置文件，也包含可被各领域扫描的目录（agents、commands、skills、plugins…） |
 | 项目覆盖层 | `~/.config/opencode/project/<project-id>/` | `project_overlay` flag 开启时，作为额外的 `.opencode` 目录叠加在项目自身之上 |
 | 集成与托管文档 | `wellknown` 发现的远程配置、`ConfigIntegration` 文档（如 Console 组织连接） | 设置可被用户/项目覆盖，但 `policies` 保持最高优先级 |
 | 环境内容 | `OPENCODE_CONFIG_CONTENT`（`options.content`） | 内联 JSON 字符串，测试与嵌入场景使用 |
 
-每个文件先做 **JSONC 解析**（允许注释与尾逗号），再用 `ConfigVariable.substitute` 展开 `{env:VAR}` 与 `{file:path}`：
+每个文件先用 `ConfigVariable.substitute` 展开 `{env:VAR}` 与 `{file:path}`，再做 **JSONC 解析**（允许注释与尾逗号）：
 
 - `{env:VAR}` 读取环境变量，空值替换为空串；如果直接替换破坏 JSON 合法性，会改用转义后的值再试一次。
-- `{file:path}` 相对配置文件所在目录解析（支持 `~/`），读不到文件时警告并替换为空串，避免一个坏引用让整个 Location 起不来；`//` 注释行里的占位符不替换。
+- `{file:path}` 相对配置文件所在目录解析（支持 `~/`），读不到文件时警告并替换为空串，避免一个坏引用让整个 Location 起不来；`//` 注释行里的 `{file:…}` 不替换（`{env:…}` 由整段文本正则替换，注释行里仍会生效）。
 - `{file:…}` 引用的路径会加入 watcher 的输入集合，文件改动触发配置重载。
 
 ## 2. 层叠顺序与优先级
@@ -45,7 +45,7 @@ OpenCode 的配置不是"读一个 `opencode.json`"，而是从系统、用户�
 托管策略（policies）          ← 最先加载，按"最早加载者赢"求值 → 实际权限最高
 集成文档 / wellknown 文档
 全局目录（Global 补充文件与目录）
-显式配置文件（--config）
+显式配置文件（OPENCODE_CONFIG / options.file）
 直接发现的项目配置文件与目录
 项目 .opencode 等目录条目
 项目覆盖层（project_overlay）
@@ -72,7 +72,7 @@ OPENCODE_CONFIG_CONTENT
 `Config` 不直接刷新业务状态，而是维护一个根目录拓扑与 watcher 计划（`ConfigWatch.plan`）：
 
 - 文件内容、新出现的配置文件、`.opencode` 目录增删都会产生 `Watcher.Update`；
-- `Config` 的 `changes()` 流是所有领域观察器的输入：`ConfigEntryObserver.observeSources` 让 agents、commands、skills、formatter、MCP、plugins、providers、instructions 等各自按目录集合重新扫描并 `reload()` 自己的 `State`；
+- `Config` 的 `changes()` 流是所有领域观察器的输入：`ConfigEntryObserver.observeSources` 让 agents 与 commands 按目录集合重新扫描并 `reload()`；formatter、MCP、plugins、providers、skills、instructions 等则通过 `ConfigEntryObserver.observe`（监听 `config.updated`）或各自的 watcher 重新加载 `State`；
 - 配置重载自身也做防抖与并发合并，避免编辑器保存时抖动；托管来源或集成文档变化走同一条路径；
 - 插件源码（本地目录或 `plugins/` 目录）另有 `ConfigPluginSource` 直接 watch 配置根之外的插件路径，变化后重新激活插件。
 
@@ -82,9 +82,9 @@ OPENCODE_CONFIG_CONTENT
 
 `packages/schema/src/config/flag.ts` 定义 `registry`（每个 flag 的说明），Flag 服务把三层输入合成当前值：
 
-1. 构建通道默认值：本地 / dev 构建默认开启（除 `optInOnly`），发布构建默认关闭；
-2. `OPENCODE_FLAGS` 环境变量（逗号分隔，`all` 表示除 opt-in-only 外全部，也支持 `-flag` 关闭）；
-3. 配置 `experimental.<key>`（显式 true/false 优先）。
+1. `OPENCODE_FLAGS` 环境变量（逗号分隔，`all` 表示除 opt-in-only 外全部，也支持 `-flag` 关闭）优先级最高；
+2. 配置 `experimental.<key>` 的显式 true/false 次之，其次是通配 `experimental.all_flags`（同样不作用于 opt-in-only）；
+3. 构建通道默认值：本地 / dev 构建默认开启（除 `optInOnly`），发布构建默认关闭。
 
 几个约束：
 
@@ -98,6 +98,6 @@ OPENCODE_CONFIG_CONTENT
 ## 6. 常见坑
 
 - **项目文件无法解除组织策略**：托管 `policies` 从托管来源单独拆出并最先求值；`integration.use` 可以阻止某个集成提供文档，但不会移除它携带的策略。
-- **`{env:…}` 缺失会被替换为空串**：不会报错，所以拼写错误可能表现为"配置看起来没生效"；`opencode debug config` 可以列出当前加载的配置来源与诊断。
+- **`{env:…}` 缺失会被替换为空串**：不会报错，所以拼写错误可能表现为"配置看起来没生效"；`opencode debug config` 可以列出当前加载的配置条目（`document` / `directory` 及其路径），归一化诊断只写入服务日志。
 - **目录条目也是配置**：`.opencode/` 下出现 `opencode.json(c)` 与 `agents/commands/skills` 目录都会被扫描，不要把这些目录当成普通源码目录随意放无关 Markdown。
-- **`--config` 只影响显式文件本身的优先级**：它并不跳过系统/全局/项目发现，仍按第 2 节的层级合并。
+- **显式文件是单独一层**：`OPENCODE_CONFIG` 并不跳过系统/全局/项目发现，它只是第 2 节层叠顺序里的一层，仍会与其它来源合并。

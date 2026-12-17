@@ -42,8 +42,8 @@ type Tool.Info = {
 
 | 工具名 | 作用 | 备注 |
 | --- | --- | --- |
-| `read` | 读文件/目录 | 默认最多 2000 行/项；文件缺失时在同目录做近似名恢复 |
-| `write` / `edit` | 写文件 / 精确替换 | 写入与编辑走 `FileMutation`（权限、格式化、快照）；`edit` 要求 `newString !== oldString` |
+| `read` | 读文件/目录 | 默认最多 2000 行/项；文件缺失时在同目录做规范等价名（NFC、空格、弯引号）恢复与错根路径重定位，近似名（`similar`）只作为错误里的 “Did you mean” 建议 |
+| `write` / `edit` | 写文件 / 精确替换 | 写入与编辑经 `FileWrite` / `FileMutation`（权限、格式化、BOM/锁等；快照与撤销尚未实现，源码中只有 TODO）；`edit` 要求 `newString !== oldString` |
 | `patch` | 应用补丁文本 | 与 `edit/write` 互斥：GPT-5+ 暴露 `patch`，其余模型暴露 `edit/write`（`modelTools`） |
 | `shell` | 执行 shell 命令 | 前台等待默认超时、可后台化、超长输出交给 `ToolOutput` 截断 |
 | `glob` / `grep` | 路径与内容搜索 | 基于 ripgrep 与文件系统搜索；`full_codemode` 下对模型隐藏 |
@@ -52,7 +52,7 @@ type Tool.Info = {
 | `question` | 向用户提问并等待回答 | 通过交互结算（`form` / `question`）回到会话；`general` 子代理禁用 |
 | `subagent` | 派生子代理 | 见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent) |
 | `skill` | 加载技能正文 | 返回 `<skill_content>`（见 agent 模块） |
-| `wait` / `cancel` | 等待或取消后台 Job | `wait` 受 `codemode_wait` / `subagent_join` 影响 |
+| `wait` / `cancel` | 等待或取消后台 Job | `wait` 需要 `full_codemode` + `codemode_wait` 且未开启 `subagent_join`；`cancel` 也需要 `full_codemode` |
 | `cd` / `machine` | 切换工作目录 / 远程机器端口转发 | 受 `machines` flag 控制 |
 | `search` / `interrupt`（会话） | 搜索历史会话、打断其他会话 | 依赖全文索引或跨会话能力 |
 | `artifact_*` / `automation` / `classify` / `generate_image` / `generate_video` / `request_secret` / MCP 工具等 | 可选能力 | 由对应 flag / 配置启用，MCP 工具按服务器命名空间注册 |
@@ -88,7 +88,8 @@ snapshot(policy, { mode, services, api, agents, tools })
   ├─ 有效权限策略 policy 过滤：被 deny 的工具整个移除；per-tool 权限保留由工具自己 assert
   ├─ policy.hidden / policy.direct 再裁剪（如模型策略、subagent 深度、Code Mode 已隐藏项）
   ├─ 生成 definitions：JSON Schema + 描述 + freeform 标记
-  ├─ full_codemode 开启时额外提供 `execute` 工具与 codeModeCatalog
+  ├─ `execute` 权限未被策略拒绝时（`codeModeAvailable(policy)`）就提供 `execute` 工具与 codeModeCatalog；
+  │    `full_codemode` 开启时进入 full 模式并隐藏 `glob/grep/webfetch`
   └─ 结果保存在请求的 `tools` 字段，供 runner 执行与模型调用共用
 ```
 

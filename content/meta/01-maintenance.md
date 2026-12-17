@@ -213,7 +213,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 | --- | --- |
 | 上下文机制 | `session/compaction.ts` 常量与 `SUMMARY_TEMPLATE` / `deliver` / `flatten`；`context.ts` 指令排序与 subagent 过滤；`model-request.ts` 输出上限与媒体预算；`history.ts` 边界；`instructions/*` 与 `instruction-state.ts`；`tool-output.ts`；`media-limit.ts`；`context-usage*.ts`；`plugin/provider/*-context-caps.ts`；`plugin/optimize.ts`；`packages/schema/src/config/{compaction,flag}.ts` |
 | 会话与存储 | `session-event.ts` 事件清单；`projector.ts` 的 `projectSession` 分支；`sql.ts` 表结构；`revert.ts`；`job.ts`；`blob-store.ts`；`kv.ts`；`database.ts` / `migration`；保留期常量（7 天、`COMPLETED_LIMIT = 25`） |
-| 代理与技能 | `schema/src/agent.ts` 字段与默认值；`plugin/agent.ts` 内置 agent；`agent.ts` 默认选择顺序；`config/plugin/agent.ts` 加载与权限展开；`command.ts` + `config/plugin/command.ts`（`$ARGUMENTS` / `$N` / `` !`cmd` ``）；`skill.ts` / `instruction` 渲染；`subagent` 工具、`subagent-depth.ts`、`subagent-job.ts` |
+| 代理与技能 | `schema/src/agent.ts` 字段与默认值；`plugin/agent.ts` 内置 agent；`agent.ts` 默认选择顺序；`config/plugin/agent.ts` 加载与权限展开；`command.ts` + `config/plugin/command.ts`（`$ARGUMENTS` / `$N` / shell 内联 `!` + 反引号命令）；`skill.ts` / `instruction` 渲染；`subagent` 工具、`subagent-depth.ts`、`subagent-job.ts` |
 | 工具与权限 | `tool.ts` / `tool/runtime.ts` 的 execute 与钩子；`tool/plugin/*` 列表与 `model-policy.ts`；`permission.ts` / `permission/policy.ts` / `saved.ts`；`shell/{select,scan,parse,permissions}.ts`；`file-access.ts`；`env-secret.ts`；`managed-policy.ts`；`schema/src/config/policy.ts` |
 | 模型与 Provider | `schema/src/{provider,model,credential}.ts`；`provider.ts` 包加载与超时默认值；`model.ts` 默认模型与合并；`model-resolver.ts`；`models-dev.ts` TTL 5 分钟；`credential.ts` OAuth 刷新；`variant.ts`；`plugin/provider.ts` 列表；`packages/ai/src/route/*` 与 `provider-error.ts`；`model-retry.ts` 的退避与上限 |
 | 配置与扩展 | `config.ts` 层叠顺序；`config/discovery.ts` 路径；`normalize.ts` 迁移表；`flag.ts` registry 与 `optInOnly` / `localOnly`；`plugin/hooks.ts` 域与钩子；`plugin/host.ts` Context；`mcp/*` 生命周期与 protocol/pool 默认值；`formatter/builtins.ts` |
@@ -226,7 +226,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 - **每章结构**：开头引用块注明对应源码与范围；导语讲"为什么有这个模块"；正文按 `##` 分节，第一段先给结论/直觉，再展开细节与伪代码。
 - **模块不堆叠**：一个模块只讲自己的职责；与其它模块的交叉处用 `open:` 链接引用对方，不复制整段内容。首页只放模块地图与关系表。
 - **默认少字**：卡片摘要一句话（≤ 30 字）；演示组件内部用 `<details>` 收起公式与细节，章节视图完全展开。
-- **伪代码**：用 ` ```ts ` / ` ```text ` 围栏块；重在控制流与不变量，变量名尽量与源码一致。
+- **伪代码**：用 `ts` / `text` 围栏代码块；重在控制流与不变量，变量名尽量与源码一致。
 - **引用源码**：写仓库相对路径（如 `packages/core/src/session/compaction.ts`），必要时附函数名；行号会随版本漂移，优先保证路径与符号正确。
 - **常量、错误文案、事件名、标签名**用行内代码精确引用；设计意图引用源码注释时说明是注释观点。
 - **不要**在正文里堆与上一节重复的背景；演示与章节的互链统一走 `continue-links.json`（演示→小节）与 `open:`（正文内联）；所有链接都在单页内跳转，不写 `target` 或相对页面路径。

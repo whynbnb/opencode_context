@@ -721,7 +721,7 @@
       points: [
         "工具结果统一截断到 2000 行 / 50 KiB，完整内容落盘保留 7 天。",
         "Overflow → 一次压缩后重建 Step；媒体超限 → 收紧预算重试。",
-        "通用错误最多重试 4 次；输出超长最多续写 2 次。",
+        "通用错误最多重试 10 次（超时类 3 次）；输出超长最多续写 2 次。",
       ],
       sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
     },

@@ -44,7 +44,7 @@ CLI 命令通过 `Runtime.handlers` 按需动态导入具体 handler，启动路
 - **Machine**（`packages/core/src/machine/*`，`machines` flag）：把另一台已配对电脑抽象成 `Machine`，提供加密传输（Noise / X25519 握手、Iroh 绑定）、多路复用与 worker 协议；工具路径可以写成 `gpu:/work/train.py` 这样在远程机器上解析与执行，`machine` 工具负责端口转发。服务端 `machine.file.*` / `machine.link` / `machine.update` 等 HTTP 接口暴露给客户端；权限评估会把远程机器的路径大小写规则纳入 `Permission.evaluateOptions`（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
 - **Workspace / Worktree**：`workspace` 表记录远端/工作区绑定；`worktree` 服务为项目创建受管理的 Git 工作树（`Worktree.Service` 校验源目录、目标目录与策略，记录在 `worktree` 表），让一个项目可以同时开多个隔离分支会话。
 - **PTY 与持久终端**：`pty` 管理普通终端缓冲（每个终端最多保留 2 MiB 输出、最近退出 25 个）；`persistent-pty` 把终端交给守护进程并通过可重连 token 提供给客户端，服务重启后可接管正在运行的终端（`persistent-pty/{id}/connect`、`/snapshot` 等接口）。
-- **Push**：`push` 模块支持向手机等设备发送通知（`push` 插件钩子可在发送前编辑或丢弃通知），`PushWatcher` 在服务启动时轮询并发送。
+- **Push**：`push` 模块支持向手机等设备发送通知（`push` 插件钩子可在发送前编辑或丢弃通知），`PushWatcher` 随服务启动并订阅总线事件（表单创建、权限请求、会话投递等），在事件到达时经 `push.send` 钩子编辑或丢弃后发送，并在权限已回复、表单已处理或会话归档/删除时清理通知。
 
 ## 4. 自动化（Automation）
 
@@ -61,7 +61,7 @@ type Info = {
     | { type: "cron", cron: string, tz?: string }     // cron 表达式
     | { type: "event", server, event, args? }         // 已连接 MCP 服务器推送的事件
   action:
-    | { type: "prompt", prompt, to?: Target }         // 发给现有会话，或派生 subagent 子会话
+    | { type: "prompt", prompt, to: Target }          // 发给现有会话，或派生 subagent 子会话（创建输入里 to 可省略，默认发给创建者）
     | { type: "code", code, args? }                   // 受限 Code Mode 脚本（无模型调用、无 fetch）
     | { type: "shell", command }                      // 固定 shell 命令
   status: "active" | "paused" | "done"

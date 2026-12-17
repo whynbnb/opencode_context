@@ -48,7 +48,7 @@ OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一
 | 摘要请求 | 发送**整段未修改的对话** + 末尾追加 user 摘要提示词；保留段（keep tail）也在其中 | 正常请求的前缀原封不动，摘要请求直接复用上一步刚写入的 cache |
 | 摘要请求放不下 | 先退化为"去掉保留尾部"的旧历史原样发送；再退化为纯文本转录 | 尽量保留可复用的最长前缀；纯文本时不再共享前缀，因此也去掉了工具定义 |
 | 后台预计算 | 只摘要 anchor **之前**的前缀（`messages.slice(0, anchorIndex)`） | 这个前缀正是上一步请求的主体，命中缓存；成本主要是摘要输出 |
-| 后台摘要的持有 | 生成后**不立即换入**，等到 `due()` 真正到期或冷恢复（`resume`）时才换入 | 提前换入会改写前缀，使之后每一步的缓存全部失效 |
+| 后台摘要的持有 | 生成后**不立即换入**，等到自动压缩 `due()` 到期、冷恢复（`resume`），或手动 / 溢出压缩落地时才换入 | 提前换入会改写前缀，使之后每一步的缓存全部失效 |
 | 换入时的尾部 | 保留 anchor 起的最近消息为 `<recent-context>`（上限 40% budget），超限则丢弃重写 | 尾部是刚写入缓存的最近消息，保留它们；过长才放弃 |
 | 自动压缩后的请求 | checkpoint 作为**一条** `user` 消息（`<conversation-checkpoint>`）在前，新消息在后 | 压缩后形成新的稳定前缀 |
 | 滚动压缩 | 更新摘要时，摘要把已有摘要合并进去，不在旧摘要前/中插入 | 一次压缩只产生一个新前缀 |
@@ -66,7 +66,7 @@ affinity(session) = session.parentID ?? session.fork?.sessionID ?? session.id
 
 发往 provider 的 HTTP 头同时携带：
 
-- `x-opencode-session-id` / `x-session-affinity` / `X-Session-Id` / `x-opencode-session`：均为 `affinity`（同一会话或同一父/源会话的请求落到同一缓存路由）；
+- `x-opencode-session-id` 为字面的 `session.id`；`x-session-affinity` / `X-Session-Id` / `x-opencode-session` 为 `affinity`（同一会话或同一父/源会话的请求落到同一缓存路由）；
 - `x-opencode-parent-session-id` / `x-parent-session-id`：仅子代理；
 - `x-opencode-project`、`x-opencode-client`、`User-Agent`；
 - `ai.request` 的 `affinity` 字段（仅 `ses_<64位十六进制>` 形式时去掉前缀传入，供部分 provider 的缓存键使用）；
@@ -85,7 +85,7 @@ affinity(session) = session.parentID ?? session.fork?.sessionID ?? session.id
 
 缓存命中依赖"provider 能识别出这是同一段对话"：
 
-- 只有**同一模型**（同 provider、同 model id）且**同一凭据**（`sameCredential`）的消息才重放 `native` 元数据（item ID、加密推理、Gemini thought signature、调用侧证明）；换模型/账户时推理只保留可读文本，工具调用去掉 native，工具结果仅在同 provider 内保留 native；
+- 只有**同一模型**（同 provider、同 model id）且**同一凭据**（`sameCredential`）的消息才重放 `native` 元数据（item ID、加密推理、Gemini thought signature、调用侧证明）；换模型/账户时推理只保留可读文本，工具调用去掉 native；hosted 工具结果仅在同 provider 内保留 native，本地执行的工具结果要求同模型且同凭据（`canReplay`）；
 - `ThinkingSignature` 在路由级（provider/model/baseURL）学习"必须带签名"：一旦因空签名被拒，之后该路由所有会话都启用 `requireSignature`，避免反复失败；
 - 切换模型时 `model-switched` 消息只产生 `effort` 变化提示（同模型同 provider 内的推理档切换），不伪造其他内容；
 - `toLLMMessages` 丢弃运行中/失败的半截输出（`cut` 规则），确保重试与后续请求不会携带 provider 无法接受的半块内容。
@@ -108,7 +108,7 @@ limit = { context: number, input?: number, output: number }
 
 - 背景：OpenAI 后端接受模型完整输入窗口，但 ChatGPT 方案中更大的请求消耗更多配额；ChatGPT 方案默认窗口为 272k，`gpt-6.1` 起为 500k，更新的模型假设保持 500k，`astra` 模型在所有版本保持 272k（`legacyInput = 272_000`，`currentInput = 500_000`）。
 - 登录方式为 OAuth 且 methodID ∈ `chatgpt-browser`、`chatgpt-headless`、`chatgpt-token-sharing` 时视为 ChatGPT 方案（`signedIn`），应用 `cap(id)`：解析 `gpt-<major>[.<minor>]`，`major > 6 || (6 && minor >= 1)` 且非 astra → 500k，否则 272k；无法解析 → 500k。
-- 未登录时 `standardInput(model)`：对按量计费的 GPT 模型（id/family/modelID 含 `gpt-`），找到第一个比基础价更贵的价格档（`cost.tier`），把其 `tier.size` 作为 input 上限——即超过某个上下文长度后价格跳档，就限制在跳档点之前。
+- 未登录时，OpenAI 的 `gpt-<n>[.<n>]-(sol|terra)` 模型仍按 `cap(id)` 处理（Codex 的推荐值）；其余走 `standardInput(model)`：对按量计费的 GPT 模型（family 匹配 `/^gpt(?:-|$)/`，或 id/modelID 匹配 `/(^|[/.])gpt-/`），在所有比基础价（无 `tier` 的条目）至少一项更贵的价格档中取最小的 `tier.size` 作为 input 上限——即超过某个上下文长度后价格跳档，就限制在跳档点之前。
 - 只有当 `SessionCompaction.inputWindow(model.limit) > input` 时才更新：`limit.input = input`，`limit.context = min(原 context 或 ∞, input + limit.output)`。
 - 凭证切换时通过 `ProviderRefresh.onSwitch(...)` 重新加载并刷新 provider。
 
@@ -141,7 +141,7 @@ hook(event):
 
 `model.transport` 可以是 `"websocket"`：
 
-- 只有持久化 runner 的主请求允许使用 stateful WebSocket（`webSocket: "session"`）；
+- 只有持久化 runner 的主请求与原生压缩 `compactNatively` 的 compaction 请求可以使用 stateful WebSocket（`webSocket: "session"`）；
 - 空闲超时 `SessionModelTransport.IDLE_TIMEOUT_MS = 30 分钟`（或模型 `chunkTimeout`）；
 - ws 与 HTTP 两套钩子族（`session.http.request/response`、`session.experimental.ws.handshake/send/receive`）都会被提供，由实际路由决定使用哪条通道；
 - `session.model.request` 钩子可改写最终请求的 `baseURL` 与 `headers`（`model-request.ts` L561–574）。

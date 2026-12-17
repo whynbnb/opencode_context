@@ -10,7 +10,7 @@ questions:
 ---
 # 工具输出与媒体：截断、降级与自适应预算
 
-> 对应源码：`packages/core/src/tool-output.ts`、`session/model-request.ts`（`unsupportedParts` / `boundMedia`）、`session/media-limit.ts`、`session/prompt.ts`、`tool/read-filesystem.ts`、`session/runner/step.ts`、`config/compaction.ts`、`schema/config/media.ts`、`schema/config/flag.ts`
+> 对应源码：`packages/core/src/tool-output.ts`、`session/model-request.ts`（`unsupportedParts` / `boundMedia`）、`session/media-limit.ts`、`session/prompt.ts`、`tool/read-filesystem.ts`、`session/runner/step.ts`、`schema/config/compaction.ts`、`schema/config/media.ts`、`schema/config/flag.ts`
 
 模型上下文被撑爆的常见原因不是对话文字，而是**工具输出**与**内联媒体**。OpenCode 在三个层次上控制它们的大小：工具自身分页 → 统一输出截断 → 请求级媒体预算与按 provider 反馈学习。
 
@@ -35,7 +35,7 @@ truncate(result):
   // 只切一刀：取"行数上限"和"字节上限"中更早到达的位置
   end   = min(afterLines(text, limits.maxLines), byteBoundary(text, limits.maxBytes))
   shown = text[0..end] 去掉结尾换行（最多 2 字符的 \r\n）
-  file  = <global.data>/tool-output/tool_<12位十六进制ID>
+  file  = <global.data>/tool-output/tool_<id>        // Identifier.create：12 位十六进制时间戳 + 14 位 base62
   把完整 text 写入 file（失败只记日志，不阻断工具）
   // 生成说明标记：显示保留了多少行、是否切在行中、完整输出保存路径
   marker = "[showing lines 1-N of M (last line cut); full output saved to <file>]"
@@ -55,7 +55,7 @@ truncate(result):
 
 ### 1.1 工具侧分页
 
-`read` 工具本身就按 **`MAX_READ_LINES = 2_000` 行 / `MAX_READ_BYTES = 50 KiB`** 分页（`tool/read-filesystem.ts`），超出时返回 `next` 游标并在文本末尾附 `[Output truncated. Continue reading with offset: N]`；单行超过 50 KiB 时给出说明而不显示该行（Code Mode 脚本读取时改为直接报错，因为脚本需要精确文件文本）。`grep` 也会在结果超过 `ToolOutput.MAX_BYTES` 时截断并附"缩小搜索范围"的提示。这些是第一道闸门，`ToolOutput.truncate` 是第二道。
+`read` 工具本身就按 **`MAX_READ_LINES = 2_000` 行 / `MAX_READ_BYTES = 50 KiB`** 分页（`tool/read-filesystem.ts`），超出时返回 `next` 游标并在文本末尾附 `[Output truncated. Continue reading with offset: N]`；单行超过 50 KiB 时只给出说明并展示该行开头 2,000 字符的摘录（Code Mode 脚本读取时改为直接报错，因为脚本需要精确文件文本）。`grep` 也会在结果超过 `ToolOutput.MAX_BYTES` 时截断并附"缩小搜索范围"的提示。这些是第一道闸门，`ToolOutput.truncate` 是第二道。
 
 ## 2. 附件入库：大小限制与图片规范化
 
@@ -102,7 +102,7 @@ unsupportedMedia(media, capabilities, provider, api):
   if mime != declared: return { mime }      // 修复 MIME 类型
 ```
 
-返回字符串时，媒体部件被替换为纯 `TextPart` 错误说明；返回 `{ mime }` 时仅修正内联 MIME。`replaceMedia` 通过 `mapChanged` 实现**结构共享**：没有发生变化的数组/消息保持原对象引用。
+返回字符串时，媒体部件被替换为纯 `TextPart` 错误说明；返回 `{ mime }` 时修正 MIME（内联 `data:` URI 重写 `data:` 前缀里的 MIME，没有 data URI 的文件项也改写 `item.mime`）。`replaceMedia` 通过 `mapChanged` 实现**结构共享**：没有发生变化的数组/消息保持原对象引用。
 
 > 设计意图：不让"某模型不支持某媒体"成为**永久性历史毒药**——库里存的原始媒体不变，但每次给不同模型的请求都即时降级为模型能理解的文字，避免后续每一轮都失败。
 
@@ -163,7 +163,9 @@ recordCountFailure(sessionID, resolved, message, sentCounts):
       // 用若干正则提取 "max 5 images"、"at most 2 pdfs"、"N > 3" 等数字
   for kind in parsed.kinds (且 sentCounts[kind] > 0):
       prev = min(routeCap, sessionCap)   // 取已有更严格者
-      if 明确上限 max 且 max < prev:     cap = max
+      if prev < sent 且 (max == undefined 或 max >= prev):
+          cap 复用 prev（不折半）        // 其它会话已把上限降得比本次发送量更低
+      else if 明确上限 max 且 max < sent 且 max < prev:  cap = max
       else if sent数 <= 1:               cap = (max == 0 && prev > 0 ? 0 : undefined)
       else:                              cap = max(1, floor(min(sent, prev) / 2))   // 折半
       若 cap 不更严格则不变
@@ -181,7 +183,7 @@ recordPayloadFailure(sessionID, resolved, sentBytes):
   session.totalBytes = { trigger, target: floor(trigger / 2) }
   return true
 
-clearSession(sessionID)   // 压缩完成或剪裁媒体后清空该会话的会话级学习值
+clearSession(sessionID)   // 压缩完成后清空该会话的会话级学习值（TrimMedia 只递减重试计数，不清学习值）
 ```
 
 `Step.attempt` 在**尚未产生持久输出**时捕获 `MediaLimit` 或 `PayloadTooLarge` 错误：
@@ -190,7 +192,7 @@ clearSession(sessionID)   // 压缩完成或剪裁媒体后清空该会话的会
 2. `recoverMedia`：`MediaLimit` 走 `recordCountFailure`，`PayloadTooLarge` 走 `recordPayloadFailure`；
 3. 返回 `true` → `Outcome.TrimMedia` → `runStep` 中 `mediaRecoveries--`（初始 `MAX_MEDIA_RECOVERIES = 4`）并重新装配请求重试；新预算会在 `boundMedia` 中裁掉更多旧媒体。
 
-该学习状态是**进程内内存态**（`Layer.sync` 的 Map），不落库；路由级数量上限在多会话间共享，会话级上限在压缩或 `TrimMedia` 成功后清理（`mediaLimits.clearSession`）。
+该学习状态是**进程内内存态**（`Layer.sync` 的 Map），不落库；路由级数量上限在多会话间共享，会话级上限只在压缩完成后清理（`mediaLimits.clearSession`：手动/自动压缩成功、换入预备摘要以及 `Outcome.Compacted` 分支）；`TrimMedia` 只递减重试计数，不清理已学到的上限。
 
 ## 6. 与压缩的协作
 

@@ -18,16 +18,16 @@ OpenCode 2.x 的会话是**事件溯源**的：所有修改先变成一条持久
 
 `packages/schema/src/session-event.ts` 用 `Event.durable` / `Event.ephemeral` 声明了全部会话事件：
 
-| 类别 | 是否落 `event` 表 | 是否投影到表 | 典型事件 |
+| 类别 | 是否投影到表 | 是否保留原始载荷行 | 典型事件 |
 | --- | --- | --- | --- |
-| durable（持久） | 是 | 是 | `session.created`、`session.agent.selected`、`session.inbox.enqueued`、`session.revert.staged/cleared/committed`、消息与工具调用事件、`session.execution.*` |
-| ephemeral（短暂） | 否 | 否 | 流式文本 delta、`session.usage.updated`、`session.context.updated` 等 UI 通知 |
+| durable（持久） | 是（与分配 seq 在同一事务） | 仅当 Bus 开启 `persist`（服务选项 `events.persist`） | `session.created`、`session.agent.selected`、`session.inbox.enqueued`、`session.revert.staged/cleared/committed`、消息与工具调用事件、`session.execution.*` |
+| ephemeral（短暂） | 否 | 否 | 流式文本/推理/工具输入/压缩 delta、`session.usage.updated`、`session.tool.progress`、`session.status` / `session.idle` 等 UI 通知 |
 
-持久事件按 `aggregate_id`（会话 ID）分片，在 `event_sequence` 里取递增 `seq`；事件行写入 `event(id, aggregate_id, seq, created, type, data)`。`bus.project(definition, projector)` 注册的投影函数在**事件提交事务内**执行：投影失败，事件也一起回滚，因此不会出现"有事件没行"或"有行没事件"。
+持久事件按 `aggregate_id`（会话 ID）分片，在 `event_sequence` 里取递增 `seq`；`bus.project(definition, projector)` 注册的投影函数在**事件提交事务内**执行：投影失败，事件也一起回滚，因此不会出现"投影了一半"的状态。原始载荷行 `event(id, aggregate_id, seq, created, type, data)` 只在 Bus 配置 `persist: true` 时写入：默认 Node/CLI 启动不保留（`events.persist` 未开），workerd（Durable Object）运行时开启。
 
 ```text
 Bus.publish(sessionEvent)
-  ├─ 追加 event 表（durable 事件，聚合 seq +1）
+  ├─ 分配聚合 seq（event_sequence +1；persist 开启时追加 event 表载荷行）
   ├─ 执行所有 projectors（同步写入 session_* 表）
   └─ 提交后通知订阅者（客户端 SSE、插件、副作用）
 ```
@@ -40,7 +40,7 @@ Bus.publish(sessionEvent)
 | --- | --- | --- |
 | `session_v2` | `id`、`project_id`、`parent_id`、`fork_session_id`、`directory`、`agent`、`model`、`revert`、`permission`、`time_*`、`cost`、`tokens_*` | 会话头与累计用量；`parent_id` 指向父会话（子代理）；`revert` 保存 staged 回退 |
 | `session_message` | `id`、`session_id`、`type`、`seq`、`data`（JSON） | 模型可见历史的所有消息行：`user` / `assistant` / `compaction` / `shell` / `synthetic` 等；`(session_id, seq)` 唯一 |
-| `session_part` | `(message_id, ordinal)`、`type`、`call_id`、`data` | `experimental.part_rows` 开启时把 assistant 的 text / reasoning / tool 等内容拆成独立行，流式更新只改变化的那一行 |
+| `session_part` | `(message_id, ordinal)`、`type`、`call_id`、`data` | 把 assistant 的 text / reasoning / tool 等内容拆成独立行，流式更新只改变化的那一行；默认开启，`experimental.part_rows: false` 时退回整条消息重写 |
 | `session_inbox` | `id`、`session_id`、`type`、`payload`、`delivery`、`wake_on_restart`、`enqueued_seq` | 已入队但**尚未投递**的输入、控制项与合成项；投递时删除对应行并写入 `session_message` |
 | `session_asset` | `id`、`session_id`、`message_id`、`seq`、`position`、`blob_id` | 会话附件/媒体索引，指向 `blob_v2` 或外部路径 |
 | `session_v2` 关联的 `instruction_state` / `instruction_entry` / `instruction_blob` | — | 指令系统的值、哈希与纪元状态（见 [指令系统](open:05-instructions)） |
@@ -58,7 +58,7 @@ Bus.publish(sessionEvent)
 | `session.moved` | 更新 `directory`、`path`、`project_id`、`workspace_id` |
 | `session.inbox.enqueued` | 写入 `session_inbox` 行（`payload` 按类型编码） |
 | `session.inbox.delivered` | **同一事务**里删除 inbox 行并插入/更新 `session_message` 行 |
-| `session.inbox.cancelled` / `session.inbox.delivery.changed` | 删除 inbox 行 / 更新 `delivery`、`wake_on_restart` |
+| `session.inbox.cancelled` / `session.inbox.delivery.changed` | 删除 inbox 行（并释放 blob 引用）/ 仅更新 `delivery`（不改 `wake_on_restart`） |
 | `session.message.*` / `session.part.*` | 插入或改写 `session_message` 与 `session_part`（流式更新走增量行写） |
 | `session.revert.staged` / `cleared` / `committed` | 写/清 `session_v2.revert`；`committed` 删除回退点及之后的消息与 inbox 行 |
 | `session.usage.recorded` | 累加 `session_v2.cost` 与 `tokens_*` |
@@ -100,5 +100,5 @@ switch (event.type) {
 
 - **单一写入口**：任何状态变化都必须先成为事件；插件、HTTP、自动化、UI 走同一条投影路径，不会出现"某处直接 UPDATE 漏投影"。
 - **事务一致**：`session.inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态；执行器重启后可以凭 `wake_on_restart` 恢复。
-- **可回放与审计**：`event` 表保留完整持久事件历史，`fork`、统计、调试和事件日志都从它出发；`session_message` 只是为读取优化的物化视图。
+- **可回放与审计**：事件是唯一写入口，`session_message` 等投影表是为读取优化的物化视图；`fork` 复制的是 `session_message`，`stats` 读取消息表与 `event` 表（compaction 用量），`EventLogger` 监听实时总线事件。开启 `events.persist` 时 `event` 表还会保留完整持久事件载荷，供历史日志读取与回放。
 - **级联清晰**：外键 + 显式资源释放（blob、REPL）让删除和 fork 的行为可预测。

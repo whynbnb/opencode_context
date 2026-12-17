@@ -37,7 +37,7 @@ questions:
 | `PRECOMPUTE_MAX_FAILURES` | `2` | 同上 |
 | 空闲压缩门槛 | `promptTokens(anchor) >= 200_000`，缓存 TTL ≥ 30 分钟 | `idleAnchor` / `idleWindow` |
 | 空闲摘要触发点 | `start + ttl * 0.9` | `idleWindow` |
-| 子代理列表上限 | 运行中全部 + 最多 10 个最近空闲，总计 20 | `compaction-subagents.ts` |
+| 子代理列表上限 | 运行中的直接子会话在前 + 最多 10 个最近空闲，合计截断到 20（运行中超过 20 也会被截断） | `compaction-subagents.ts` |
 | 后台任务列表上限 | 20；shell 命令截到 200 字符 | `compaction-background.ts` |
 
 ### 1.2 输出预算与估算
@@ -84,7 +84,7 @@ questions:
 | --- | --- | --- |
 | `TITLE` 最小推理变体优先级 | `none` → `minimal` → `low`（`low` 仅当排序低于当前变体） | `session/context.ts` |
 | 续写次数上限 | 最近 3 条全是 assistant `finish == "length"` 即失败（即最多 2 次续写） | `session/runner/llm.ts` |
-| 通用重试 | 初始 + 最多 4 次，抖动指数退避 | `specs/v2/session.md`、`model-retry.ts` |
+| 通用重试 | 初始 + 最多 10 次（`Timeout` 最多 3 次；不可达网络另有 1 小时预算），抖动指数退避 | `model-retry.ts` |
 | 默认 `maxTokens`（title/generate） | 不设置；compaction 不设 `WINDOW_HEADROOM` | `session/model-request.ts` L493–499 |
 
 ## 2. 关键不变量（Invariants）
@@ -95,7 +95,7 @@ questions:
 4. **压缩边界只认 completed**：`running`/`failed` 的压缩行从不作为历史起点。
 5. **原生窗口模型绑定**：只有产生它的模型 + 凭据才能重放；否则回退到更早的可重放边界或原始 transcript。
 6. **溢出只重试一次**：同一逻辑 Step 中 `recoverOverflow` 只能成功触发一次；第二次 overflow 是终止性失败。
-7. **输出前才可恢复**：`TrimMedia` / `Compacted` / `RequireSignature` / `Retry` 等恢复均要求 `!recorded.outputStarted`；已有持久输出的失败按终态处理（不默默重做）。
+7. **输出前才可恢复**：`TrimMedia` / `Compacted` / `RequireSignature` / `RecoverFull` 以及未产生输出时的 `Retry` 要求 `!recorded.outputStarted`；已有持久输出的可重试失败会先结算失败的 assistant，再以新的 assistant ID 重试（`freshAssistant`），不会默默重做已输出的部分。
 8. **模板强制**：摘要回复必须包含模板中至少一个 `##` 标题，否则 NUDGE 一次，再失败即 `compaction.failed`。
 9. **预算一致**：主请求 `maxTokens` 与估算使用同一组 `measured + estimated` 口径；`input + maxTokens` 不超过窗口 99%。
 10. **指令初始同步完整**：初始 `diff` 遇到 `Unavailable` 源会阻塞（`InitializationBlocked`），不允许带着不完整基线开跑；之后暂时不可用只保留旧值。
@@ -157,7 +157,7 @@ questions:
 │     MediaLimit/PayloadTooLarge → learn caps → TrimMedia                   │
 │     ContextOverflow/PayloadTooLarge → recoverOverflow? → Compacted        │
 │     InvalidReasoning + empty signature → reject route → RequireSignature  │
-│   errors → Retry (jittered exp backoff, ≤4) / RecoverFull                 │
+│   errors → Retry (jittered exp backoff, ≤10) / RecoverFull                │
 │   finish == length → OutputLimit (≤2 synthetic continuations)             │
 │   Completed → needsContinuation? next step : idle precompute → BetweenTurns│
 │                                                                           │
@@ -176,7 +176,7 @@ questions:
 | `session/runner/llm.ts` | `drain`、`advanceToStep`、`runStep`、恢复分支、陈旧状态结算 |
 | `session/runner/step.ts` | 物理尝试：流、工具并发、失败分类、结算 |
 | `session/runner/retry.ts` | 重试策略包装与 `RetryScheduled` |
-| `session/runner/model.ts` | 模型选择、解析、小型/标题模型 |
+| `session/runner/model.ts` | 模型选择与解析（`select` / `resolve`）；标题/小型模型选择在 `session/context.ts` 的 `selectTitle` |
 | `session/prompt.ts` | 输入物化：附件读取、图片规范化、技能文本、20 MiB 限制 |
 | `session/instructions.ts`（`instructions/`） | 指令源抽象、diff、渲染、内置/agent 源 |
 | `session/instruction-state.ts` | 指令状态行、观察/提交、apply、advanceEpoch、at、rewind、preview |
@@ -218,7 +218,7 @@ A：锚点报告的 prompt token 数已经包含了 system、tools 与锚点之�
 A：`startSummary` 把 `precomputed.keepID` 设为 `anchor.id`，`usePrecomputed` 在结果 metadata 里写入该 `keepID`。压缩消息落地后，`SessionHistory.withRecentText` 从 `keepID` 到压缩行之间重建 `recent` 文本，正好是 anchor 及其后的消息。
 
 **Q：为什么原生 checkpoint 有时在 `"local"` 边界里看不到？**
-A：`"local"` 语义就是"读原始 transcript，忽略原生窗口"，用于 `compactNatively` 的 trigger 机制（需要把原始消息重新交给 provider 生成新的 checkpoint）与上下文用量分析。
+A：`"local"` 语义就是"读原始 transcript，忽略原生窗口"，目前仅用于 `compactNatively` 的 trigger 机制（需要把原始消息重新交给 provider 生成新的 checkpoint）。上下文用量分析不使用 `"local"`，而是自行筛选边界并识别同一模型的原生窗口。
 
 **Q：为什么不直接删掉旧消息来节省 token？**
 A：完整历史用于审计、revert、fork、上下文用量回溯与模型切换（不同模型需要不同窗口）；压缩只是切换活跃窗口的起点。

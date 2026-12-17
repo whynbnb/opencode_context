@@ -32,7 +32,7 @@ interface Source {
 - **`Unavailable`**：读取暂时失败（例如远程环境离线）。已有基线时保留旧值；**初始同步**时若存在不可用源，会阻塞 `InitializationBlocked`，使已投递输入保持 pending，避免在缺少关键指令的情况下开跑。
 - **`Removed`**：源存在但值已消失（文件被删、agent 指令被移除等）。若此前有值，则产生 `delta[key] = "removed"` 并渲染移除说明。
 
-`Instructions.make(definition)` 把类型化定义包装为 `Source`：值先经 `codec` 编码成 canonical JSON 再参与哈希与存储；解码失败的**历史**值在渲染时直接跳过（`changed`/`removed` 返回 `undefined`）。
+`Instructions.make(definition)` 把类型化定义包装为单元素 `Instructions.List`：值先经 `codec` 编码成 canonical JSON 再参与哈希与存储。解码失败的**历史**值：`removed` 直接返回 `undefined`；`changed` 在旧值解码失败而新值可解码时退化为 `initial(current)`，只有新值也解码失败时才返回 `undefined`。
 
 ### 1.1 内容寻址与 Delta
 
@@ -143,16 +143,16 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
  1. core/codemode              Code Mode 目录（取决于工具快照中的 codeModeCatalog）
  2. core/codemode-agents       当 codeModeAgents 开启/可用时的 agent()/llm() 说明
  3. core/mcp-guidance          MCP 工具使用说明（由 mcp 服务按已快照工具生成）
- 4. core/references            Reference 源说明
+ 4. core/reference-guidance    Reference 源说明
  5. core/skill-guidance        可用技能目录与指引（受权限策略过滤）
- 6. core/machines              配对机器说明
+ 6. core/machines/v2           配对机器说明
  7. core/instructions          项目/用户级指令发现（InstructionDiscovery）
  8. core/date                  今天日期
  9. core/environment           <env> 块：工作目录/workspace/git/平台/临时目录（或机器 cwd）
 10. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（可跨祖先查找）
 11. core/secrets               环境密钥使用说明（env_secrets flag）
-12. core/agent                 当前 agent 的专属 instructions（见下）
-13. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
+12. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
+13. core/agent                 当前 agent 的专属 instructions（最后，见下）
 ```
 
 源码注释明确了排序意图：
@@ -181,7 +181,7 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 
 - 日期：`initial: "Today's date: <date>"`；`changed: "Today's date is now: <date>"`。
 - 环境：`initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`；`changed: "The environment you are running in is now:\n<env>…</env>"`。`<env>` 内容取决于会话 cwd：本地默认目录取本机 workspace/git/platform；`machine:/path` 时只声明 machine 与 cwd；本机其它路径只声明 cwd 与平台。
-- `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。在非本地环境如果读取临时失败（`discovered.unavailable`），已有存储值时返回 `Unavailable` 以保留旧值，否则返回 `Removed` 避免离线阻塞首步。
+- `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。读取临时失败（`discovered.unavailable`）时，已有存储值就返回 `Unavailable` 保留旧值，否则仍返回成功读到的祖先文件，一个都没读到才返回 `Removed`（环境 `availability !== Ready` 时同理：有旧值 `Unavailable`，无旧值 `Removed`），避免离线阻塞首步。
 - 读取工具（`read`）还会在读取成功后**发现目标路径祖先上的 AGENTS.md/CLAUDE.md**，作为可持久化的 synthetic 指令注入（见 `tool/plugin/read.ts` 中的 `sessionInstructions.discover`），这类消息带 `metadata.instruction.paths`，在上下文用量分析中归入 `agents_local` / `agents_global`。
 
 ### 3.3 会话级动态条目 `InstructionEntry`
@@ -225,7 +225,7 @@ session.compaction.ended 投影（projector.ts）:
 1. 压缩之后的下一次请求，system 第二段直接从 `initial_values` 渲染出**当前的完整指令**；
 2. `history.ts` 的 `messageEntries` 过滤掉 `notice === "instructions"` 且 `seq < epoch_start` 的 `system` 消息；压缩前被折叠的旧更新不会再发送；
 3. 若历史中还存在原生 checkpoint（`native.messages`），它之前的所有 `system` 消息也会被过滤（原生窗口已替代那段历史）；
-4. fork 的子会话在 `seq = 0` 播种基线（采用父会话最新的值），父会话拷贝过来的较早更新通知同样会被新纪元的 `epoch_start` 过滤掉。
+4. fork 的子会话优先复用父会话在拷贝边界的指令状态（`InstructionState.at(parentID, copiedSeq)`，让提示词与父会话一致并复用其 prompt cache）；取不到时才以父会话最新值播种（序号取 `max(事件 seq, copiedSeq + 1)`）。新纪元的 `epoch_start` 会把父会话拷贝过来的较早更新通知过滤掉。
 
 ### 4.1 回滚（Revert）与指令
 
@@ -255,7 +255,7 @@ Undo / Redo 在这个机制上分三个阶段（`session/revert.ts`、`projector
 
 ### 4.2 预览 `InstructionState.preview`
 
-手动压缩与上下文预览使用 `preview`：它读取当前源并与已存 `current_values` 做 diff，但**不提交**；返回的 `update` 文本是"如果现在提交会渲染出的更新"，用于预览展示。`SessionHistory.preview` 返回的 `initial` 用于手动压缩请求的指令基线：已有状态时取当前纪元的 `initial_values`（与正常请求一致），尚无状态（从未运行过指令同步的会话）时取刚观察到的当前值。未提交的 pending 更新只体现在 `instructionUpdate` 预览里；手动压缩完成时纪元推进会把 `current_values` 复制为新的 `initial_values`。
+手动压缩与上下文预览使用 `preview`：它读取当前源并与已存 `current_values` 做 diff，但**不提交**；返回的 `update` 文本是"如果现在提交会渲染出的更新"，用于预览展示。`SessionHistory.preview` 返回的 `initial` 用于手动压缩请求的指令基线：已有状态时取当前纪元的 `initial_values`（与正常请求一致），尚无状态（从未运行过指令同步的会话）时取刚观察到的当前值。未提交的 pending 更新只体现在 `instructionUpdate` 预览里；尚无 `instruction_state` 行时，`preview` 直接用刚观察到的值渲染 `initial` 且 `update` 为空。手动压缩完成时纪元推进会把 `current_values` 复制为新的 `initial_values`。
 
 ## 5. 伪代码：一条指令从文件到模型
 

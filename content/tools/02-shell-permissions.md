@@ -47,9 +47,9 @@ Permission.assert(input)
 ```
 
 - **`ask` 时**：创建 `Permission.Request`（`id = per_…`）挂到 `pending` Map，发布 `permission.asked` 事件；调用方等待一个 `Deferred`。HTTP 层由 `POST /api/session/:sessionID/permission` 创建、`POST …/permission/:requestID/reply` 回复（`once` / `always` / `reject`，可带文字反馈）；`GET /api/permission/request` 列出待处理请求。
-- **`reply`**：`once` 放行本次；`always` 放行并把可保存的资源写入 `permission` 表（按 `project_id` 记录 `action + resource` 为 `allow`，之后作为 fallback 生效）；`reject` 以 `DeclinedError` 失败，带反馈时以 `CorrectedError(feedback)` 把用户意见回传给模型；会话关闭时所有挂起请求以 `CancelledError` 结束。
-- **`Unattended`**：没有人在场（自动化、cron 触发的会话）时，`ask` 必须被显式 `Unattended` 规则允许，否则拒绝并提示"没人能批准"；配置里 `required: true` 的请求永远询问，不会被无人值守规则吞掉。
-- **保存的授权**：`PermissionSaved` 的 `add/list/update/remove` 对应 HTTP `permission.saved.*`，供 UI 管理。只影响 `ask → allow`；对于 web URL，`site(url)` 只保存 origin 与 `origin/*`，防止"允许一个页面"变成"允许整个互联网"；含通配符或凭据的 URL 不保存模式。
+- **`reply`**：`once` 放行本次；`always` 放行并把可保存的资源写入 `permission` 表（按 `project_id` 记录 `action + resource` 为 `allow`，之后作为 fallback 生效）；`reject` 以 `DeclinedError` 失败，带反馈时以 `CorrectedError(feedback)` 把用户意见回传给模型；Location 关闭时挂起请求以 `CancelledError` 结束，删除或移动会话时由 `InteractionSettlement.settle` 把挂起请求逐个 `reject`（`DeclinedError`）。
+- **`Unattended`**：没有人在场（自动化、cron 触发的会话）时，`ask` 必须被显式 `Unattended` 规则允许，否则拒绝并提示"没人能批准"；不能由 `always` 规则自动放行的请求会被打上 `metadata.required: true` 要求现场确认；在 `Unattended` 上下文里这类请求直接拒绝并提示没人能批准。
+- **保存的授权**：`PermissionSaved` 的 `list/update/remove` 对应 HTTP `permission.saved.*` 供 UI 管理；`add` 只在 `reply("always")` 内部调用，没有对应的 HTTP `permission.saved.add` 接口。只影响 `ask → allow`；对于 web URL，`site(url)` 只保存 origin 与 `origin/*`，防止"允许一个页面"变成"允许整个互联网"；含通配符或凭据的 URL 不保存模式。
 
 ## 3. Shell 命令如何变成权限请求
 
@@ -58,7 +58,7 @@ Permission.assert(input)
 - **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表显式禁止 `fish` 与 `nu`（`deny: true`，不兼容约定的 shell 语法/钩子），`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 服务本身负责进程生命周期：持久 PTY 守护进程让命令在服务重启后仍可接管，输出捕获文件保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。
 - **扫描结果**：解析器把命令拆成各子命令（`&&`、`||`、`;`、管道等）与重定向/目录参数，生成：
   - 目录请求：命令参数中解析出的目录若落在项目目录之外，产生 `external_directory` 请求（资源为目标目录）；
-  - shell 请求：每个子命令产生 `shell` 资源（同时给出可保存的前缀模式 `save`）；`once` 模式下用整条原始命令作为资源。
+  - shell 请求：每个子命令产生 `shell` 资源（同时给出可保存的前缀模式 `save`）；`once` 模式会清空 `save`（即不允许 “Allow always”），资源仍按解析出的各子命令给出，仅在没有可解析子命令时回退为整条原始命令。
 - **无法解析的命令**（`OpaqueReason`：命令替换、复合命令、动态命令名、heredoc、动态执行等）：不猜测。如果当前策略里存在任何 `shell` 的 deny 规则，直接以 `UnverifiableError` 拒绝（"无法验证是否违反 deny，请改写命令"）；否则生成 `external_directory: *` 与 `shell: <原始命令>` 两个请求，且 `save` 为空——这类命令**永远不能**被"Allow always"记住。
 - **工具侧**：`shell` 工具在执行前把 `requests()` 的结果逐个交给 `Permission.assert`；被拒则抛 `Permission.BlockedError`，反馈式拒绝抛 `CorrectedError`，Step 根据错误类型决定结束或让模型继续。
 
@@ -66,7 +66,7 @@ Permission.assert(input)
 
 - **外部目录边界**（`FileAccess`）：所有文件工具先把路径解析成 `Target`（绝对路径、环境/机器、资源标识），落在项目外部时先请求 `external_directory`，再请求 `read` / `edit`。同一个目标在不同环境（本机 / 配对机器）即使路径相同也是两个文件（key 带环境 ID）。"Always" 对文件动作保存的是目标机器上的通配符 `*`（或 `<machine>:*`），而不是单个文件。
 - **受保护目录**（`filesystem/protected.ts`）：扫描用户 home 目录时跳过系统目录（macOS 的 Music/Pictures/Movies/Downloads/Desktop/Documents/Public/Applications/Library；Windows 的 AppData/Downloads/Desktop/Documents/Pictures/Music/Videos/OneDrive），避免默认搜索/遍历把私人目录卷进来。
-- **环境密钥**（`env-secret.ts`，`env_secrets` flag）：密钥以**只写**方式存于 `env_secret` 表，接口只返回摘要（名称、作用域、时间），`set/remove` 从不记录值；保留名（`PATH`、`HOME`、`LD_PRELOAD`、`NODE_OPTIONS`、`OPENCODE_*` 等）禁止写入。运行时 `resolve(projectID)` 注入到 shell 环境（项目级覆盖全局级），`redactor(projectID)` 用缓存的正则把输出中出现的密钥值替换掉，覆盖当前与近期轮换/删除的密钥。`request_secret` 工具让模型可以请求用户在对话中补全密钥，再由用户选择作用域保存。
+- **环境密钥**（`env-secret.ts`，`env_secrets` flag）：密钥以**只写**方式存于 `env_secret` 表，接口只返回摘要（名称、作用域、时间），`set/remove` 从不记录值；保留名（`PATH`、`HOME`、`USER`、`SHELL`、`IFS`、`LD_PRELOAD`、`LD_LIBRARY_PATH`、`DYLD_INSERT_LIBRARIES`、`DYLD_LIBRARY_PATH`、`NODE_OPTIONS`、`BUN_OPTIONS`，以及 `OPENCODE_SESSION_ID` / `OPENCODE_PASSWORD` / `OPENCODE_FLAGS` / `OPENCODE_CONFIG` 这几个 `OPENCODE_*`）禁止写入。运行时 `resolve(projectID)` 注入到 shell 环境（项目级覆盖全局级），`redactor(projectID)` 用缓存的正则把输出中出现的密钥值替换掉，覆盖当前与近期轮换/删除的密钥。`request_secret` 工具让模型可以请求用户在对话中补全密钥，再由用户选择作用域保存。
 
 ## 5. 组织策略（Managed Policy）
 
@@ -82,7 +82,7 @@ Permission.assert(input)
 | `mcp.use` / `skill.use` / `plugin.use` | 服务器名 / 技能 ID / 插件目标 | 阻止 MCP、技能或插件 |
 | `experimental.server.pair` | `*` | 关闭远程配对、已配对设备与隧道 |
 
-加载优先级上，托管策略（系统目录、macOS MDM plist、Windows 组策略、集成文档）在配置合并时被拆出并放到最前面，因为策略按"最早加载者赢"求值；项目文件无法通过覆盖配置来移除组织策略施加的限制。
+加载优先级上，托管来源（系统目录、macOS MDM plist、Windows 组策略）的 `policies` 在配置合并时被拆出为 `managedPolicies`、反转顺序后放到最前面，集成文档紧随其后加载（仍高于远程/用户/项目配置），因为策略按"最早加载者赢"求值；项目文件无法通过覆盖配置来移除组织策略施加的限制。
 
 ## 6. 与其他模块的连接
 

@@ -27,11 +27,12 @@ select(sessionID):
   selectedModel = models.select(session, catalog)
   mode          = { full: fullCodeMode && codeModeAvailable(policy),
                     agents: codemode_agents,
-                    repl: full && replFlag && session.parentID ? subagent : … }
+                    ...(full && replFlag ? { repl: true,
+                          ...(session.parentID != undefined ? { subagent: true } : {}) } : {}) }
 
   available = modelTools({ model, websearch, fullCodeMode })   // 按模型/能力隐藏工具
-  if !isActionDenied(policy, "subagent") && SubagentDepth.reached(session, store, config) == undefined:
-      available.hidden.add("subagent")               // 达到子代理深度后不再提供 subagent
+  if isActionDenied(policy, "subagent") || SubagentDepth.reached(session, store, config) != undefined:
+      available.hidden.add("subagent")               // 无权限或达到子代理深度后不再提供 subagent
   tools = registry.snapshot(policy, { mode, services, api, agents, tools: available })
 
   cwd = sessionCwd.current(session.id)
@@ -69,7 +70,7 @@ load(selection):
 补充细节：
 
 - **`select` 会校验 Location**：当 `session.location.directory / workspaceID` 与当前 Location 不一致时直接中断，表明该 Session 已移动到别处。
-- **模型候选**：`SessionRunnerModel.select` 依次尝试 `session.model`、agent 的 `model`、上次运行用过的模型（`store.lastModel`）、最后是 resolver 的 fallback；若指定了带 `identity` 的 provider 且未登录，会触发授权错误。
+- **模型候选**：`SessionRunnerModel.select` 依次尝试 `session.model`、agent 的 `model`、上次运行用过的模型（`store.lastModel`）、最后是 resolver 的 fallback。若 `session.model` 已指定但模型不在目录里（例如带 `experimental.identity` 的 provider 尚未登录），它会尝试取 identity token，失败则抛授权错误（`Integration.AuthorizationError`），否则抛 `ModelUnavailableError`，不会再落到后面的候选。
 - **标题生成**的模型选择（`selectTitle`）会刻意避开持久推理：若 session 使用 `persistent` 变体则退化为普通变体；优先选 `title` agent 的模型、provider 的 small 模型或更低推理档位（`none`/`minimal`/`low`，且 `low` 只在排序低于当前选择时使用）。
 - **`attachmentPaths`** 在 `media_blob` 开启且 BlobStore 支持时，给每个粘贴附件一个稳定的只读路径；由于同一历史每步得到同样的路径映射，runner、压缩请求与 generate 共享可缓存的相同前缀。
 
@@ -181,7 +182,7 @@ outputLimit(limit, inputTokens, headroom = 0):
   return min(requested, max(1_024, room))
 ```
 
-也就是说，`maxTokens` 不仅受模型目录输出上限约束，还会随"实测 + 估算"的输入量动态收缩，使 **输入 + 请求输出** 不超过窗口的 99%。压缩请求的预算同理，只是 headroom 为 0（压缩自己另有 16k 预留）。
+也就是说，`maxTokens` 不仅受模型目录输出上限约束，还会随"实测 + 估算"的输入量动态收缩，使 **输入 + 请求输出** 不超过窗口的 99%（`OUTPUT_TOKEN_MIN = 1_024` 的下限保护除外，该下限只在自动压缩关闭、窗口余量不足时可达）。压缩请求的预算同理，只是 headroom 为 0（压缩自己另有 16k 预留）。
 
 ### 5.2 请求头与亲和性
 

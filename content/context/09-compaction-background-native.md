@@ -322,7 +322,7 @@ recentUserMessages(messages, model, keep):
   return sendable.slice(oldestToDrop(sendable, estimateMessage, keep))   // 从最新往回凑 keep token
 ```
 
-注意原生压缩的 `native.messages` 会**整体作为替换窗口**被重放（`toLLMMessages` 的 compaction 分支直接 `return [...window]`），不再只是渲染成文本摘要。
+注意原生压缩的 `native.messages` 会**整体作为替换窗口**被重放（`toLLMMessages` 的 compaction 分支直接返回 `[...window]`；开启 `compaction_jobs` 且存在子代理/后台任务列表时，再在末尾追加一条包含 `<subagents>` 等列表与说明的 user 消息），不再只是渲染成文本摘要。
 
 ### 3.2 原生窗口的可重放约束
 
@@ -332,9 +332,9 @@ recentUserMessages(messages, model, keep):
 - 取到边界行后，`replayable()` 再检查 `sameCredential` 与 `NativeWindow` 解码成功；
 - `messageEntries` 若发现边界首行（即该 checkpoint）不可重放，则递归从更早的压缩开始读（回到上一次可重放的边界或原始 transcript）；
 - 更新版存储兼容旧字段 `providerContext`（读时升级为 `native`），但 SQL 过滤时两个字段都认；
-- `"local"` 边界（如 `compactNatively` 的 trigger 机制读取 history、上下文用量模块的内部循环）**总是忽略原生窗口**，拿到的是原始消息序列；
-- 会话切换到原生压缩后，`precompute`/`resume`/`usePrecomputed` 都会直接放弃摘要路径（`context.model.compaction?.type === "native"`）；
-- `Compaction.Ended` 事件带 `model` 与 `credentialID` 盖在消息上，`toLLMMessages` 在 `publish` 时特意使用 `trigger` 而非 `selected` 来 stamp 模型——因为钩子提供的窗口如果不是压缩 agent 的模型生成的，就应归属会话模型（代码注释：a window a hook supplied for a summary was not written by the compaction agent's model, so it belongs to the session's model）。
+- `"local"` 边界（目前仅 `compactNatively` 的 trigger 机制读取 history 时使用）**总是忽略原生窗口**，拿到的是原始消息序列；上下文用量模块并不用 `"local"`，它自行筛选边界，对同一模型且可解码的原生窗口照常识别；
+- 会话切换到原生压缩后，`precompute` 与 `idleAnchor` 直接检查 `context.model.compaction?.type === "native"` 放弃摘要路径，`usePrecomputed` 则依据调用方传入的 `native` 布尔值放弃；
+- `Compaction.Ended` 事件带 `model` 与 `credentialID`；压缩成功时 `compact` 调用 `publish` 特意传入 `result.native === undefined ? selected : trigger`（带原生窗口时用 `trigger`），由 `publish` 从 `trigger.context.model` 写入 `ref` 与 `credentialID`——因为钩子提供的窗口如果不是压缩 agent 的模型生成的，就应归属会话模型（代码注释：a window a hook supplied for a summary was not written by the compaction agent's model, so it belongs to the session's model）。
 
 ## 4. 三种压缩路径对比
 
@@ -343,7 +343,7 @@ recentUserMessages(messages, model, keep):
 | 触发 | 每步 `auto`、溢出的 `overflow`、手动 | `idle_compaction` flag + ≥200k 输入 + 缓存 TTL ≥30m | 同左（`auto`/`overflow`/`manual`） |
 | 模型 | compaction agent 模型（可配）或会话模型 | 同左 | 会话模型本身（provider 能力） |
 | 产物 | `summary` 文本 + `metadata.keepID` + 子代理/后台列表 | 同左，且带 idle 窗口 | `native.messages` 替换窗口（可能带加密 item） |
-| 历史边界 | 所有 Boundary 都认 | 同左 | 仅匹配模型/凭据可解码时认；`"local"` 不认 |
+| 历史边界 | 所有 Boundary 都认 | 同左 | 模型/凭据边界仅在模型匹配且可解码时认，`"latest"` 全认；`"local"` 不认 |
 | 跨模型可移植 | 是（纯文本） | 是 | 否 |
 | 预计算 | 支持（near threshold 或空闲定时） | 定时触发、冷恢复时换入 | 不支持 |
 | 体积收缩 | `deliver` + `flattenAndDropOldest` 五级转录 | 同左 | 同左（无 keep 尾部时历史窗口即 `prepared.request`） |

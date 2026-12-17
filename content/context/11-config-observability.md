@@ -144,7 +144,7 @@ record(usage, costs):
 | `session.contextUsage` | `SessionContextUsage.get({ sessionID, topItems?, includeText? })` | 窗口限制、实测/估算总量、按桶分解、最近最多 200 步的 prompt 历史、cache 统计（含 misses）、媒体统计、system/tools 明细、prompt 来源（live/estimated） |
 | `session.contextRaw` | `SessionContextUsage.raw({ sessionID, includePrompt? })` | 按 provider wire 顺序的轻量片段索引（system / tools / messages 各片段的类别、标题、字符、token、累计偏移；可选原文） |
 | `session.context` | `session.context(sessionID)` | 当前活跃历史的原始视图（`SessionContext` 相关） |
-| `GET /api/experimental/flag` | flag 注册表 | UI 可据此调整展示 |
+| `GET /api/experimental/flag` | `ConfigFlag.ui` 列出的 5 个 UI 标志（`full_codemode`、`mcp_apps`、`env_secrets`、`sidebar_multi_select`、`no_project`）的启用状态 | UI 可据此调整展示（不是完整注册表） |
 
 `compacted` / `compactionCount` / `throughSeq` 让客户端知道当前展示的是哪个压缩边界之后的窗口。
 

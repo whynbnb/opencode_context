@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.0.1",
+  "docVersion": "4.0.2",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",

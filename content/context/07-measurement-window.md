@@ -155,7 +155,8 @@ calculateCeiling(limit, buffer?):
 
 | 窗口 | 预留 | 自动压缩触发点（ceiling） |
 | --- | --- | --- |
-| 32k | 15% = 4.8k（`window < 32k` 时不留 16k） | 27.2k |
+| 24k | 15% = 3.6k（`window < 2×RESERVE_MIN` 时不留 16k） | 20.4k |
+| 32k | max(4.8k, 16k) = 16k（`window >= 2×RESERVE_MIN`，取 16k） | 16k |
 | 128k | max(19.2k, 16k) = 19.2k | 108.8k |
 | 200k | max(30k, 16k) = 30k | 170k |
 | 1M（Claude 经 caps 后 432k） | 见下 | 367.2k |
@@ -173,7 +174,7 @@ calculateCeiling(limit, buffer?):
 summaryRoom(limit, output = RESERVE_MIN) = max(0, inputWindow(limit) - min(RESERVE_MIN, output))
 ```
 
-当窗口的 15% 小于 16k（窗口小于约 106.7k）时，`ceiling == summaryRoom`，此时自动压缩总是走"历史前段作为文本转录"的降级路径（见压缩章节的 `deliver`）。
+在 `32k ≤ 窗口 < 约 106.7k` 时，窗口的 15% 小于 16k，预留恒为 16k，于是 `ceiling == summaryRoom`；此时自动压缩总是走"只发保留尾部之前的历史"的路径（`deliver` 的 `fit` 取 `summaryRoom`）：放得下时原样发送 `shrink.history`，放不下才降级为文本转录（`window < 32k` 时预留按 15% 计算，`ceiling` 会大于 `summaryRoom`）。
 
 ## 4. 何时判定"该压缩了" `due`
 
@@ -228,13 +229,13 @@ SessionContextUsage.raw({ sessionID, includePrompt }):
 `loadAndPrepare` 的逻辑与 `SessionHistory` 高度对应但为了"可读原始量"做了两处不同：
 
 1. **不强制只读在边界之后**：它收集所有 completed compaction 行的序号作为候选起点，对每个起点解码并检查能否重放（与当前模型一致或本地摘要），取第一个可行的窗口；
-2. **不应用指令纪元过滤**之外还计算 `prompt.system`：优先通过挂载的 `SessionContext.Service` 做真实 `select()` 取得当前工具/指令列表（`source: "live"`）；不在当前 Location 或服务不可用时，从 `instruction_state.initial_values` + blobs 还原文本并用启发式推断（`source: "estimated"`）。基础提示词也会反映 `OptimizePlugin.apply` 对特定模型（按 id/name/family）的改写。
+2. **同样应用指令纪元与原生窗口过滤**，此外还计算 `prompt.system`：优先通过挂载的 `SessionContext.Service` 做真实 `select()` 取得当前工具/指令列表（`source: "live"`）；不在当前 Location 或服务不可用时，从 `instruction_state.initial_values` + blobs 还原文本并用启发式推断（`source: "estimated"`）。基础提示词也会反映 `OptimizePlugin.apply` 对特定模型（按 id/name/family）的改写。
 
 ### 5.2 桶（Bucket）分类
 
-`context-usage-classify.ts` 定义类别（`BucketID`），包括：
+`BucketID` 定义在 `schema/session-context-usage.ts`（`context-usage-classify.ts` 负责把消息归类到这些桶），共 15 个：
 
-`baseline`、`agents_global`、`agents_local`、`mcp`、`skills`、`cm_catalog`、`codemode`、`files`、`shell`、`chat`、`reasoning`、`compaction`、`media`、`agents`、`notices`、`tools` 等。
+`baseline`、`agents_global`、`agents_local`、`mcp`、`skills`、`cm_catalog`、`codemode`、`files`、`shell`、`chat`、`reasoning`、`compaction`、`media`、`agents`、`notices`。
 
 分类来源：
 

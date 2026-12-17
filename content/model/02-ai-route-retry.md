@@ -10,7 +10,7 @@ questions:
 ---
 # @opencode/ai 请求通道与重试
 
-> 对应源码：`packages/ai/src/{ai,effect,client}.ts`、`packages/ai/src/route/{client,executor,send,auth,transport/*}.ts`、`packages/ai/src/protocols/*`、`packages/ai/src/providers/*`、`packages/ai/src/provider-error.ts`、`packages/ai/src/cache-policy.ts`、`packages/core/src/model-retry.ts`、`packages/core/src/session/runner/retry.ts`
+> 对应源码：`packages/ai/src/{index,ai,effect,promise-api,effect-api}.ts`、`packages/ai/src/route/{client,executor,send,auth,transport/*}.ts`、`packages/ai/src/protocols/*`、`packages/ai/src/providers/*`、`packages/ai/src/provider-error.ts`、`packages/ai/src/cache-policy.ts`、`packages/core/src/model-retry.ts`、`packages/core/src/session/runner/retry.ts`
 
 `@opencode/ai` 是 Core 与所有 provider 之间的唯一边界：它把统一的 `LLMRequest` 消息/工具/缓存结构按各协议编码，发出 HTTP 或 WebSocket 请求，再把响应归一化成统一的 `StreamEvent` 与 `AIError`。
 
@@ -34,9 +34,9 @@ packages/ai/src/
 
 - `ai.generate(request)`：一次模型调用，返回 `{ message, usage?, finish }`；
 - `ai.stream(request)`：同一调用的流式版本，产出与协议无关的 `StreamEvent`（文本/推理增量、工具调用增量、`step-start` / `step-finish`、`tool-result`、`finish` 等）；
-- `ai.loop(...)`：自动跑工具循环（模型要调工具就执行、把结果发回再调模型，直到不再调用）；`ai.text` 是只要最终文本的便捷封装；另有 `ai.compact` / `ai.triggerCompact` 用于原生压缩（`packages/ai/src/route/client.ts` 的 `CompactionOperations`），`ai.image` / `video` / `speech` / `transcription` / `embedding` / `decision` 走同一套请求执行设施。
+- `ai.loop(...)`：自动跑工具循环（模型要调工具就执行、把结果发回再调模型，直到不再调用）；`ai.text` 是只要最终文本的便捷封装；另有 `ai.compact` 用于原生压缩（`CompactionOperations` 内部才有 `endpoint` 与 `trigger` 两种操作；`trigger` 通过 `options.mechanism: "trigger"` 请求 checkpoint），`ai.image` / `video` / `speech` / `transcription` / `embedding` / `decision` 走同一套请求执行设施。
 
-`LLMRequest` 在进入协议编码前由 `route/client.ts` 依次处理：工具历史规范化、工具/推理强度中途更新、异步工具、`cache-policy` 注入缓存断点、`estimateCost` 记录价格信息，再交给协议编码器生成 URL、headers 与 body。`send.ts` 负责 body 叠加（`request.http.body`）、query 与 header 合并、Auth 应用；`executor` 叠加 TLS、总超时/头超时/响应体超时与自定义 `fetch` 中间件。
+`LLMRequest` 在进入协议编码前由 `route/client.ts` 依次处理：异步工具（`applyAsyncTools`）→ 工具历史规范化（`normalizeToolHistory`）→ 工具更新 → 推理强度更新 → `cache-policy` 注入缓存断点，再交给协议编码器生成 URL、headers 与 body；`estimateCost` 不在编码前执行，而是在流事件 `step-finish` / `finish` 到达后估算费用并写入 `usage.cost`（`source: "estimate"`）。`send.ts` 负责 body 叠加（`request.http.body`）、query 与 header 合并、Auth 应用；`executor` 叠加 TLS、总超时/头超时/响应体超时与自定义 `fetch` 中间件。
 
 ## 2. 错误分类：`classifyProviderFailure`
 
@@ -46,14 +46,14 @@ packages/ai/src/
 | --- | --- | --- |
 | `ContextOverflow` | `isContextOverflowMessage` 匹配大量 "context length / prompt too long / too many tokens" 模式（排除限流、配额、`max_tokens` 无效等误报）；`PayloadTooLarge` 匹配请求体过大模式 | Step 内触发 overflow 压缩并重建 Step（见 [执行生命周期](open:04-step-lifecycle)） |
 | 媒体数量超限 | `MEDIA_LIMIT_CODES` 与 `mediaLimitPatterns`（`too many images` / `too much media` 等） | 收紧请求媒体预算后重试 |
-| `RateLimit` | HTTP 429、`retryAfterMs`（来自 `retry-after` / `retry-after-ms` 响应头或限流详情） | 可重试，按 `retryAfter` 延迟（封顶 15 分钟） |
+| `RateLimit` | HTTP 429、`retryAfterMs`（来自 `retry-after` / `retry-after-ms` 响应头） | 可重试，按 `retryAfter` 延迟（封顶 15 分钟） |
 | `Provider` | 5xx、overloaded、server error 等 | 可重试（若 `isRetryable`） |
 | `Network` | 连接失败、DNS、TLS、不可达 | 可重试；证书校验失败是永久错误，不重试 |
 | `Timeout` | 总超时 / 头超时 / chunk 超时 | 可重试但受次数上限限制 |
 | 鉴权 / 配额 / 内容策略 / 无效请求 | `AUTH_CODES`、`QUOTA_CODES`、`CONTENT_POLICY_CODES`、`INVALID_REQUEST_CODES` 等 | 不可重试（或需用户处理凭据/配额/改写输入） |
 | `Incomplete` | 流提前结束或 `ai.text` 未拿到完整回答 | 由会话层决定是否续写或报错 |
 
-失败原因里还带 `http` 状态码、`retryAfterMs`、限流详情 `HttpRateLimitDetails`（解析 OpenAI `x-ratelimit-*` 与 Anthropic `anthropic-ratelimit-*` 头）与截断后的响应体预览（最多 2000 字符）。错误消息优先取 provider 返回的解释文本，HTML 错误页则回退为 `Provider request failed with HTTP <status> (<method> <url>)`。
+失败原因里还带 `http` 状态码、`retryAfterMs`、限流详情 `HttpRateLimitDetails`（解析 OpenAI `x-ratelimit-*` 与 Anthropic `anthropic-ratelimit-*` 头）与原始响应体 `reason.body`（完整保留）；只有在拿不到已识别的 provider 解释文本时，错误 `message` 里才会附带最多 2000 字符的响应体预览。错误消息优先取 provider 返回的解释文本，HTML 错误页则回退为 `Provider request failed with HTTP <status> (<method> <url>)`。
 
 ## 3. 重试策略：`ModelRetry`
 
@@ -62,14 +62,14 @@ packages/ai/src/
 - **普通退避**：指数退避从 2 秒开始、单次间隔封顶 10 秒，抖动（jitter），最多 10 次重试（总等待约 84 秒，抖动范围约 67–101 秒）；若错误带 `retryAfterMs` 则取 `max(退避, retryAfter)`，后者封顶 15 分钟。
 - **不可达网络单独预算**：`ENOTFOUND` / `EAI_AGAIN` / `ENETUNREACH` / `EHOSTUNREACH` / `ENETDOWN`（注意不含 `ECONNREFUSED`——有主机应答说明是服务端状态）使用另一条退避：2 秒起、间隔封顶 30 秒、窗口最长 1 小时，不消耗普通重试配额。
 - **超时次数上限**：`Timeout` 类错误最多计入 `MAX_TIMEOUT_RETRIES = 3` 次后不再重试；证书类失败（`isCertificateFailure`）直接不重试。
-- **一次性调用**（`ai.text` / 图片 / 决策等无状态生成）：`ONE_SHOT_RETRIES = 3`，且只重试"请求肯定没到 provider"的错误（`ECONNREFUSED` / `ENOTFOUND` / `EAI_AGAIN` 等连接建立前失败），避免重复计费。
+- **一次性调用**（`ai.text` / 图片 / 决策等无状态生成）：`ONE_SHOT_RETRIES = 3`，且只重试可确认 provider 未执行的错误：`RateLimit`、`Provider` 的 HTTP 503/529、明确 not-sent 的 `Network` 失败（`ECONNREFUSED` / `ENOTFOUND` / `EAI_AGAIN` 等），或响应头 `x-should-retry: true`，避免重复计费。
 - `retry()` 只对缓冲式调用从头重试，失败尝试不贡献输出；流式调用由会话 runner 记录部分输出后按自身规则处理（见 [执行生命周期](open:04-step-lifecycle)）。
 
 ## 4. 用量、成本与缓存
 
 - **Usage**：每个 `StreamEvent` 的 `step-finish` / `finish` 带 `usage`（输入、输出、推理、缓存读/写 token，以及 `contextSizedTokens` 之类派生值）。会话 runner 把用量汇总为 `session.usage.recorded`，投影累加到 `session_v2.cost` 与 `tokens_*`（见 [事件流与投影](open:session-01-event-store)）。
-- **成本**：`cost.ts` 的 `estimateCost` 根据 `Model.Info.cost`（可带上下文档位与缓存读写价）和本次用量计算费用；上下文超过档位阈值时按更高档计价。`session/usage.ts` 在会话层再做一次口径统一（包括 cache TTL 对缓存读写计价的影响，见 [缓存与 Provider 适配](open:10-caching-providers)）。
-- **缓存策略**：`cache-policy.ts` 默认 `"auto"`：在最后一个工具定义、首个与最后一个系统段、对话尾部放置缓存断点（`CacheHint`），既复用工具/系统/项目前缀，又让长工具循环中最近对话前缀保持可复用；`"none"` 关闭自动断点但保留手写提示。Anthropic 风格网关与 Qwen 的断点能力差异由 `gatewayCache` / `QWEN` 处理（如 Gemini 只用最后一个断点，因此自动策略要考虑不要每步重建缓存）。缓存 TTL 由 `requestTTL(request)` 读取 provider/model/variant 的 `cache.ttl`。
+- **成本**：`ai/cost.ts` 的 `estimateCost` 按 `@opencode/ai` 路由模型的 `Cost`（`overrides` / `multipliers`，缓存写入价可按 `cacheTTL` 分档）和本次用量估算，结果写入流事件的 `usage.cost`；会话层 `session/usage.ts` 用 `Model.Info.cost` 兜底计费：按 `contextTokens` 选上下文价格档（`tier.type === "context"` 且超过 `tier.size`），按 input / output / reasoning 与缓存读/写（单一缓存写价）计算，provider 自报的 `usage.cost` 优先。
+- **缓存策略**：`cache-policy.ts` 默认 `"auto"`：在最后一个工具定义、首个与最后一个系统段、对话尾部放置缓存断点（`CacheHint`），既复用工具/系统/项目前缀，又让长工具循环中最近对话前缀保持可复用；`"none"` 关闭自动断点但保留手写提示。Anthropic 风格网关与 Qwen 的断点能力差异由 `gatewayCache` / `QWEN` 处理（如 Gemini 只用最后一个断点，因此自动策略要考虑不要每步重建缓存）。缓存 TTL 由 `requestTTL(request)` 读取 `request.cache.ttl`；它在 `session/model-request.ts` 中由模型的 `cache.ttl` 写入（variant 不能设置 cache）。
 
 ## 5. 与 Provider 模块的关系
 

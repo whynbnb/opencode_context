@@ -21,12 +21,11 @@ type Agent.Info = {
   id: Agent.ID
   name: string
   model?: Model.Ref              // "provider/model#variant"
-  request: {                     // 请求覆盖：settings / headers / body
-    settings: Provider.Settings
+  request: {                     // 配置层只拷贝 headers / body（无 settings）；v2.6.0 请求路径尚未消费
     headers: Record<string, string>
     body: Record<string, unknown>
   }
-  system?: string                // 替换默认系统提示的一部分（按 agent 选择）
+  system?: string                // 存在时整体替换默认系统提示（不是追加）
   instructions?: string | { selected: string; unselected: string }
   description?: string           // 给父代理/用户看的说明
   mode: "subagent" | "primary" | "all"
@@ -38,9 +37,9 @@ type Agent.Info = {
 ```
 
 - **`mode`**：`primary` 只能作为主会话代理；`subagent` 只能被 `subagent` 工具/子会话使用；`all` 两者皆可。选择列表会过滤掉 `subagent` 与 `hidden`。
-- **`system` vs `instructions`**：`system` 是该 agent 自己的系统提示片段；`instructions` 追加在默认提示之上并随"当前选中 agent"以指令增量方式出现/消失（字符串形式会在切换离开时收到一条停止生效的更新；`{ selected, unselected }` 形式则原样发送两段文本）。
+- **`system` vs `instructions`**：`system` 存在时**整体替换**默认 harness 提示词（`baseTranscript` 二选一）；`instructions` 才是在提示之外叠加的指令源（`core/agent`），随"当前选中 agent"以指令增量方式出现/消失（字符串形式会在切换离开时收到一条停止生效的更新；`{ selected, unselected }` 形式则原样发送两段文本）。
 - **`permissions`**：有序规则集（`{ action, resource, effect }`，`effect` 为 `allow | ask | deny`）。运行时评估是 last-match-wins：后加载/更具体的规则覆盖前面的；会话级权限再叠加在 agent 权限之上（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
-- **`request`**：对 provider 请求做覆盖（请求头、请求体与 `Provider.Settings`），由 `ModelResolver` 在构造模型时合并。
+- **`request`**：配置层只把 headers / body 拷贝进 `Agent.Info.request`（`Config.Provider.Request` 没有 `settings`）；v2.6.0 的 `ModelResolver` 等请求路径尚未读取它。
 
 ## 2. 内置 Agent
 
@@ -74,7 +73,7 @@ configured default_agent（且可选）
 `config/plugin/agent.ts` 监听配置变更并重载 `Agent.Service`，来源有三类：
 
 1. **`opencode.json` / `opencode.jsonc` 的 `agents` 字段**（`ConfigAgent.Info`）：键是 agent ID，`disabled: true` 会移除内置或先前定义的 agent；其余字段浅合并到现有定义上；`model` 支持 `{ providerID, model, variant? }`。
-2. **目录扫描**：配置目录（`.opencode/` 等）下的 `agent/`、`agents/`、`mode/`、`modes/` 中的 Markdown 文件（`{agent,agents}/**/*.md`、`{mode,modes}/**/*.md`）。文件名为 agent ID（去掉目录前缀和 `.md`），frontmatter 可写 `description`、`mode`、`model`、`variant`、`system`、`permissions`、`steps` 等；不支持的字段只记警告，不影响启动。
+2. **目录扫描**：配置目录（`.opencode/` 等）下的 `agent/`、`agents/` 递归扫描 Markdown（`{agent,agents}/**/*.md`），`mode/`、`modes/` 只扫描直接子文件（`{mode,modes}/*.md`）。agent ID 优先取 frontmatter 的 `name`，否则为去掉目录前缀与 `.md` 的相对路径；正文被强制作为 `system`（frontmatter 里的 `system` 会被正文覆盖），frontmatter 还可写 `description`、`mode`、`model`、`variant`、`permissions`、`steps` 等；不支持的字段只记警告，不影响启动。
 3. **全局 `permissions`**：配置顶层的 `permissions` 会追加到每个 agent 的权限列表末尾（对配置新增的 agent 也会先继承一次），等价于"所有 agent 额外共享的规则"；路径类 action（`read` / `edit` / `external_directory`）的资源中的 `~` / `$HOME` 会按当前用户 home 展开，shell 规则保持原文。
 
 ```text
@@ -92,9 +91,9 @@ configured default_agent（且可选）
 
 在请求装配阶段（`session/context.ts`）：
 
-- **系统提示**：默认提示 + `agent.system` 片段按模板拼装；`agent.instructions` 作为 `core/agent` 指令源纳入指令系统，选中/取消选中通过增量通知模型（见 [指令系统](open:05-instructions)）。
-- **工具快照**：`Tool.snapshot(policy, options)` 以当前 agent 与会话的有效权限过滤工具；`subagent` 工具描述末尾附带可用子代理清单；达到子代理深度上限时工具被隐藏；Code Mode 开启时按 `full_codemode` 与模型策略裁剪（如 GPT-5+ 隐藏 `patch` 改暴露 `edit/write`，反之亦然）。
-- **模型与参数**：解析顺序为 会话显式模型 → agent 配置的 `model` → 默认模型；`agent.request` 的 headers/body/settings 在与 provider 设置合并后传入 `ModelResolver`。
+- **系统提示**：`baseTranscript` 在 `agent.system` 与默认 `SessionSystemPrompt` 之间二选一（`agent.system` 整体替换默认提示）；`agent.instructions` 作为 `core/agent` 指令源纳入指令系统，选中/取消选中通过增量通知模型（见 [指令系统](open:05-instructions)）。
+- **工具快照**：`Tool.snapshot(policy, options)` 以当前 agent 与会话的有效权限过滤工具；`subagent` 工具描述末尾附带可用子代理清单；达到子代理深度上限时工具被隐藏；Code Mode 开启时按 `full_codemode` 与模型策略裁剪（GPT-5+ 等 `usesPatch` 模型隐藏 `edit/write`、只暴露 `patch`；其余模型隐藏 `patch`、暴露 `edit/write`）。
+- **模型与参数**：解析顺序为 会话显式模型 → agent 配置的 `model` → 该会话最近一次运行用过的模型（`SessionStore.lastModel`）→ resolver 的 fallback；`agent.request` 目前不参与请求合并。
 - **步数**：`agent.steps` 限制单次执行的步数预算，`build` 等默认不限制由全局逻辑控制。
 
 ## 6. 与相邻模块的关系

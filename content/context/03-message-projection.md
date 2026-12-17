@@ -20,7 +20,7 @@ Session 的消息历史不是一段文本，而是事件投影出的一系列行
 | --- | --- |
 | `session_message` | 每条消息一行：`id`、`session_id`、`type`（`user` / `assistant` / `compaction` / `system` / `synthetic` / `skill` / `shell` / `location-switched` / `model-switched` / `agent-switched` / `idle`）、单调递增 `seq`、`data`（JSON） |
 | `session_part` | 拆分存储的 assistant 内容块（`message_id` + `ordinal`），读取时由 `withParts` 按序合回 `data.content` |
-| `blob`（`SessionBlob`） | 媒体去重存储；`hydrate` 把 `media:` 引用还原为内联内容，`keepRefs` 供只需要引用的客户端读取 |
+| `blob_v2`（`SessionBlob`） | 媒体去重存储（兼容读取旧 `blob` 表）；`hydrate` 把 `media:` 引用还原为内联内容，`keepRefs` 供只需要引用的客户端读取 |
 | `instruction_state` | 每会话一行：`epoch_start`、`through_seq`、`initial_values`、`current_values` |
 | `instruction_blob` | 指令值的 SHA-256 内容寻址仓库 |
 
@@ -130,8 +130,8 @@ messageEntries(db, sessionID, boundary, before?):
 
 1. **`withRecentText`**：摘要式压缩只存 `metadata.keepID`（被原样保留的最近消息的起始 ID），不把这段文本复制一遍。读取时在内存中查出 `keepID` 到压缩行之间的消息，经 `SessionRecentText.messageToText` 序列化后写入 `metadata.recent`，再交给 `toLLMMessages`。这样数据库不重复存储，且旧式"直接内嵌 recent 文本"的压缩仍可读取（`kept()` 优先用 `metadata.recent`）。
 2. **`native` 过滤**：若当前有效历史里存在原生 checkpoint，则它之前的 `system` 消息被丢弃——原生窗口已经代表那段历史，原始的指令更新通知不再重放。
-3. **`epoch` 过滤**：压缩结束时 `session.compaction.ended` 投影调用 `InstructionState.advanceEpoch(db, sessionID, event.seq)`，把 `epoch_start` 设为压缩事件序号、`initial_values` 复制为 `current_values`。因此压缩前的 instructions 更新通知一律不再重放，新的基线在 system 里体现当前值。
-4. **fork 的序号**：fork 出来的会话保留父会话的 `seq`，但基线在 `seq = 0` 播种，因此被拷贝的 checkpoint 仍会正确退休（过滤）早于它的指令更新。
+3. **`epoch` 过滤**：压缩结束时 `session.compaction.ended` 投影调用 `InstructionState.advanceEpoch(db, sessionID, event.durable.seq)`，把 `epoch_start` 与 `through_seq` 设为压缩事件序号，并把当前 `current_values` 复制为新的 `initial_values`。因此压缩前的 instructions 更新通知一律不再重放，新的基线在 system 里体现当前值。
+4. **fork 的指令状态**：fork 出来的会话保留父会话的 `seq`；投影时优先用 `InstructionState.at(parentID, copiedSeq)` 复用父会话在拷贝边界的指令状态（提示词与父会话一致，可复用其 prompt cache），取不到时才以父会话最新值播种（序号取 `max(事件 seq, copiedSeq + 1)`）。无论哪种方式，新纪元的 `epoch_start` 都会过滤掉被拷贝的、早于它的指令更新通知。
 
 ### 2.4 runner 入口与预览
 
@@ -159,7 +159,7 @@ preview(db, sessionID, instructions, boundary):
 | `SessionMessage.type` | 转换结果 |
 | --- | --- |
 | `agent-switched`、`idle` | 不产生任何消息（空数组） |
-| `model-switched` | 仅当 `previous` 存在、新旧模型与当前请求模型同 provider 且同 id、且变体都能映射为已知推理档位时，产生一条 `Message.effort({ effort, previous })`；OpenAI 的 `persistent` 变体映射为 `disabled` |
+| `model-switched` | 仅当 `previous` 存在、新旧模型与当前请求模型同 provider 且同 id、且新旧变体都能映射时，产生一条 `Message.effort({ effort, previous })`（变体为 `default`/未设置映射为 `undefined`，已知推理档位映射为自身，OpenAI 的 `persistent` 映射为 `disabled`，未知变体返回 `undefined` 导致不产生消息） |
 | `location-switched` | `user` 消息：`The working directory has been changed to <dir>.` |
 | `user` | `user` 消息，内容 = 已激活技能文本 + 用户文本 + 附件内容；全部为空则跳过 |
 | `synthetic` | `user` 消息，文本为 `message.text` |

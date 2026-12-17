@@ -4,6 +4,22 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.0.2] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **fixed**（按 `sample/opencode` 源码逐章复核并修正正文事实错误）:
+  - 上下文机制：通用重试上限由 4 次更正为 **10 次**（`Timeout` 最多 3 次、不可达网络 1 小时独立预算、证书失败不重试；演示页流水线文案与速查表同步）；`SessionRunnerRetry` 重试状态由 `session.retry.scheduled` 投射，已有输出时的 `freshAssistant` 重试保留部分输出并在速查表不变量中区分。
+  - 请求装配与投影：`SubagentDepth` 隐藏 `subagent` 的条件写反、REPL mode 伪代码、`session.model` 授权错误范围；压缩结束时 `advanceEpoch` 使用 `event.durable.seq` 并把 `current_values` 复制为新的 `initial_values`；fork 指令状态优先复用父会话边界状态；`model-switched` 的变体映射；媒体表 `blob_v2`；`Step.Started` 同 ID 行原位重开；`advanceToStep` 中 inbox 控制项按 `item.type` 判定、`experimental.idle` 触发条件、非 `Continue`/非 steer 才重置配额、`EMPTY_NOTICE` 的 `repl.isEmpty` 条件；子代理报告 `metadata.state` 为原 job 状态。
+  - 指令系统：源 key `core/reference-guidance`、`core/machines/v2`，`api/<key>` 在 `core/agent` 之前；`Instructions.make` 返回单元素列表及 `changed`/`removed` 解码失败语义；cwd 指令与 fork 指令状态细节；无状态时 `preview` 行为。
+  - 媒体、预算与压缩：`TrimMedia` 不清理媒体学习值（仅压缩完成时 `clearSession`），补齐 `nextCap` 的 reuse 分支、`{ mime }` 修正范围、`read` 超长行摘录、`tool_` ID 结构；32k 窗口触发点为 16k（补 24k 行）；`BucketID` 去掉不存在的 `tools` 桶并标注 15 个类别；`summaryRoom` 降级路径与指令纪元过滤措辞；`PRECOMPUTE_MAX_FAILURES` 为累计计数；`deliver` 兜底、四次缩减与 `shrink.history` 说明；`"local"` 边界仅用于 `compactNatively`，上下文用量自行筛选边界；`publish` 用 `trigger` 归属原生窗口；原生窗口列表消息与 `usePrecomputed` 的 `native` 参数。
+  - 缓存与观测：`x-opencode-session-id` 为 `session.id` 而非 affinity；OpenAI caps 未登录时 Sol/Terra 仍走 `cap(id)`，补齐 `standardInput` 匹配与最小档位规则；原生压缩也可使用 stateful WebSocket；hosted 与本地工具结果的重放条件；后台摘要换入时机；`GET /api/experimental/flag` 只返回 5 个 UI 标志；速查表子代理列表截断规则、`session/runner/model.ts` 职责与 `"local"` 说明。
+  - 会话与代理：`event` 载荷行仅在 Bus `persist`（`events.persist`）开启时写入（同步服务端事件来源说明）；ephemeral 事件列表去掉不存在的 `session.context.updated`；`session.inbox.delivery.changed` 只更新 `delivery`；`experimental.part_rows` 默认开启；`Job.Info` 去掉 `recovery` 并修正子代理报告的调用归属（`SubagentReport.prepare` / `SubagentCompletion.deliver`）；`session_asset` 由 `SessionAsset` 维护；`EventLogger`、插件 KV 命名空间与数据库通道后缀；`agent.system` 整体替换默认系统提示；`agent.request` 在 v2.6.0 请求路径尚未消费；Markdown agent 的 ID 规则、`mode` 只扫一层、正文覆盖 `system`；模型策略方向、解析顺序含 `lastModel`；命令占位符吸收剩余参数；`skill` 工具只收技能 ID；`subagent_join` 只等待非持久后台工作；`hidden` 只影响清单。
+  - 工具与模型：`FileMutation` 快照/撤销仍是 TODO；`read` 规范等价名恢复与 “Did you mean”；`wait`/`cancel` 的 `full_codemode` 条件；`execute` 由权限策略而非 `full_codemode` 决定；Location 关闭用 `CancelledError`、删/移会话用 `DeclinedError`；`PermissionSaved` 无 HTTP add；`once` 模式保留子命令资源；精确保留环境变量名；托管策略与集成文档分层；配置 `disabled: true`；凭据选择以 identity token 优先；`@opencode/ai` 文件列表、`ai.compact` 的 `mechanism: "trigger"`、请求准备顺序、`reason.body` 完整保留、one-shot 重试范围、成本归属（`ai/cost.ts` 与 `session/usage.ts`）与 `requestTTL`。
+  - 配置与服务：显式文件仅为 `OPENCODE_CONFIG` 一层（不存在 `--config`）；`{file:}` 跳过 `//` 注释而行内 `{env:}` 仍生效；变量展开先于 JSONC 解析；热重载观察器分工；Flags 优先级（env > `experimental.<key>` > `all_flags` > 通道默认）；`opencode debug config` 输出条目而非诊断；`.claude` 与 `.agents` 开关范围；npm 缓存路径与插件 revision；`sdk` 钩子、`session.prompt` 触发时机；内置插件 `guarded` 集合；MCP 超时默认、`pending` 状态、`Failed` 才带重试退避、`NeedsAuth` 可带错误、连接池回退仅限进程生命周期；`HttpApiGroup` 为 33 个；Location 参数为 `location[directory]`；服务发现文件命名与 `service set password` 写入位置；`PushWatcher` 为事件驱动；Automation 存储态 `to` 必填（创建输入可省略）。
+- **changed**:
+  - 维护指南 §8 表格与 §9 中无法被行内代码语法正确渲染的 `` !`cmd` `` 与三反引号写法改为可正常渲染的表述。
+  - 文档版本升至 4.0.2。
+
 ## [4.0.1] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

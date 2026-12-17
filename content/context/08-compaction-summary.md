@@ -46,7 +46,7 @@ Settings = {
 | `CACHE_LIFETIME` | `5 min` | 未配置 TTL 时 prompt 缓存的假定寿命 |
 | `CACHE_MARGIN` | `30_000` | 距缓存过期不足此时不启动后台摘要 |
 | `PRECOMPUTED_TAIL_SHARE` | `0.4` | 换入预备摘要时，保留尾部的最大占比 |
-| `PRECOMPUTE_MAX_FAILURES` | `2` | 连续失败多少次后不再启动后台摘要（直到下一次压缩） |
+| `PRECOMPUTE_MAX_FAILURES` | `2` | 累计失败达到 2 次后不再启动新的后台摘要（计数随持有的摘要条目沿用，直到下一次压缩清空） |
 
 ## 2. 触发与总控 `compact(trigger)`
 
@@ -413,7 +413,7 @@ deliver(trigger, prepared, target, send, shrink = { fit: target, history: prepar
     // 3b. 太长 / 太大：按 SHRINK_STEPS 逐次缩小目标，从零重新裁剪转录
     if tooLarge || reason == "ContextOverflow":
         step = SHRINK_STEPS[rejections]
-        if step == undefined: fail error                   // 四次拒绝后放弃
+        if step == undefined: fail error                   // 85/70/50/35 四次缩减用完后再被拒即放弃
         rejected ??= size ? total(size) : estimateRequest(request)
         if size || request === shrink.history: asText = true   // 字符估算若仍说放得下，之后只作文本发送
         target = floor(rejected * step); fit = target; rejections++
@@ -431,7 +431,7 @@ deliver(trigger, prepared, target, send, shrink = { fit: target, history: prepar
   - 对于**原样请求**，若有新的 `measured` 锚点（当前模型/变体/agent 产生的实测值）就用它，否则用 `estimateRequest`；比较对象是包含保留尾部的整段请求（`fit`）。
   - 对于**去掉尾部后的旧历史**（`shrink.history`，`withoutTail(request, keepID)`），比较对象是 `target`（即 budget 减去提示词开销）。
 - **字符估算可能说放得下而 provider 拒绝**：一旦被拒且之前是因为 `size`（实测）或 `shrink.history` 判定放得下，就置 `asText = true`，后续不再相信原样发送。
-- **`flattenAndDropOldest` 返回 `undefined` 时**：如果之前已经被拒绝过（`rejections > 0`），直接失败；否则若是 `asText` 状态，允许在 `+∞` 目标下生成"完整但纯文本"的转录再试一次；否则仍原样发（只可能发生在 `shrink` 没提供的原生压缩路径，见下一章）。
+- **`flattenAndDropOldest` 返回 `undefined` 时**：如果之前已经被拒绝过（`rejections > 0`），直接失败；否则若是 `asText` 状态，允许在 `+∞` 目标下生成"完整但纯文本"的转录再试一次；否则仍原样发送 `shrink.history`（摘要路径下是去掉保留尾部后的旧历史，原生路径下即 `prepared.request`）。
 - `target` 是减去了摘要提示词与 NUDGE 估算开销后的预算（`budget - overhead`）。
 
 ### 5.1 `flattenAndDropOldest`：五级退化转录

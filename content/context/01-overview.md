@@ -34,7 +34,7 @@ questions:
 ```text
                  ┌────────────────────────────────────────────────────────────┐
                  │                      SQLite（持久层）                         │
-                 │  session_message(seq, type, data) / session_part / blob     │
+                 │  session_message(seq, type, data) / session_part / blob_v2  │
                  │  instruction_state / instruction_blob / session_inbox       │
                  └───────────────▲──────────────────────────┬─────────────────┘
                                  │ 事件投影                   │ 历史读取

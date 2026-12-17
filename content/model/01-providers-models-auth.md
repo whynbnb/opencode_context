@@ -57,7 +57,7 @@ type Model.Info = {
 
 - **引用解析**：`Model.Ref.parse("provider/model#variant")` 拆出三段；`Model.resolveRef` 校验它是**已启用的聊天模型**（如果指向的是 image/video/decision 模型会明确提示"子代理需要聊天模型"），并校验 `variant` 存在，否则列出可用变体。
 - **模型目录**：`ModelsDev` 读取内置的 `bundled` 快照（`models-dev/snapshot.txt`），并在后台从 models.dev 刷新（TTL 5 分钟，写入 KV 缓存，失败保留旧数据）；`plugin/models-dev.ts` 把目录里的 provider（带环境变量名的会注册 key/env 登录方式）和模型注入 `Provider.Service`。目录缺失或需要自定义时，配置的 `providers` 会叠加在目录之上（`config/plugin/provider.ts`）：可新增/覆盖模型、改 `limit`、指定 `baseURL`（会清掉所有模型的 per-model endpoint）、声明别名模型（`modelID` 指向原始模型），并设置默认 `model`。
-- **模型级覆盖合并**：`Model` 读取时做一次合并——provider 的 settings/headers/body 作为底，模型的覆盖在上（`mergeOverlay` / `mergeHeaders`），`package` 与 `canonical` 继承 provider，`compatibility` 浅合并。配置里禁用的模型（`enabled: false`）不会出现在 `available()` 中。
+- **模型级覆盖合并**：`Model` 读取时做一次合并——provider 的 settings/headers/body 作为底，模型的覆盖在上（`mergeOverlay` / `mergeHeaders`），`package` 与 `canonical` 继承 provider，`compatibility` 浅合并。配置里 `disabled: true` 的模型（插件把它映射为 `Model.Info.enabled = false`）不会出现在 `available()` 中。
 - **默认模型**：配置的默认 `model` → 最近一个未归档顶层会话用过的模型 → 第一个可用文本模型；未登录时默认模型列表只保留免费模型（`OPENCODE_DISABLE_FREE_MODELS=1` 可关闭免费模型）。`small(providerID)` 为标题/辅助请求选择同提供方的小模型。
 - **变体**（`variant.ts`）：`Variant.resolve(model, supports)` 根据模型协议把"推理强度/开关/预算"翻译成请求覆盖（如 `reasoningEffort`、`thinking: { type: "adaptive" }`、`budgetTokens`、`chat_template_kwargs`）。变体可以修改 settings/body/headers，但**不能改 `cache`**（prompt cache 属于模型本身）。请求时 `ModelResolver` 先按 `variant` 取覆盖，合并到模型 settings/body/headers 上，再传给 provider 包。
 
@@ -71,10 +71,11 @@ Provider 的认证不直接存"API Key"，而是通过 **Integration（集成）
 - **解析流程**（`ModelResolver`）：
 
 ```text
-Model.Resolver.resolve(session/agent 选中的 Ref)
+ModelResolver.Service.resolve(session/agent 选中的 Ref → prepare(selected, variant))
   → 从 Model.Service 取模型与 provider 定义，合并 variant 覆盖
-  → 选凭据：显式 credential > 集成 active 凭据 > 环境变量 / identity token
-  → 合并 settings（provider/agent/凭据派生设置），校验变量与必填配置
+  → 取凭据：provider 指定了 experimental.identity 时先取 identity token 并跳过集成凭据；
+     否则取集成 active 连接（已存凭据优先，其次环境变量）
+  → 合并 settings（provider.settings 与 model/variant 的 settings），校验变量与必填配置
   → 加载接入包（builtin / 本地 / npm），调用 module.model(apiModelID, settings)
   → 注入 timeouts / encoding / transport / TLS / headers / body
   → 返回 Resolved { model, ref, credentialID?, capabilities, cost, limit, compaction?, cache? }

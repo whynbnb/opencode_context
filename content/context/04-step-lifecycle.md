@@ -59,9 +59,9 @@ advanceToStep():
     // 在串行化锁内检查边界
     pending = inbox.boundary(db, sessionID, reach(at, entering, promotable))
     if pending 是 Control:
-        - delivery == "compaction": 发布 InboxDelivered + Compaction.Started(reason:"manual", inputID)
-        - delivery == "move":       close transport; 发布 InboxDelivered + Moved
-    // 非 steer 的边界会重置 step 配额为 1
+        - item.type == "compaction": 发布 InboxDelivered + Compaction.Started(reason:"manual", inputID)
+        - item.type == "move":       close transport; 发布 InboxDelivered + Moved
+    // 非 Continue 且非 steer 的边界会重置 step 配额为 1
 
     if pending 是 Control("compaction"):
         selected = context.select(sessionID)
@@ -76,6 +76,7 @@ advanceToStep():
 
     // 会话即将空闲的边界：触发 experimental.idle 钩子，看插件是否补投输入
     if (at == BetweenTurns 或 Fresh 未 forced) && pending 非 Promote:
+        if pending 是 Parked 或 at != BetweenTurns: return Complete()   // 只处理控制项的 drain 不触发钩子
         触发 hooks("session", "experimental.idle", { sessionID, background })
         if inbox 没有 input: return Complete()
         continue
@@ -97,7 +98,7 @@ advanceToStep():
     return { _tag:"Ready", context: loadContext(selected) }
 ```
 
-`loadContext` 额外处理 Code Mode REPL 的一个细节：若 `replModeKey` 存在且 `CodeModeRepl.needsEmptyNotice(messages)` 为真，会先写入一条 synthetic 的 `EMPTY_NOTICE` 再重新加载历史，保证模型知道 REPL 绑定已丢失。
+`loadContext` 额外处理 Code Mode REPL 的一个细节：若 `replModeKey` 存在、`CodeModeRepl.needsEmptyNotice(messages)` 为真且 `repl.isEmpty(db, sessionID, replModeKey)` 成立（当前 REPL 里没有任何绑定，提示不是重复的），会先写入一条 synthetic 的 `EMPTY_NOTICE` 再重新加载历史，保证模型知道 REPL 绑定已丢失。
 
 `prepareContext` 每步都执行 `InstructionState.prepare`（读取全部指令源并与当前值做哈希 diff，提交增量）。初始时只建立基线不产生更新消息；初始同步若被"不可用源"阻塞（`Instructions.InitializationBlocked`），会让已投递的输入保持 pending。
 
@@ -267,8 +268,8 @@ attempt(input):
 
 ### 3.1 重试策略
 
-- 通用调度重试 `SessionRunnerRetry` 委托给 `ModelRetry.policy`：初始请求 + 最多 4 次重试，带抖动的指数退避，若 provider 给出更长的 retry delay 则采用更长者；插件可通过 `session.retry` 钩子修改/取消决策。
-- 进入重试前，`publisher.startAssistant()` 把重试状态投射到现有 assistant 上（`session.retry.scheduled` 事件记录 `attempt`、`at`、`error`）；如果最终确定要换新的 assistant（`freshAssistant`），旧的部分输出保留并新开消息 ID。
+- 通用调度重试 `SessionRunnerRetry` 委托给 `ModelRetry.policy`：初始请求 + 最多 10 次重试（退避 2s 起、单次间隔封顶 10s 的抖动指数退避，全部失败约等待 84s），若 provider 给出更长的 retry delay 则采用更长者（封顶 15 分钟）；`Timeout` 类最多计入 3 次；不可达网络错误另有约 1 小时的独立预算；证书失败不重试。插件可通过 `session.retry` 钩子修改/取消决策。
+- 未产生输出就重试时，`publisher.startAssistant()` 先确保现有 assistant 行存在并清空旧的重试/错误状态；随后 `SessionRunnerRetry.wait` 发布的 `session.retry.scheduled` 事件把 `attempt`、`at`、`error` 投射到该 assistant 上。如果已经产生了持久输出，则先 `failAssistant` 结算这条失败的部分输出，再以新的 assistant 消息 ID 继续重试（`freshAssistant`），旧的部分输出保留。
 - 重试不消耗 agent 的 step 配额（step 是逻辑的）；不重新投递用户输入。
 - `ContextOverflow`、`PayloadTooLarge`、`MediaLimit` 不走通用重试，而分别走压缩或媒体裁剪分支。
 - 流未开始输出（`!outputStarted`）时，失败的工具调用已被结算；`publisher` 保证每次 Step 最终发布 `session.step.ended` 或 `session.step.failed`。
@@ -277,7 +278,7 @@ attempt(input):
 
 - agent 可配置 `steps` 上限：当 `stepNumber >= agent.steps` 时，在消息末尾**追加一条 assistant 角色的提示**（不是 user！），内容为 `MAX_STEPS_PROMPT`（若启用了 `codemode_agents` 且该会话有结构化输出工具，则提示改用 `OUTPUT_TOOL`）。此时 `lastStep: true` 传给 attempt，除 `endsTurnTool` 外的工具调用都会直接返回 `"Tools are disabled on the last step."`。
 - 若存在 `endsTurnTool`（Code Mode Agents 的 `OUTPUT_TOOL`），模型成功调用它能结束回合（`endsTurn = true`），不再需要靠无工具调用来停止。
-- `Compaction.Ended` 后 assistant 消息 ID 会重置；`Step.Started` 若发现同 ID 的旧行未完成，会先结算旧行。
+- `Compaction.Ended` 后 assistant 消息 ID 会重置；`Step.Started` 若发现同 ID 的 assistant 行已存在，会在原位重开它（清空 `retry`/`error`/`finish`/`native`/`time.completed` 等）；否则先把当前未完成的 assistant 标记完成，再追加新行。
 
 ### 3.3 陈旧状态清理
 
@@ -351,8 +352,10 @@ subagent({ agent, description, prompt, model?, sessionID? }):
             `kind="subagent" sessionID="${childID}" state="${state}" description="${description}"`,
             formatBody(body, childID, outstanding))
   sessions.synthetic({ sessionID: parentSessionID, description, text,
-                       metadata: { source: "subagent", childID, agent, state } })
+                       metadata: { source: "subagent", childID, agent, state: 原 job 状态 } })
 ```
+
+> 注意：`metadata.state` 写的是原 job 状态（`input.status`：`completed` / `error` / `cancelled`），而合成消息开头 XML 里的 `state` 属性才可能是被覆盖后的 `running`。
 
 - 父会话收到一条 `type: "synthetic"` 消息，`toLLMMessages` 渲染为 `user` 消息；**只含结果文本与仍在运行的后台项列表**，不含子会话历史、工具调用或推理。`context-usage` 把 `metadata.source = "subagent"` 归入 `agents` 桶。
 - 若子代理还有未完成的后台工作，`state` 保持 `running` 并附 `Background work still running:` 列表，等真正空闲后再报一次；`subagent_join` flag 会关闭这种等待列表与 `running` 状态。
