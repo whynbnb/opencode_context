@@ -26,6 +26,35 @@
     }
   }
 
+  // ── page identity + scroll position memory ───────────────────────────────
+  const pageKind = doc.body?.dataset.page === "chapters" ? "chapters" : "landing"
+  const PAGE_TARGETS = { landing: "opencode-doc-demo", chapters: "opencode-doc-chapters" }
+  try {
+    window.name = PAGE_TARGETS[pageKind]
+  } catch {
+    /* ignore */
+  }
+  const SCROLL_KEY = "opencode-context-doc-scroll:" + pageKind
+  let savedScroll = 0
+  try {
+    savedScroll = Number(sessionStorage.getItem(SCROLL_KEY) || 0)
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual"
+  } catch {
+    /* ignore */
+  }
+  let syncActiveToc = () => {}
+  let lastSavedScroll = -1
+  const saveScrollPosition = () => {
+    const y = Math.round(window.scrollY || html.scrollTop || 0)
+    if (y === lastSavedScroll) return
+    lastSavedScroll = y
+    try {
+      sessionStorage.setItem(SCROLL_KEY, String(y))
+    } catch {
+      /* ignore */
+    }
+  }
+
   // ── "继续看" links (many-to-many, resolved by build.mjs) ──────────────────
   const continueHtml = (sourceId) => {
     const entry = docData.continueLinks?.[sourceId]
@@ -33,7 +62,7 @@
     const chips = entry.links
       .map(
         (link) =>
-          `<a class="continue-link" href="${esc(link.href)}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
+          `<a class="continue-link" href="${esc(link.href)}" target="opencode-doc-chapters" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
           `<span class="cl-num">${esc(link.chapterNum)}</span>` +
           `<span class="cl-text">${esc(link.label)}</span>` +
           `<span class="cl-arrow" aria-hidden="true">→</span>` +
@@ -126,7 +155,7 @@
     }, 1600)
   })
 
-  // ── scroll progress + back to top ────────────────────────────────────────
+  // ── scroll progress + back to top + scroll memory ────────────────────────
   const progress = doc.getElementById("reading-progress")
   const backToTop = doc.getElementById("back-to-top")
   let scrollTicking = false
@@ -140,15 +169,18 @@
       const ratio = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
       if (progress) progress.style.width = (ratio * 100).toFixed(2) + "%"
       backToTop?.classList.toggle("visible", scrollTop > 640)
+      saveScrollPosition()
+      syncActiveToc()
     })
   }
   window.addEventListener("scroll", onScroll, { passive: true })
   backToTop?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }))
   onScroll()
 
-  // ── chapter explorer state ───────────────────────────────────────────────
+  // ── chapter explorer (landing card grid / chapters page filters) ─────────
   const cards = $$("[data-card]")
-  const chapterEls = $$("details.chapter")
+  const chapterDocs = $$("[data-chapter-doc]")
+  const tocLinks = $$("[data-toc-chapter]")
   const chapterBySlug = new Map(docData.chapters.map((chapter) => [chapter.slug, chapter]))
   const searchInput = doc.getElementById("chapter-search")
   const searchEmpty = doc.getElementById("search-empty")
@@ -175,15 +207,19 @@
 
   const applyFilters = () => {
     let visible = 0
-    for (const card of cards) {
-      const slug = card.dataset.card
-      const levelOk = activeLevel === "all" || card.dataset.level === activeLevel
+    const items = pageKind === "chapters" ? chapterDocs : cards
+    for (const el of items) {
+      const slug = pageKind === "chapters" ? el.dataset.chapterDoc : el.dataset.card
+      const levelOk = activeLevel === "all" || el.dataset.level === activeLevel
       const queryOk = !searchQuery || chapterSearchText(slug).includes(searchQuery)
       const show = levelOk && queryOk
-      card.classList.toggle("hidden-by-filter", !show)
-      const chapter = doc.getElementById("ch-" + slug)
-      chapter?.classList.toggle("hidden-by-filter", !show)
+      el.classList.toggle("hidden-by-filter", !show)
       if (show) visible++
+    }
+    for (const link of tocLinks) {
+      const levelOk = activeLevel === "all" || link.dataset.level === activeLevel
+      const queryOk = !searchQuery || chapterSearchText(link.dataset.tocChapter).includes(searchQuery)
+      link.classList.toggle("hidden-by-filter", !(levelOk && queryOk))
     }
     if (searchEmpty) searchEmpty.hidden = visible > 0
     return visible
@@ -209,94 +245,37 @@
     applyFilters()
   }
 
-  const syncActiveCards = () => {
-    for (const card of cards) {
-      const chapter = doc.getElementById("ch-" + card.dataset.card)
-      card.classList.toggle("active", Boolean(chapter?.open))
-    }
-  }
-
-  const openChapter = (slug, options = {}) => {
-    const el = doc.getElementById("ch-" + slug)
-    if (!el) return
-    if (el.classList.contains("hidden-by-filter")) clearFilters()
-    if (options.closeOthers !== false) {
-      for (const chapter of chapterEls) if (chapter !== el) chapter.open = false
-    }
-    el.open = true
-    syncActiveCards()
-    if (options.updateHash !== false) history.pushState(null, "", "#ch-" + slug)
-    window.requestAnimationFrame(() => {
-      el.scrollIntoView({ behavior: options.smooth === false ? "auto" : "smooth", block: "start" })
-    })
-  }
-
-  for (const card of cards) {
-    card.addEventListener("click", () => openChapter(card.dataset.card))
-    card.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault()
-        openChapter(card.dataset.card)
-      }
-    })
-  }
-  for (const chapter of chapterEls) {
-    chapter.addEventListener("toggle", syncActiveCards)
-  }
-
-  // section controls inside chapters
-  doc.addEventListener("click", (event) => {
-    const expand = event.target.closest?.("[data-expand-sections]")
-    if (expand) {
-      const chapter = expand.closest(".chapter")
-      $$(".section-block", chapter).forEach((section) => (section.open = true))
-      return
-    }
-    const collapse = event.target.closest?.("[data-collapse-sections]")
-    if (collapse) {
-      const chapter = collapse.closest(".chapter")
-      $$(".section-block", chapter).forEach((section) => (section.open = false))
-      return
-    }
-    const tocChip = event.target.closest?.("[data-open-section]")
-    if (tocChip) {
-      const id = tocChip.dataset.openSection
-      const target = doc.getElementById(id)
-      if (!target) return
-      const chapter = target.closest(".chapter")
-      $$(".section-block", chapter).forEach((section) => {
-        if (section !== target) section.open = false
-      })
-      target.open = true
-      history.pushState(null, "", "#" + id)
-      window.requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }))
-      return
-    }
-    const openBtn = event.target.closest?.("[data-open-chapter]")
-    if (openBtn) {
-      openChapter(openBtn.dataset.openChapter)
-    }
-  })
-
-  doc.getElementById("expand-all")?.addEventListener("click", () => {
-    for (const chapter of chapterEls) {
+  syncActiveToc = () => {
+    if (pageKind !== "chapters" || chapterDocs.length === 0) return
+    let current = null
+    for (const chapter of chapterDocs) {
       if (chapter.classList.contains("hidden-by-filter")) continue
-      chapter.open = true
-      $$(".section-block", chapter).forEach((section) => (section.open = true))
+      if (chapter.getBoundingClientRect().top <= 200) current = chapter
+      else {
+        if (!current) current = chapter
+        break
+      }
     }
-    syncActiveCards()
-  })
-  doc.getElementById("collapse-all")?.addEventListener("click", () => {
-    for (const chapter of chapterEls) {
-      chapter.open = false
-      $$(".section-block", chapter).forEach((section) => (section.open = false))
+    for (const link of tocLinks) {
+      link.classList.toggle("active", Boolean(current) && link.dataset.tocChapter === current?.dataset.chapterDoc)
     }
-    syncActiveCards()
+  }
+
+  doc.getElementById("side-by-side-btn")?.addEventListener("click", () => {
+    const screenW = window.screen?.availWidth || 1440
+    const screenH = window.screen?.availHeight || 900
+    const width = Math.min(920, Math.max(460, Math.round(screenW * 0.48)))
+    const height = Math.max(560, screenH)
+    const left = Math.max(0, screenW - width)
+    const features = `popup=yes,width=${width},height=${height},left=${left},top=0`
+    const opened = window.open("chapters.html", PAGE_TARGETS.chapters, features)
+    if (opened) opened.focus()
+    else window.open("chapters.html", PAGE_TARGETS.chapters)
   })
 
   // ── search ───────────────────────────────────────────────────────────────
   if (searchInput) {
-    const explorer = doc.getElementById("chapters")
+    const explorer = doc.getElementById("chapters") || doc.querySelector(".chapters-hero")
     searchInput.addEventListener("input", () => {
       searchQuery = searchInput.value.trim().toLowerCase()
       const visible = applyFilters()
@@ -320,10 +299,16 @@
         return
       }
       if (event.key === "Enter") {
-        const first = cards.find((card) => !card.classList.contains("hidden-by-filter"))
-        if (first) {
-          event.preventDefault()
-          openChapter(first.dataset.card)
+        event.preventDefault()
+        if (pageKind === "chapters") {
+          const first = chapterDocs.find((el) => !el.classList.contains("hidden-by-filter"))
+          if (first) {
+            history.pushState(null, "", "#" + first.id)
+            revealId(first.id, true)
+          }
+        } else {
+          const first = cards.find((card) => !card.classList.contains("hidden-by-filter"))
+          if (first) first.click()
         }
       }
     })
@@ -344,26 +329,20 @@
 
   // ── hash navigation + jump links ─────────────────────────────────────────
   const revealId = (id, smooth) => {
-    if (!id || id === "top") {
-      window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" })
+    if (!id || id === "top" || id === "chapters-top") {
+      window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
       return true
     }
     const target = doc.getElementById(id)
     if (!target) return false
-    const hiddenChapter = target.closest?.(".chapter.hidden-by-filter") || target.closest?.(".chapter-card.hidden-by-filter")
-    if (hiddenChapter) clearFilters()
+    if (target.closest?.(".hidden-by-filter")) clearFilters()
     let node = target
     while (node && node !== doc.body) {
       if (node.tagName === "DETAILS") node.open = true
       node = node.parentElement
     }
-    const chapter = target.closest?.("details.chapter")
-    if (chapter) {
-      for (const other of chapterEls) if (other !== chapter) other.open = false
-      syncActiveCards()
-    }
     window.requestAnimationFrame(() => {
-      target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
+      target.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "start" })
     })
     return true
   }
@@ -371,13 +350,13 @@
   doc.addEventListener("click", (event) => {
     const anchor = event.target.closest?.('a[href^="#"]')
     if (!anchor) return
+    if (anchor.target && anchor.target !== "_self") return
     const href = anchor.getAttribute("href")
     if (!href || href === "#") return
     const id = decodeURIComponent(href.slice(1))
-    if (id === "top" || doc.getElementById(id)) {
+    if (id === "top" || id === "chapters-top" || doc.getElementById(id)) {
       event.preventDefault()
-      if (id !== "top") history.pushState(null, "", href)
-      else history.pushState(null, "", "#top")
+      history.pushState(null, "", href)
       revealId(id, true)
     }
   })
@@ -401,7 +380,6 @@
     if (!printState) return
     for (const [item, open] of printState) item.open = open
     printState = null
-    syncActiveCards()
   })
 
   // ════════════════════════════════════════════════════════════════════════
@@ -894,12 +872,12 @@
       items
         .map(
           (item, index) =>
-            `<button class="scenario${index >= visible ? " hidden-more" : ""}" type="button" data-open-chapter="${item.chapter.slug}">` +
+            `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="chapters.html#ch-${esc(item.chapter.slug)}" target="opencode-doc-chapters">` +
             `<span class="scenario-q">${esc(item.question)}</span>` +
             `<span class="scenario-ch"><span class="card-num">${esc(item.chapter.num)}</span>` +
             `<span class="level-badge lv-${lvClass(item.chapter.level)}">${esc(item.chapter.level)}</span>` +
             `<span>${esc(item.chapter.title)}</span></span>` +
-            `</button>`,
+            `</a>`,
         )
         .join("") +
       `</div>` +
@@ -1170,6 +1148,21 @@
     render()
   }
 
+  // ── restore scroll position (no hash) after widgets have rendered ────────
+  const restoreScrollPosition = () => {
+    if (window.location.hash && window.location.hash.length > 1) return
+    if (!savedScroll || savedScroll < 1) return
+    const apply = () => window.scrollTo({ top: savedScroll, left: 0, behavior: "instant" })
+    window.requestAnimationFrame(apply)
+    window.setTimeout(() => {
+      if (Math.abs((window.scrollY || 0) - savedScroll) > 4) apply()
+      syncActiveToc()
+    }, 90)
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) restoreScrollPosition()
+  })
+
   // ── boot widgets ─────────────────────────────────────────────────────────
   initPipeline()
   initBudget()
@@ -1177,4 +1170,6 @@
   initPrefix()
   initSubagent()
   initScenarios()
+  restoreScrollPosition()
+  syncActiveToc()
 })()

@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url"
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
 const OUTPUT_FILE = path.join(ROOT, "docs", "index.html")
+const CHAPTERS_FILE = path.join(ROOT, "docs", "chapters.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
 const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
@@ -100,7 +101,14 @@ function inline(text) {
     const external = /^https?:\/\//.test(url)
     const hash = url.startsWith("#")
     const cls = hash ? ' class="jump-link"' : ""
-    return keep(`<a href="${url}"${cls}${external ? ' target="_blank" rel="noopener"' : ""}>${label}</a>`)
+    const crossTarget = url.startsWith("chapters.html#")
+      ? ' target="opencode-doc-chapters"'
+      : url.startsWith("index.html#")
+        ? ' target="opencode-doc-demo"'
+        : ""
+    return keep(
+      `<a href="${url}"${cls}${external ? ' target="_blank" rel="noopener"' : crossTarget}>${label}</a>`,
+    )
   })
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
   s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>")
@@ -534,15 +542,16 @@ function parseChapter(file, raw, options = {}) {
 
 // ───────────────────────────────────────────────────────── open: links ──
 
-function resolveOpenLinks(file, text, chapters) {
+function resolveOpenLinks(file, text, chapters, options = {}) {
+  const base = options.external ? "chapters.html" : ""
   return text.replace(/\]\(open:([a-z0-9-]+)(?:\|([^)]+))?\)/g, (match, slug, heading, offset) => {
     const chapter = chapters.find((item) => item.slug === slug)
     if (!chapter) throw new BuildError(file, 0, `open link targets unknown chapter: ${slug}`)
-    if (!heading) return `](#ch-${chapter.slug})`
+    if (!heading) return `](${base}#ch-${chapter.slug})`
     const target = heading.trim()
     const hit = chapter.toc.find((item) => inlineToText(item.text).includes(target))
     if (!hit) throw new BuildError(file, 0, `open link heading not found in ${slug}: ${target}`)
-    return `](#${hit.id})`
+    return `](${base}#${hit.id})`
   })
 }
 
@@ -600,7 +609,7 @@ function loadContinueLinks(chapters) {
       seenAnchors.add(anchor)
       const sectionText = hit ? inlineToText(inline(hit.text)) : ""
       const link = {
-        href: `#${anchor}`,
+        href: `chapters.html#${anchor}`,
         anchor,
         label:
           typeof target.label === "string" && target.label.trim()
@@ -615,7 +624,7 @@ function loadContinueLinks(chapters) {
       links.push(link)
       const refs = refsByAnchor.get(anchor) ?? []
       if (!refs.some((ref) => ref.sourceId === sourceId)) {
-        refs.push({ sourceId, label, widget, href: `#widget-${widget}` })
+        refs.push({ sourceId, label, widget, href: `index.html#widget-${widget}` })
         refsByAnchor.set(anchor, refs)
       }
     }
@@ -638,7 +647,7 @@ function applyContinueBacklinks(chapters, refsByAnchor) {
       const links = Array.from(matched.values())
         .map(
           (ref) =>
-            `<a href="${ref.href}" title="回到首页演示：${escapeHtml(ref.label)}">${escapeHtml(ref.label)}</a>`,
+            `<a href="${ref.href}" target="opencode-doc-demo" title="回到演示页：${escapeHtml(ref.label)}">${escapeHtml(ref.label)}</a>`,
         )
         .join("")
       section.html += `<div class="continue-from"><span class="continue-from-label">演示里提到</span>${links}</div>\n`
@@ -654,7 +663,7 @@ function levelClass(level) {
   return "advanced"
 }
 
-function buildPage() {
+function buildPages() {
   if (!fs.existsSync(CONFIG_FILE)) throw new BuildError("doc.config.json", 0, "missing config")
   const config = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"))
   const files = fs
@@ -684,7 +693,7 @@ function buildPage() {
   if (landings.length !== 1) throw new BuildError("content", 0, "exactly one chapter must declare `layout: landing`")
   if (!landings[0].name.startsWith("00-")) throw new BuildError(`content/${landings[0].name}`, 0, "landing must be 00-*.md")
 
-  const landingRaw = resolveOpenLinks(landings[0].name, landings[0].raw, draftChapters)
+  const landingRaw = resolveOpenLinks(landings[0].name, landings[0].raw, draftChapters, { external: true })
   const landing = parseChapter(landings[0].name, landingRaw, { landing: true })
 
   const chapters = rawFiles
@@ -694,12 +703,22 @@ function buildPage() {
   const continueRegistry = loadContinueLinks(chapters)
   applyContinueBacklinks(chapters, continueRegistry.refsByAnchor)
 
-  // ── chapter cards + details ──
+  // ── chapter metadata, cards (landing) and expanded chapters (chapters.html) ──
   const levelCounts = new Map()
   for (const chapter of chapters) {
     const level = chapter.meta.level ?? "进阶"
     levelCounts.set(level, (levelCounts.get(level) ?? 0) + 1)
   }
+
+  const filterChips = [
+    ["all", "全部", chapters.length],
+    ...Array.from(levelCounts.entries()).map(([level, count]) => [level, level, count]),
+  ]
+    .map(
+      ([value, label, count], index) =>
+        `<button class="filter-chip${index === 0 ? " active" : ""}" type="button" data-level-filter="${escapeHtml(value)}">${escapeHtml(label)} <span>${count}</span></button>`,
+    )
+    .join("")
 
   const cardsHtml = chapters
     .map((chapter, position) => {
@@ -708,12 +727,25 @@ function buildPage() {
       const minutes = chapter.meta.minutes ?? 5
       const tags = chapter.meta.tags ?? []
       return (
-        `<article class="chapter-card" role="button" tabindex="0" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="展开章节：${escapeHtml(chapter.title)}">` +
+        `<a class="chapter-card" href="chapters.html#ch-${chapter.slug}" target="opencode-doc-chapters" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="在新页面打开章节：${escapeHtml(chapter.title)}">` +
         `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
         `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
         `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
-        `<div class="card-foot"><span class="card-tags">${tags.slice(0, 3).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">展开 <span aria-hidden="true">→</span></span></div>` +
-        `</article>`
+        `<div class="card-foot"><span class="card-tags">${tags.slice(0, 3).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">打开 <span aria-hidden="true">↗</span></span></div>` +
+        `</a>`
+      )
+    })
+    .join("\n")
+
+  const tocHtml = chapters
+    .map((chapter, position) => {
+      const num = String(position + 1).padStart(2, "0")
+      const level = chapter.meta.level ?? "进阶"
+      return (
+        `<a class="toc-chapter" href="#ch-${chapter.slug}" data-toc-chapter="${chapter.slug}" data-level="${escapeHtml(level)}">` +
+        `<span class="toc-num">${num}</span>` +
+        `<span class="toc-label">${escapeHtml(chapter.title)}</span>` +
+        `</a>`
       )
     })
     .join("\n")
@@ -729,74 +761,50 @@ function buildPage() {
       const sectionsHtml = chapter.sections
         .map((section, index) => {
           return (
-            `<details class="section-block" id="${section.id}">` +
-            `<summary class="section-summary">` +
+            `<section class="doc-section" id="${section.id}">` +
+            `<h3 class="doc-section-title">` +
             `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
             `<span class="sec-title">${inline(section.text)}</span>` +
-            `<span class="sec-preview">${escapeHtml(section.preview)}</span>` +
-            `<span class="sec-chevron" aria-hidden="true"></span>` +
-            `</summary>` +
+            `<a class="anchor" href="#${section.id}" aria-hidden="true" tabindex="-1">#</a>` +
+            `</h3>` +
             `<div class="section-body">${section.html}</div>` +
-            `</details>`
+            `</section>`
           )
         })
         .join("\n")
 
       return (
-        `<details class="chapter" id="ch-${chapter.slug}" data-chapter="${chapter.slug}" data-level="${escapeHtml(level)}">` +
-        `<summary class="chapter-head">` +
-        `<span class="chapter-head-main">` +
-        `<span class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="chapter-time">约 ${escapeHtml(minutes)} 分钟</span></span>` +
-        `<span class="chapter-title">${escapeHtml(chapter.title)}</span>` +
-        `<span class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</span>` +
-        `</span>` +
-        `<span class="chapter-toggle" aria-hidden="true"></span>` +
-        `</summary>` +
-        `<div class="chapter-body">` +
-        `<div class="chapter-meta">` +
+        `<article class="chapter-doc" id="ch-${chapter.slug}" data-chapter-doc="${chapter.slug}" data-level="${escapeHtml(level)}">` +
+        `<header class="chapter-doc-head">` +
+        `<div class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="chapter-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
+        `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
+        `<p class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
         `<div class="chapter-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
-        `<div class="chapter-actions">` +
-        `<button class="ghost-btn" type="button" data-expand-sections>展开本章全部小节</button>` +
-        `<button class="ghost-btn" type="button" data-collapse-sections>折叠小节</button>` +
-        `</div>` +
-        `</div>` +
+        `</header>` +
+        (chapter.leadHtml ? `<div class="chapter-lead chapter-lead-open">${chapter.leadHtml}</div>` : "") +
         (questions.length
-          ? `<details class="chapter-questions-box"><summary><span class="cq-label">本章回答</span>${questions.length} 个问题</summary><ul>${questions
+          ? `<div class="chapter-questions-box chapter-questions-open"><div class="cq-head"><span class="cq-label">本章回答</span>${questions.length} 个问题</div><ul>${questions
               .map((q) => `<li>${escapeHtml(q)}</li>`)
-              .join("")}</ul></details>`
+              .join("")}</ul></div>`
           : "") +
-        (chapter.leadHtml
-          ? `<details class="chapter-intro"><summary>导语与源码对照</summary><div class="chapter-lead">${chapter.leadHtml}</div></details>`
-          : "") +
-        sectionsHtml +
-        `</div>` +
-        `</details>`
+        `<div class="doc-sections">${sectionsHtml}</div>` +
+        `</article>`
       )
     })
     .join("\n")
-
-  const filterChips = [
-    ["all", "全部", chapters.length],
-    ...Array.from(levelCounts.entries()).map(([level, count]) => [level, level, count]),
-  ]
-    .map(
-      ([value, label, count], index) =>
-        `<button class="filter-chip${index === 0 ? " active" : ""}" type="button" data-level-filter="${escapeHtml(value)}">${escapeHtml(label)} <span>${count}</span></button>`,
-    )
-    .join("")
 
   const explorerHtml =
     `<section class="explorer" id="chapters">\n` +
     `<div class="explorer-head">\n` +
     `<div><div class="eyebrow">Deep dives</div><h2 class="explorer-title">深入章节</h2>` +
-    `<p class="explorer-desc">共 ${chapters.length} 章 · 点卡片展开 · 章内小节默认折叠</p></div>\n` +
+    `<p class="explorer-desc">共 ${chapters.length} 章 · 约 ${chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)} 分钟 · 独立页面全部展开，不再折叠</p></div>\n` +
     `<div class="explorer-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
-    `<button class="ghost-btn" type="button" id="expand-all">全部展开</button>` +
-    `<button class="ghost-btn" type="button" id="collapse-all">全部折叠</button></div>\n` +
+    `<a class="btn btn-primary btn-small" href="chapters.html" target="opencode-doc-chapters" id="open-chapters-btn">打开深入章节 <span aria-hidden="true">↗</span></a>` +
+    `<button class="ghost-btn" type="button" id="side-by-side-btn" title="在右侧新窗口打开深入章节，可与演示页并排">并排阅读</button></div>\n` +
     `</div>\n` +
     `<div class="chapter-grid" id="chapter-grid">\n${cardsHtml}\n</div>\n` +
     `<p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
-    `<div class="chapter-details-list" id="chapter-details-list">\n${chaptersHtml}\n</div>\n` +
+    `<p class="explorer-note">点击卡片或演示里的「继续看」，会在同一个新页面里定位到对应章节 / 小节；两个页面并排摆放、来回切换时各自保留阅读位置。</p>\n` +
     `</section>`
 
   const docData = {
@@ -822,91 +830,151 @@ function buildPage() {
   const tagline = escapeHtml(landingMeta.tagline ?? config.description ?? "")
   const totalMinutes = chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)
   const generatedNote = `基于 OpenCode ${escapeHtml(source.version ?? "")} (${escapeHtml(String(source.commit ?? "").slice(0, 10))}) 源码整理 · 仅覆盖 2.0+ 架构`
+  const docDataScript = `<script id="doc-data" type="application/json">${JSON.stringify(docData).replace(/</g, "\\u003c")}</script>`
+  const topbarActions =
+    `<div class="topbar-actions">` +
+    `<div class="search-box">` +
+    `<input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" autocomplete="off" aria-label="搜索章节">` +
+    `<kbd>/</kbd>` +
+    `</div>` +
+    `<button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题" title="切换浅色/深色主题">◐</button>` +
+    `<button class="icon-btn" id="print-btn" type="button" aria-label="打印" title="打印 / 另存为 PDF">⎙</button>` +
+    `</div>`
+  const headHtml = (pageTitle) =>
+    `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
+    `<meta name="description" content="${description}">\n<title>${pageTitle}</title>\n` +
+    `<link rel="stylesheet" href="../site/style.css">\n<script defer src="../site/app.js"></script>\n</head>\n`
 
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="${description}">
-<title>${title}</title>
-<link rel="stylesheet" href="../site/style.css">
-<script defer src="../site/app.js"></script>
-</head>
-<body>
-<div class="reading-progress" id="reading-progress"></div>
-<header class="topbar">
-  <a class="brand" href="#top">
-    <span class="brand-mark" aria-hidden="true">OC</span>
-    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>
-  </a>
-  <nav class="topnav" aria-label="页面导航">
-    <a href="#top">概览</a>
-    <a href="#widget-pipeline">流水线</a>
-    <a href="#widget-budget">演示</a>
-    <a href="#chapters">深入章节</a>
-  </nav>
-  <div class="topbar-actions">
-    <div class="search-box">
-      <input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" autocomplete="off" aria-label="搜索章节">
-      <kbd>/</kbd>
-    </div>
-    <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题" title="切换浅色/深色主题">◐</button>
-    <button class="icon-btn" id="print-btn" type="button" aria-label="打印" title="打印 / 另存为 PDF">⎙</button>
-  </div>
-</header>
-<main class="page" id="content">
-  <div id="top"></div>
-  <header class="hero">
-    <div class="hero-kicker">OpenCode 2.x · Context Engineering · 交互式文档</div>
-    <h1>${escapeHtml(landing.title)}</h1>
-    <p class="hero-desc">${tagline}</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="#widget-pipeline">五步看懂一次请求</a>
-      <a class="btn" href="#widget-budget">动手玩演示</a>
-      <a class="btn btn-ghost" href="#chapters">直接按需查章节 ↓</a>
-    </div>
-    <div class="hero-meta">
-      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>
-      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>
-      <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>
-    </div>
-  </header>
-  <section class="landing" id="landing">
-${landing.html}
-  </section>
-${explorerHtml}
-  <footer class="page-footer">
-    <div class="footer-rule"></div>
-    <p>${generatedNote}</p>
-    <p>这份文档按「概览 → 互动演示 → 按需展开章节」组织：内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见第 13 章「文档维护指南」。</p>
-    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>
-  </footer>
-</main>
-<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
-<script id="doc-data" type="application/json">${JSON.stringify(docData).replace(/</g, "\\u003c")}</script>
-</body>
-</html>
-`
+  const landingPage =
+    headHtml(title) +
+    `<body data-page="landing">\n` +
+    `<div class="reading-progress" id="reading-progress"></div>\n` +
+    `<header class="topbar">\n` +
+    `  <a class="brand" href="#top">\n` +
+    `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
+    `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
+    `  </a>\n` +
+    `  <nav class="topnav" aria-label="页面导航">\n` +
+    `    <a href="#top">概览</a>\n` +
+    `    <a href="#widget-pipeline">流水线</a>\n` +
+    `    <a href="#widget-budget">演示</a>\n` +
+    `    <a href="chapters.html" target="opencode-doc-chapters">深入章节 ↗</a>\n` +
+    `  </nav>\n` +
+    `  ${topbarActions}\n` +
+    `</header>\n` +
+    `<main class="page" id="content">\n` +
+    `  <div id="top"></div>\n` +
+    `  <header class="hero">\n` +
+    `    <div class="hero-kicker">OpenCode 2.x · Context Engineering · 交互式文档</div>\n` +
+    `    <h1>${escapeHtml(landing.title)}</h1>\n` +
+    `    <p class="hero-desc">${tagline}</p>\n` +
+    `    <div class="hero-actions">\n` +
+    `      <a class="btn btn-primary" href="#widget-pipeline">五步看懂一次请求</a>\n` +
+    `      <a class="btn" href="#widget-budget">动手玩演示</a>\n` +
+    `      <a class="btn btn-ghost" href="chapters.html" target="opencode-doc-chapters">深入章节（新页面）↗</a>\n` +
+    `    </div>\n` +
+    `    <div class="hero-meta">\n` +
+    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>\n` +
+    `      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
+    `      <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+    `    </div>\n` +
+    `  </header>\n` +
+    `  <section class="landing" id="landing">\n${landing.html}\n  </section>\n` +
+    `${explorerHtml}\n` +
+    `  <footer class="page-footer">\n` +
+    `    <div class="footer-rule"></div>\n` +
+    `    <p>${generatedNote}</p>\n` +
+    `    <p>这份文档按「概览 → 互动演示 → 深入章节（独立页面）」组织：内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见第 13 章「文档维护指南」。</p>\n` +
+    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
+    `  </footer>\n` +
+    `</main>\n` +
+    `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
+    docDataScript + `\n</body>\n</html>\n`
+
+  const chaptersPage =
+    headHtml(`${escapeHtml(config.shortTitle ?? config.title)} · 深入章节`) +
+    `<body data-page="chapters">\n` +
+    `<div class="reading-progress" id="reading-progress"></div>\n` +
+    `<header class="topbar">\n` +
+    `  <a class="brand" href="index.html#top" target="opencode-doc-demo">\n` +
+    `    <span class="brand-mark" aria-hidden="true">OC</span>\n` +
+    `    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>\n` +
+    `  </a>\n` +
+    `  <nav class="topnav" aria-label="页面导航">\n` +
+    `    <a href="index.html#top" target="opencode-doc-demo">演示页</a>\n` +
+    `    <a href="index.html#widget-pipeline" target="opencode-doc-demo">流水线</a>\n` +
+    `    <a href="index.html#widget-budget" target="opencode-doc-demo">演示</a>\n` +
+    `    <a href="#chapters-top">深入章节</a>\n` +
+    `  </nav>\n` +
+    `  ${topbarActions}\n` +
+    `</header>\n` +
+    `<main class="page chapters-page" id="content">\n` +
+    `  <div id="chapters-top"></div>\n` +
+    `  <div class="chapters-layout">\n` +
+    `    <aside class="chapters-toc" aria-label="章节目录">\n` +
+    `      <a class="toc-back" href="index.html#top" target="opencode-doc-demo">← 返回演示页</a>\n` +
+    `      <div class="toc-eyebrow">Deep dives</div>\n` +
+    `      <div class="toc-title">深入章节</div>\n` +
+    `      <nav class="toc-list">${tocHtml}</nav>\n` +
+    `      <div class="toc-foot">共 ${chapters.length} 章 · 约 ${totalMinutes} 分钟</div>\n` +
+    `    </aside>\n` +
+    `    <div class="chapters-content">\n` +
+    `      <header class="chapters-hero">\n` +
+    `        <div class="hero-kicker">Deep dives · 全部展开</div>\n` +
+    `        <h1>深入章节</h1>\n` +
+    `        <p class="hero-desc">${chapters.length} 章全部直接展开，不再折叠；可与演示页并排摆放，来回切换会各自记住阅读位置。</p>\n` +
+    `        <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
+    `<span class="chapters-hint">在演示页点卡片或「继续看」会直接定位到这里</span></div>\n` +
+    `        <div class="hero-meta">\n` +
+    `          <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>\n` +
+    `          <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
+    `          <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+    `        </div>\n` +
+    `      </header>\n` +
+    `      <p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
+    `      <div class="chapters-list" id="chapters-list">\n${chaptersHtml}\n</div>\n` +
+    `    </div>\n` +
+    `  </div>\n` +
+    `  <footer class="page-footer">\n` +
+    `    <div class="footer-rule"></div>\n` +
+    `    <p>${generatedNote}</p>\n` +
+    `    <p>本页由 <code>node build.mjs</code> 从 <code>content/</code> 生成；演示页与说明见 <a href="index.html#top" target="opencode-doc-demo">OpenCode 2.x 上下文维护机制</a>。</p>\n` +
+    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
+    `  </footer>\n` +
+    `</main>\n` +
+    `<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
+    docDataScript + `\n</body>\n</html>\n`
+
+  return { landing: landingPage, chapters: chaptersPage }
 }
 
 // ──────────────────────────────────────────────────────────────── main ──
 
 try {
   const check = process.argv.includes("--check")
-  const body = buildPage()
-  const formatted = body.endsWith("\n") ? body : body + "\n"
-  if (check) {
-    const existing = fs.existsSync(OUTPUT_FILE) ? fs.readFileSync(OUTPUT_FILE, "utf8") : ""
-    if (existing !== formatted) {
-      console.error("docs/index.html is out of date. Run: node build.mjs")
-      process.exit(1)
+  const pages = buildPages()
+  const outputs = [
+    [OUTPUT_FILE, pages.landing],
+    [CHAPTERS_FILE, pages.chapters],
+  ]
+  let stale = false
+  for (const [file, body] of outputs) {
+    const formatted = body.endsWith("\n") ? body : body + "\n"
+    if (check) {
+      const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+      if (existing !== formatted) {
+        console.error(`${path.relative(ROOT, file)} is out of date. Run: node build.mjs`)
+        stale = true
+      }
+      continue
     }
-    console.log("docs/index.html is up to date.")
-  } else {
-    fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true })
-    fs.writeFileSync(OUTPUT_FILE, formatted)
-    console.log(`Built ${path.relative(ROOT, OUTPUT_FILE)} (${(Buffer.byteLength(formatted) / 1024).toFixed(1)} KiB)`)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, formatted)
+    console.log(`Built ${path.relative(ROOT, file)} (${(Buffer.byteLength(formatted) / 1024).toFixed(1)} KiB)`)
+  }
+  if (check) {
+    if (stale) process.exit(1)
+    console.log("docs/index.html and docs/chapters.html are up to date.")
   }
 } catch (error) {
   if (error instanceof BuildError) {

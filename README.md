@@ -2,7 +2,7 @@
 
 长期迭代的静态文档项目：用**交互式 HTML 页面**（由 Markdown 源生成）由浅入深地说明 **OpenCode 2.0+** 如何维护大模型的上下文。
 
-- 生成的站点入口：**[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
+- 生成的站点入口：演示页 **[`docs/index.html`](docs/index.html)** 与深入章节页 **[`docs/chapters.html`](docs/chapters.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - 只覆盖 **2.0+ 架构**；1.0 及更早版本不在范围内。
 - 当前对照源码：`opencode v2.6.0`（提交 `853d4fed00`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。
 
@@ -16,9 +16,10 @@
    - **前缀与撤销**：点「追加消息 / 改 AGENTS.md / 压缩落地」看哪些字节可被 prompt cache 复用；另一个标签页说明 Undo（staged）/ Redo（clear）/ commit 对消息、文件、上下文与缓存前缀的影响。
    - **子代理**：父子两栏演示派生子会话、子代理独立执行、空闲回报与父会话压缩；展示父子上下文如何隔离、报告如何以合成消息回流。
    - **继续看**：每个演示的主面板与细节折叠条里都有「继续看」芯片，直达对应深入章节的具体小节；映射是**多对多**的（[`continue-links.json`](continue-links.json)，一个来源可跳多处、一处可被多个来源引用），被引用的小节末尾也有「演示里提到」可跳回演示。
-3. **按问题进入**：首页列出常见问题，点一个问题自动展开对应章节并跳转。
-4. **按需展开章节**：13 个深入章节默认只显示卡片摘要；点击后展开正文，且**每章内部的小节默认折叠**，只留一句预览；可按「入门 / 进阶 / 深入」筛选或搜索。
-5. **线性阅读 / 打印**：`全部展开`、`展开本章全部小节`、打印按钮（打印前自动打开所有折叠内容）。
+3. **按问题进入**：首页列出常见问题，点一个问题在深入章节页打开对应章节。
+4. **深入章节不再折叠**：点击卡片、问题或「继续看」会在独立页面 `chapters.html` 定位到对应章节 / 小节；13 章全部直接展开，带粘性章节目录、搜索与「入门 / 进阶 / 深入」筛选。
+5. **并排阅读 + 位置记忆**：演示页与章节页可并排摆放或来回切换，各自保留滚动位置（刷新也能恢复）；演示页的「并排阅读」按钮会在屏幕右侧另开窗口，所有跨页链接复用同一个章节页标签 / 窗口，不会越点越多。
+6. **线性阅读 / 打印**：章节页可直接整页打印（全部内容已展开），演示页打印前也会自动打开组件内的折叠细节。
 
 ## 深入章节一览
 
@@ -43,11 +44,11 @@
 需要 Node 18+，**无第三方依赖**：
 
 ```bash
-node build.mjs           # 重新生成 docs/index.html
-node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
+node build.mjs           # 重新生成 docs/index.html 与 docs/chapters.html
+node build.mjs --check   # 校验两份生成产物是否都与 content/ 同步
 ```
 
-`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/*.md`、`site/style.css`、`site/app.js`、`doc.config.json` 后请重新构建并提交 `docs/index.html`。
+`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/*.md`、`site/style.css`、`site/app.js`、`continue-links.json`、`doc.config.json` 后请重新构建并提交 `docs/index.html` 与 `docs/chapters.html`。
 
 ## 目录结构
 
@@ -59,15 +60,16 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── doc.config.json       # 标题、文档版本、对照源码版本/提交
 ├── continue-links.json   # 首页演示 ↔ 深入小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json
-├── build.mjs             # 零依赖生成器：front matter、章节折叠、卡片、互动组件占位、校验
+├── build.mjs             # 零依赖生成器：front matter、演示页、展开章节页、卡片、互动组件占位、校验
 ├── site/
 │   ├── style.css
-│   └── app.js            # 渐进式界面 + 6 个互动组件（流水线 / 计算器 / 压缩模拟 / 前缀与撤销 / 子代理 / 问题导航）
+│   └── app.js            # 演示页与章节页逻辑（跨页复用、位置记忆、搜索）+ 6 个互动组件
 ├── content/
 │   ├── 00-start.md       # 交互式首页（layout: landing，含 :::widget 指令）
 │   ├── 01-overview.md … 13-maintenance.md   # 深入章节（带 front matter 元数据）
 └── docs/
-    └── index.html        # 生成产物（提交入库）
+    ├── index.html        # 演示页（提交入库）
+    └── chapters.html     # 深入章节页，全部展开（提交入库）
 ```
 
 ## 长期维护

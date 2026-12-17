@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 大模型上下文维护机制 · 交互式文档",
   "shortTitle": "OpenCode Context 2.x",
   "description": "交互式、由浅入深地理解 OpenCode 2.0+ 如何维护大模型上下文：先看 3 分钟概览与可动手的演示，再按兴趣展开请求解剖、历史边界、指令增量、压缩与缓存等深入章节。",
-  "docVersion": "2.4.0",
+  "docVersion": "2.5.0",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",

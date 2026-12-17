@@ -4,6 +4,17 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [2.5.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**:
+  - 独立深入章节页 `docs/chapters.html`：13 章全部直接展开、不再折叠；左侧粘性章节目录（随滚动高亮当前章）、搜索与难度筛选；章节页仍有「演示里提到」反向链接与源码 / 打印支持。
+  - 双页面并列阅读：演示页卡片、按问题按钮与「继续看」通过命名窗口 `opencode-doc-chapters` 复用同一个章节页标签/窗口；「并排阅读」按钮在屏幕右侧打开独立窗口；章节页链接通过命名窗口 `opencode-doc-demo` 切回演示页对应位置。
+  - 滚动位置记忆：两页各自用 `sessionStorage` 记住 `scrollY`，刷新 / 返回后恢复（带 hash 深链优先）。
+- **changed**:
+  - 演示页不再内嵌折叠章节与手风琴，只保留章节卡片目录（指向 `chapters.html#ch-<slug>`）；按问题入口与「继续看」改为在章节页定位。
+  - 生成器同时输出 `docs/index.html` 与 `docs/chapters.html`（`--check` 同时校验）；`app.js` 按 `body[data-page]` 拆分页面逻辑；维护指南与 README 同步；文档版本升至 2.5.0。
+
 ## [2.4.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)
