@@ -70,7 +70,7 @@ configured default_agent（且可选）
 
 ## 4. 配置与 Markdown 加载
 
-`config/plugin/agent.ts` 监听配置变更并重载 `Agent.Service`，来源有三类：
+字段级写法与完整 Markdown / JSON 示例见 [配置配方](open:config-02-examples) 与 [可配置项全景](open:config-01-overview)。`config/plugin/agent.ts` 监听配置变更并重载 `Agent.Service`，来源有三类：
 
 1. **`opencode.json` / `opencode.jsonc` 的 `agents` 字段**（`ConfigAgent.Info`）：键是 agent ID，`disabled: true` 会移除内置或先前定义的 agent；其余字段浅合并到现有定义上；`model` 支持 `{ providerID, model, variant? }`。
 2. **目录扫描**：配置目录（`.opencode/` 等）下的 `agent/`、`agents/` 递归扫描 Markdown（`{agent,agents}/**/*.md`），`mode/`、`modes/` 只扫描直接子文件（`{mode,modes}/*.md`）。agent ID 优先取 frontmatter 的 `name`，否则为去掉目录前缀与 `.md` 的相对路径；正文被强制作为 `system`（frontmatter 里的 `system` 会被正文覆盖），frontmatter 还可写 `description`、`mode`、`model`、`variant`、`permissions`、`steps` 等；不支持的字段只记警告，不影响启动。

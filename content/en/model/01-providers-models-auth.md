@@ -13,7 +13,7 @@ questions:
 
 > Corresponding source: `packages/schema/src/{provider,model,credential}.ts`, `core/provider.ts`, `core/model.ts`, `core/model-resolver.ts`, `core/models-dev.ts`, `core/credential.ts`, `core/integration.ts`, `core/variant.ts`, `plugin/models-dev.ts`, `plugin/provider.ts`, `plugin/provider/{openai-context-caps,claude-context-caps}.ts`, `config/plugin/provider.ts`
 
-At the session layer, a model is represented only by a `Model.Ref` (`providerID/modelID#variant`). Turning it into an object that can send requests goes through three layers: the **Provider catalog** (which providers exist and which package they use to connect), the **Model catalog** (capabilities, context window, pricing, variants), and **credentials/identity** (which key or token is used for authentication).
+At the session layer, a model is represented only by a `Model.Ref` (`providerID/modelID#variant`). Turning it into an object that can send requests goes through three layers: the **Provider catalog** (which providers exist and which package they use to connect), the **Model catalog** (capabilities, context window, pricing, variants), and **credentials/identity** (which key or token is used for authentication). For how `providers`, `model`, and `identities` are configured, with gateway examples, see [Configuration Cookbook](open:config-02-examples).
 
 ## 1. Provider: A Loadable Provider Package
 

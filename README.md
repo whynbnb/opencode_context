@@ -19,7 +19,8 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 | 04 | Tools & Permissions | `#/m/tools` | Tool registration/execution pipeline/model-policy snapshots, built-in tools, Code Mode, shell command parsing, permission rule layering, approvals and saved grants, external directories/secret protection, managed policies |
 | 05 | Models & Providers | `#/m/model` | Provider packages and built-in plugins, the models.dev catalog, model Refs/variants, credentials/OAuth/identity, @opencode/ai protocol adaptation, error classification and retry |
 | 06 | Config & Extensions | `#/m/extend` | Config discovery and layering, JSONC variable substitution, normalization and migration, hot reload, Flags, plugin sources and hook domains, built-in plugins, MCP lifecycle and connection pool, Formatter |
-| 07 | Server & Clients | `#/m/server` | Dependency layering, Effect HttpApi and OpenAPI/client generation, auth/pairing/service discovery, `/api/event` SSE, CLI/TUI/Desktop, remote machines, worktrees, automation |
+| 07 | Configuration Handbook | `#/m/config` | 2 chapters: landscape of every configurable item (models/providers, agent identity and prompts, permissions and policies, compaction/media, tool environment, MCP/plugins, runtime switches) with defaults and an off-by-default list; copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, OpenAI-compatible gateways and model overrides, compaction tuning, MCP/plugins, company identities and Flags |
+| 08 | Server & Clients | `#/m/server` | Dependency layering, Effect HttpApi and OpenAPI/client generation, auth/pairing/service discovery, `/api/event` SSE, CLI/TUI/Desktop, remote machines, worktrees, automation |
 | M | Docs Maintenance | `#/m/meta` | Repository layout, build validation, adding modules/chapters/widgets, single-page routing, Continue-reading mappings, source sync checklist |
 
 Modules declare directed relations through `relations` in `doc.config.json` (shown as the relations table on the hub and "Related modules" in module views); body text cross-references other modules with `open:<chapter slug>|<section fragment>` instead of piling everything onto one screen.
@@ -67,9 +68,9 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 │   ├── 00-start.md       # hub view (layout: landing)
 │   ├── 00-demo.md        # interactive context demo view (layout: demo, with :::widget)
 │   ├── context/          # 01-overview.md … 13-reference.md
-│   ├── session/ agent/ tools/ model/ extend/ server/   # 2 chapters each
+│   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each
 │   ├── meta/01-maintenance.md
-│   └── en/               # English mirror: 00-start.md, 00-demo.md and same-named chapters for all 8 modules (content/en/<module>/NN-*.md)
+│   └── en/               # English mirror: 00-start.md, 00-demo.md and same-named chapters for all 9 modules (content/en/<module>/NN-*.md)
 └── docs/
     └── index.html        # the only build artifact (single-page app, committed)
 ```

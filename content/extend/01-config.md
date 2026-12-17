@@ -13,7 +13,7 @@ questions:
 
 > 对应源码：`packages/core/src/config.ts`、`config/{discovery,normalize,watch,variable,integration,markdown}.ts`、`config/plugin/*`、`packages/schema/src/config.ts`、`packages/schema/src/config/{flag,policy,experimental}.ts`、`core/flag.ts`、`core/managed-policy.ts`
 
-OpenCode 的配置不是"读一个 `opencode.json`"，而是从系统、用户、项目、集成与托管策略多个来源收集成**有序的条目（Entry）列表**，再按层合并；同一套配置既驱动后端服务，也能在运行中热更新。
+OpenCode 的配置不是"读一个 `opencode.json`"，而是从系统、用户、项目、集成与托管策略多个来源收集成**有序的条目（Entry）列表**，再按层合并；同一套配置既驱动后端服务，也能在运行中热更新。按主题整理的全部可配置项、默认值与可直接套用的示例，见 [可配置项全景](open:config-01-overview) 与 [配置配方](open:config-02-examples)。
 
 ## 1. 配置文件的发现范围
 

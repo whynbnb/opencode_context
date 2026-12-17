@@ -36,6 +36,7 @@ questions:
 │   ├── tools/                # 模块：工具与权限
 │   ├── model/                # 模块：模型与 Provider
 │   ├── extend/               # 模块：配置与扩展
+│   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端
 │   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
 │   └── en/                   # 英文镜像：00-start.md、00-demo.md 与各模块同名 NN-*.md（标题结构须与中文一致）
@@ -224,6 +225,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 | 工具与权限 | `tool.ts` / `tool/runtime.ts` 的 execute 与钩子；`tool/plugin/*` 列表与 `model-policy.ts`；`permission.ts` / `permission/policy.ts` / `saved.ts`；`shell/{select,scan,parse,permissions}.ts`；`file-access.ts`；`env-secret.ts`；`managed-policy.ts`；`schema/src/config/policy.ts` |
 | 模型与 Provider | `schema/src/{provider,model,credential}.ts`；`provider.ts` 包加载与超时默认值；`model.ts` 默认模型与合并；`model-resolver.ts`；`models-dev.ts` TTL 5 分钟；`credential.ts` OAuth 刷新；`variant.ts`；`plugin/provider.ts` 列表；`packages/ai/src/route/*` 与 `provider-error.ts`；`model-retry.ts` 的退避与上限 |
 | 配置与扩展 | `config.ts` 层叠顺序；`config/discovery.ts` 路径；`normalize.ts` 迁移表；`flag.ts` registry 与 `optInOnly` / `localOnly`；`plugin/hooks.ts` 域与钩子；`plugin/host.ts` Context；`mcp/*` 生命周期与 protocol/pool 默认值；`formatter/builtins.ts` |
+| 配置手册 | `packages/schema/src/config.ts` 与 `config/*.ts` 全部顶层键；`config/plugin/*` 观察器与默认值（`plugin/agent.ts`、`plugin/plan.ts`、`plugin/identity.ts`、`session/compaction.ts`、`tool-output.ts`、`image.ts`、`formatter.ts`、`websearch.ts`）；示例来源 `script/wellknown-server.ts` |
 | 服务与客户端 | `protocol/src/api.ts` 分组与 `openapi.json` 计数；`server/src/{auth,pairing,event-feed}.ts` 常量；`client/src/service*.ts` 发现文件；`cli` 命令表；`automation.ts` 触发/动作/结果枚举；`machine/*`、`worktree/*`、`pty.ts` |
 | 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑与 `site/style.css` |
 

@@ -13,7 +13,7 @@ questions:
 
 > 对应源码：`packages/schema/src/{provider,model,credential}.ts`、`core/provider.ts`、`core/model.ts`、`core/model-resolver.ts`、`core/models-dev.ts`、`core/credential.ts`、`core/integration.ts`、`core/variant.ts`、`plugin/models-dev.ts`、`plugin/provider.ts`、`plugin/provider/{openai-context-caps,claude-context-caps}.ts`、`config/plugin/provider.ts`
 
-在会话层，模型只用一个 `Model.Ref`（`providerID/modelID#variant`）表示。真正把它变成可以发请求的对象，要经过三层：**Provider 目录**（有哪些提供方、用什么包接入）、**Model 目录**（能力、上下文窗口、价格、变体）与 **凭据/身份**（用什么密钥或 token 认证）。
+在会话层，模型只用一个 `Model.Ref`（`providerID/modelID#variant`）表示。真正把它变成可以发请求的对象，要经过三层：**Provider 目录**（有哪些提供方、用什么包接入）、**Model 目录**（能力、上下文窗口、价格、变体）与 **凭据/身份**（用什么密钥或 token 认证）。`providers`、`model`、`identities` 的配置写法与网关示例见 [配置配方](open:config-02-examples)。
 
 ## 1. Provider：一个可加载的接入包
 

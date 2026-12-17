@@ -36,6 +36,7 @@ questions:
 │   ├── tools/                # module: tools and permissions
 │   ├── model/                # module: models and providers
 │   ├── extend/               # module: config and extensions
+│   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client
 │   ├── meta/                 # module: documentation maintenance (kind: meta, only shown in a secondary position on the hub)
 │   └── en/                   # English mirror: 00-start.md, 00-demo.md and same-named NN-*.md per module (heading structure must match Chinese)
@@ -224,6 +225,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Tools and permissions | `tool.ts` / `tool/runtime.ts` execute and hooks; `tool/plugin/*` list and `model-policy.ts`; `permission.ts` / `permission/policy.ts` / `saved.ts`; `shell/{select,scan,parse,permissions}.ts`; `file-access.ts`; `env-secret.ts`; `managed-policy.ts`; `schema/src/config/policy.ts` |
 | Models and Providers | `schema/src/{provider,model,credential}.ts`; `provider.ts` package loading and timeout defaults; `model.ts` default model and merging; `model-resolver.ts`; `models-dev.ts` TTL 5 minutes; `credential.ts` OAuth refresh; `variant.ts`; `plugin/provider.ts` list; `packages/ai/src/route/*` and `provider-error.ts`; `model-retry.ts` backoff and limits |
 | Config and extensions | `config.ts` layering order; `config/discovery.ts` paths; `normalize.ts` migration table; `flag.ts` registry and `optInOnly` / `localOnly`; `plugin/hooks.ts` domains and hooks; `plugin/host.ts` Context; `mcp/*` lifecycle and protocol/pool defaults; `formatter/builtins.ts` |
+| Configuration handbook | every top-level key in `packages/schema/src/config.ts` and `config/*.ts`; `config/plugin/*` observers and defaults (`plugin/agent.ts`, `plugin/plan.ts`, `plugin/identity.ts`, `session/compaction.ts`, `tool-output.ts`, `image.ts`, `formatter.ts`, `websearch.ts`); example source `script/wellknown-server.ts` |
 | Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
 | Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic and `site/style.css` |
 

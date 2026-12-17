@@ -12,6 +12,8 @@ questions:
 
 > 对应源码：`packages/schema/src/config/compaction.ts`、`packages/schema/src/config/flag.ts`、`packages/schema/src/config/media.ts`、`packages/core/src/config/normalize.ts`、`packages/core/src/config/plugin/observers.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/usage.ts`、`packages/core/src/session/context-usage.ts`、`packages/server/src/handlers/session.ts`、`packages/core/src/session/event.ts`
 
+本章只讲影响上下文的配置与观测；全部可配置项、默认值与调优配方见 [可配置项全景](open:config-01-overview) 与 [配置配方](open:config-02-examples)。
+
 ## 1. 配置项
 
 ### 1.1 `compaction`（`packages/schema/src/config/compaction.ts`）

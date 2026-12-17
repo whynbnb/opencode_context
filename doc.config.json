@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.2.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
+  "docVersion": "4.3.0",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",
@@ -50,6 +50,10 @@
         {
           "module": "server",
           "note": "事件流推送用量与压缩进度；HTTP 接口触发手动压缩并暴露用量分析"
+        },
+        {
+          "module": "config",
+          "note": "compaction、tool_output、media 与 warming 等配置项直接改变上下文预算与压缩行为"
         }
       ]
     },
@@ -112,6 +116,10 @@
         {
           "module": "extend",
           "note": "agents / commands / skills 配置与 Markdown 文件由配置系统热加载；插件可 transform 注册表"
+        },
+        {
+          "module": "config",
+          "note": "agents 与 Markdown agent 文件是 Agent 身份、提示词与权限的配置入口；完整字段与示例见配置手册"
         }
       ]
     },
@@ -143,6 +151,10 @@
         {
           "module": "model",
           "note": "模型策略决定暴露 patch 还是 edit/write，并影响 Code Mode 工具目录"
+        },
+        {
+          "module": "config",
+          "note": "permissions 与 policies 在 opencode.jsonc 中声明；规则写法、顺序与默认值见配置手册"
         }
       ]
     },
@@ -174,6 +186,10 @@
         {
           "module": "server",
           "note": "模型与 Provider 列表经 HTTP API 暴露；凭据存于 credential 表"
+        },
+        {
+          "module": "config",
+          "note": "providers、model 与 identities 配置决定模型目录、网关与公司身份；配方见配置手册"
         }
       ]
     },
@@ -205,13 +221,58 @@
         {
           "module": "server",
           "note": "配置与插件热更新通过 HTTP API 与事件流通知客户端"
+        },
+        {
+          "module": "config",
+          "note": "配置系统负责发现与合并；配置手册按主题梳理全部可配置项并给出配方"
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "title": "配置手册",
+      "eyebrow": "Module 07 · Config Handbook",
+      "tagline": "一页看全可配置项：模型、提示词与 Agent 身份、权限、压缩与扩展，附可直接套用的配方。",
+      "description": "按主题梳理 OpenCode 2.x 的全部可配置内容：模型与 Provider、Agent 身份与提示词、权限与组织策略、指令/命令/技能、压缩与媒体、工具环境、MCP 与插件、运行时开关与默认值；并给出权限边界、自定义 Agent、网关与模型覆盖、压缩调优、公司身份等可直接套用的 JSONC / Markdown 配方。",
+      "tags": [
+        "配置",
+        "权限",
+        "模型",
+        "Agent",
+        "提示词",
+        "示例"
+      ],
+      "relations": [
+        {
+          "module": "agent",
+          "note": "Agent 身份、系统提示词与权限字段的语义与加载顺序见代理与技能模块"
+        },
+        {
+          "module": "tools",
+          "note": "权限规则求值链路、Shell 解析与组织策略动作表见工具与权限模块"
+        },
+        {
+          "module": "model",
+          "note": "Provider 包、模型目录、凭据与变体解析机制见模型与 Provider 模块"
+        },
+        {
+          "module": "extend",
+          "note": "配置发现、层叠、变量替换、热重载与 Flags 机制见配置与扩展模块"
+        },
+        {
+          "module": "context",
+          "note": "compaction、tool_output、media 与 warming 对上下文预算与压缩的影响见上下文机制模块"
+        },
+        {
+          "module": "server",
+          "note": "update、share、enterprise、automations 等运行时行为由服务与客户端实现"
         }
       ]
     },
     {
       "id": "server",
       "title": "服务与客户端",
-      "eyebrow": "Module 07 · Server & Clients",
+      "eyebrow": "Module 08 · Server & Clients",
       "tagline": "HTTP API、OpenAPI 生成、SSE 事件流、CLI/TUI/Desktop 与自动化。",
       "description": "本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；CLI、TUI、Rust/Rune Desktop、远程机器、持久终端、worktree 与自动化。",
       "tags": [
@@ -263,7 +324,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, server and clients — each its own view, all linked, with every switch happening inside the same page.",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients — each its own view, all linked, with every switch happening inside the same page.",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -283,7 +344,8 @@
           "model": "Context window caps, pricing and cache prices come from the model catalog; native compaction depends on the provider route",
           "agent": "The Agent decides the system prompt, instructions and tool snapshot; subagents own an independent context",
           "extend": "MCP instructions and the skill catalog are context instruction sources; plugin hooks can rewrite requests and compaction",
-          "server": "The event stream pushes usage and compaction progress; HTTP endpoints trigger manual compaction and expose usage analysis"
+          "server": "The event stream pushes usage and compaction progress; HTTP endpoints trigger manual compaction and expose usage analysis",
+          "config": "compaction, tool_output, media and warming options directly change context budgeting and compaction behavior"
         }
       },
       "session": {
@@ -319,7 +381,8 @@
           "context": "The agent's system / instructions / permissions / model take effect at request assembly; subagent context is independent",
           "tools": "agent.permissions is the base layer of the permission policy; the tool snapshot is filtered per agent",
           "model": "agent.model is only a Model.Ref; the model resolver validates availability and authentication",
-          "extend": "agents / commands / skills config and Markdown files are hot-loaded by the config system; plugins can transform registries"
+          "extend": "agents / commands / skills config and Markdown files are hot-loaded by the config system; plugins can transform registries",
+          "config": "agents and Markdown agent files are the configuration entry points for agent identity, prompts and permissions; see the Configuration Handbook for full fields and examples"
         }
       },
       "tools": {
@@ -337,7 +400,8 @@
           "context": "Tool results are the bulk of history; they enter the request only after uniform truncation and the media budget",
           "agent": "The permission policy layers agent and session rules; subagent and skill are tools too",
           "extend": "Managed/config policies constrain tools and plugins; Formatter runs after file writes",
-          "model": "Model policy decides whether to expose patch or edit/write, and affects the Code Mode tool catalog"
+          "model": "Model policy decides whether to expose patch or edit/write, and affects the Code Mode tool catalog",
+          "config": "permissions and policies are declared in opencode.jsonc; see the Configuration Handbook for rule syntax, ordering and defaults"
         }
       },
       "model": {
@@ -355,7 +419,8 @@
           "context": "limit.context and prices are inputs to window budget and billing; cache policy affects prefix reuse",
           "extend": "providers config and built-in provider plugins together make up the model catalog",
           "agent": "agent.model and request overrides are merged into the request at resolution time",
-          "server": "Model and Provider lists are exposed through the HTTP API; credentials live in the credential table"
+          "server": "Model and Provider lists are exposed through the HTTP API; credentials live in the credential table",
+          "config": "providers, model and identities config decide the model catalog, gateways and company identities; see the Configuration Handbook for recipes"
         }
       },
       "extend": {
@@ -373,12 +438,13 @@
           "context": "MCP instructions and the skill catalog enter context as instruction sources; plugin hooks can rewrite requests and compaction",
           "tools": "MCP tools register into the tool table; policies constrain tools, MCP, skills and plugins",
           "agent": "Markdown agent / command / skill files are discovered from config directories and hot-loaded",
-          "server": "Config and plugin hot updates reach clients through the HTTP API and event stream"
+          "server": "Config and plugin hot updates reach clients through the HTTP API and event stream",
+          "config": "The config system discovers and merges; the Configuration Handbook organizes every configurable item by topic and gives recipes"
         }
       },
       "server": {
         "title": "Server & Clients",
-        "eyebrow": "Module 07 · Server & Clients",
+        "eyebrow": "Module 08 · Server & Clients",
         "tagline": "HTTP API, OpenAPI generation, SSE event stream, CLI/TUI/Desktop and automation.",
         "description": "The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; CLI, TUI, Rust/Rune Desktop, remote machines, persistent terminals, worktrees and automation.",
         "tags": [
@@ -407,6 +473,28 @@
         ],
         "relations": {
           "context": "Interactive demos, Continue-reading mappings and single-page routing rules are explained centrally in the maintenance guide"
+        }
+      },
+      "config": {
+        "title": "Configuration Handbook",
+        "eyebrow": "Module 07 · Config Handbook",
+        "tagline": "Every configurable option on one page: models, prompts and agent identity, permissions, compaction and extensions, with ready-to-use recipes.",
+        "description": "Every configurable item of OpenCode 2.x organized by topic: models and providers, agent identity and prompts, permissions and organization policies, instructions/commands/skills, compaction and media, tool environment, MCP and plugins, runtime switches and defaults; plus copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, gateways and model overrides, compaction tuning and company identities.",
+        "tags": [
+          "Config",
+          "Permissions",
+          "Models",
+          "Agent",
+          "Prompt",
+          "Examples"
+        ],
+        "relations": {
+          "agent": "Semantics and load order of agent identity, system prompt and permission fields live in the Agents & Skills module",
+          "tools": "The permission evaluation chain, shell parsing and the organization-policy action table live in the Tools & Permissions module",
+          "model": "Provider packages, the model catalog, credentials and variant resolution live in the Models & Providers module",
+          "extend": "Config discovery, layering, variable substitution, hot reload and Flags live in the Config & Extensions module",
+          "context": "How compaction, tool_output, media and warming affect context budgeting and compaction lives in the Context Management module",
+          "server": "Runtime behaviors such as update, share, enterprise and automations are implemented by the Server & Clients module"
         }
       }
     }

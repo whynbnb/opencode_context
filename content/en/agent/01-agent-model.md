@@ -70,7 +70,7 @@ The order returned by `list()` puts the selected default agent first (the UI dro
 
 ## 4. Config and Markdown loading
 
-`config/plugin/agent.ts` watches config changes and reloads `Agent.Service`, from three kinds of sources:
+For field-level syntax and complete Markdown / JSON examples see [Configuration Cookbook](open:config-02-examples) and [Configuration Landscape](open:config-01-overview). `config/plugin/agent.ts` watches config changes and reloads `Agent.Service`, from three kinds of sources:
 
 1. **The `agents` field in `opencode.json` / `opencode.jsonc`** (`ConfigAgent.Info`): the key is the agent ID; `disabled: true` removes a built-in or previously defined agent; other fields are shallow-merged onto the existing definition; `model` supports `{ providerID, model, variant? }`.
 2. **Directory scan**: recursively scan Markdown under `agent/`, `agents/` in config directories (`.opencode/`, etc.) (`{agent,agents}/**/*.md`); `mode/`, `modes/` scan only direct children (`{mode,modes}/*.md`). The agent ID prefers the frontmatter `name`, otherwise the relative path with directory prefix and `.md` stripped; the body is forced to be `system` (a `system` in frontmatter is overridden by the body); frontmatter may also include `description`, `mode`, `model`, `variant`, `permissions`, `steps`, etc.; unsupported fields only log warnings and do not affect startup.

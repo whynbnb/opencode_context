@@ -13,7 +13,7 @@ questions:
 
 > Corresponding source: `packages/schema/src/permission.ts`, `core/permission.ts`, `permission/policy.ts`, `permission/saved.ts`, `shell.ts`, `shell/{select,scan,parse,permissions}.ts`, `file-access.ts`, `filesystem/protected.ts`, `env-secret.ts`, `env-secret/redact.ts`, `managed-policy.ts`, `server/handlers/permission.ts`
 
-Tool definitions only state "what can be done"; what truly decides "whether this call is allowed" is the permission engine: it combines agent rules, session rules, saved grants, and organization policies into one policy, evaluates it per resource, and when the user must be asked it suspends the call, waiting for a `permission.replied` event before continuing or denying.
+Tool definitions only state "what can be done"; what truly decides "whether this call is allowed" is the permission engine: it combines agent rules, session rules, saved grants, and organization policies into one policy, evaluates it per resource, and when the user must be asked it suspends the call, waiting for a `permission.replied` event before continuing or denying. For how `permissions` / `policies` are written in `opencode.jsonc`, with commented examples, see [Configuration Cookbook](open:config-02-examples).
 
 ## 1. Rules and Policies: `PermissionPolicy`
 

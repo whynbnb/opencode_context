@@ -20,7 +20,8 @@
 | 04 | 工具与权限 | `#/m/tools` | 工具注册/执行管线/模型策略快照、内置工具、Code Mode、Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略 |
 | 05 | 模型与 Provider | `#/m/model` | Provider 接入包与内置插件、models.dev 目录、模型 Ref/变体、凭据/OAuth/身份、@opencode/ai 协议适配、错误分类与重试 |
 | 06 | 配置与扩展 | `#/m/extend` | 配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件、MCP 生命周期与连接池、Formatter |
-| 07 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
+| 07 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
+| 08 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
 | M | 文档维护 | `#/m/meta` | 仓库结构、构建校验、新增模块/章节/组件、单页路由、继续看映射、源码同步清单 |
 
 模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块视图显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一屏。
@@ -68,9 +69,9 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── 00-start.md       # 首页视图（layout: landing）
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
 │   ├── context/          # 01-overview.md … 13-reference.md
-│   ├── session/ agent/ tools/ model/ extend/ server/   # 各 2 章
+│   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章
 │   ├── meta/01-maintenance.md
-│   └── en/               # 英文镜像：00-start.md、00-demo.md 与 8 个模块同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md 与 9 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```

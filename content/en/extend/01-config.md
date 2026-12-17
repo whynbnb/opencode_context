@@ -13,7 +13,7 @@ questions:
 
 > Corresponding source: `packages/core/src/config.ts`, `config/{discovery,normalize,watch,variable,integration,markdown}.ts`, `config/plugin/*`, `packages/schema/src/config.ts`, `packages/schema/src/config/{flag,policy,experimental}.ts`, `core/flag.ts`, `core/managed-policy.ts`
 
-OpenCode's configuration is not "reading a single `opencode.json`"; rather, it collects an **ordered list of entries (Entry)** from multiple sources — system, user, project, integration, and managed policy — and then merges them by layer. The same configuration both drives the backend server and supports hot updates at runtime.
+OpenCode's configuration is not "reading a single `opencode.json`"; rather, it collects an **ordered list of entries (Entry)** from multiple sources — system, user, project, integration, and managed policy — and then merges them by layer. The same configuration both drives the backend server and supports hot updates at runtime. For every configurable item organized by topic, with defaults and copy-paste examples, see [Configuration Landscape](open:config-01-overview) and [Configuration Cookbook](open:config-02-examples).
 
 ## 1. Discovery Scope of Configuration Files
 

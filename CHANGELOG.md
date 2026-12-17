@@ -4,6 +4,19 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.3.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**（配置手册模块：可配置项全景与配方）:
+  - 新增第 8 个技术模块 `config`（配置手册，`#/m/config`，2 章，中英文同步）：
+    - `content/config/01-overview.md` / `content/en/config/01-overview.md`《可配置项全景：什么可以配、在哪里配》：三层配置写法（JSONC 文档、Markdown/约定目录、环境变量与运行期开关）；八类可配置内容总览；`Config.Info` 全部顶层键逐项速查表（取值、未配置时默认、指向详章）；`permissions` 与 `policies` 规则的作用与顺序；内置 Agent（build / general / explore / plan / compaction / title / summary）的身份与提示词一览、`system` 与 `instructions` 的区别、`identities` 公司身份；LLM/Provider 配置与公共 `settings` 字段；上下文压缩、工具输出、媒体与 `warming`；默认值与默认关闭清单（opt-in-only 与 localOnly flags）；源码索引。
+    - `content/config/02-examples.md` / `content/en/config/02-examples.md`《配置配方：常见场景的使用例子》：最小起步、全局权限与组织策略（有序规则、"最后匹配者生效"）、Markdown 自定义 Agent 与 `agents` 覆盖内置 Agent、`instructions` 追加指令、`commands` 模板文件（`$1` / `$ARGUMENTS` / `` !`cmd` ``）、技能来源、`references`、OpenAI 兼容网关 Provider 配置、覆盖/禁用已有模型与别名模型、推理变体与模型级设置、`identities` 与 `websearch`、压缩/工具输出/媒体/保活调优、MCP 与插件、工具环境与客户端行为、`experimental` 开关与 `OPENCODE_FLAGS`、常见坑与调试清单、源码索引。
+  - `doc.config.json`：新增 `config` 模块（含 `en` 文案与关系说明），`server` 眉标顺延为 Module 08；`context` / `agent` / `tools` / `model` / `extend` 增加指向 `config` 的关系说明（中英文）；站点描述与版本更新。
+  - 首页与既有章节交叉链接：`00-start.md`（8 个技术模块 + 配置手册入口）、`extend/01-config`、`agent/01-agent-model`、`tools/02-shell-permissions`、`model/01-providers-models-auth`、`context/12-config-observability` 中英文均加入指向配置手册两章的 `open:` 链接。
+  - `README.md` / `README.zh-CN.md` 模块地图新增 07 配置手册、目录树加入 `config/`（共 9 个模块）；中英文维护指南目录树与模块核对清单新增「配置手册」行。
+- **changed**:
+  - 文档版本升至 4.3.0（`docs/index.html` 重新生成，约 1,922 KiB）。
+
 ## [4.2.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

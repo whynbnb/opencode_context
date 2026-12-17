@@ -13,7 +13,7 @@ questions:
 
 > 对应源码：`packages/schema/src/permission.ts`、`core/permission.ts`、`permission/policy.ts`、`permission/saved.ts`、`shell.ts`、`shell/{select,scan,parse,permissions}.ts`、`file-access.ts`、`filesystem/protected.ts`、`env-secret.ts`、`env-secret/redact.ts`、`managed-policy.ts`、`server/handlers/permission.ts`
 
-工具定义只说明"能做什么"，真正决定"这次调用放不放行"的是权限引擎：它把 agent 规则、会话规则、已保存授权与组织策略合成一个策略，对每个资源求值；需要询问用户时挂起调用，等待 `permission.replied` 事件再继续或拒绝。
+工具定义只说明"能做什么"，真正决定"这次调用放不放行"的是权限引擎：它把 agent 规则、会话规则、已保存授权与组织策略合成一个策略，对每个资源求值；需要询问用户时挂起调用，等待 `permission.replied` 事件再继续或拒绝。`permissions` / `policies` 在 `opencode.jsonc` 中的写法与带注释示例见 [配置配方](open:config-02-examples)。
 
 ## 1. 规则与策略：`PermissionPolicy`
 

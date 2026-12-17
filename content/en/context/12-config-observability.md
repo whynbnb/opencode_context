@@ -12,6 +12,8 @@ questions:
 
 > Corresponding source: `packages/schema/src/config/compaction.ts`, `packages/schema/src/config/flag.ts`, `packages/schema/src/config/media.ts`, `packages/core/src/config/normalize.ts`, `packages/core/src/config/plugin/observers.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/usage.ts`, `packages/core/src/session/context-usage.ts`, `packages/server/src/handlers/session.ts`, `packages/core/src/session/event.ts`
 
+This chapter covers only the config and observability that affect context; for every configurable item, defaults, and tuning recipes see [Configuration Landscape](open:config-01-overview) and [Configuration Cookbook](open:config-02-examples).
+
 ## 1. Config Options
 
 ### 1.1 `compaction` (`packages/schema/src/config/compaction.ts`)
