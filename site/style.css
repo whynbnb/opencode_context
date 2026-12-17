@@ -2203,7 +2203,7 @@ thead th code {
   line-height: 1.6;
 }
 
-/* ── expanded chapters page (chapters.html) ── */
+/* ── expanded chapter view (module views) ── */
 .chapters-page {
   max-width: 1360px;
 }
@@ -3211,6 +3211,27 @@ body[data-page="split"] .explorer-note {
   .explorer-note,
   .continue-from {
     display: none !important;
+  }
+  /* Split mode prints as two sequential pages instead of a fixed-height grid. */
+  body[data-page="split"] {
+    overflow: visible;
+  }
+  body[data-page="split"] .spa-main {
+    display: block;
+    height: auto;
+    margin-top: 0;
+  }
+  body[data-page="split"] .spa-view {
+    height: auto;
+    overflow: visible;
+    border: none;
+  }
+  body[data-page="split"] .spa-view > .page {
+    padding: 0;
+  }
+  body[data-page="split"] .spa-view[data-view="demo"] {
+    border-right: none;
+    break-after: page;
   }
   .chapters-layout {
     display: block;

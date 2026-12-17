@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.0.0",
+  "docVersion": "4.0.1",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",
@@ -24,7 +24,7 @@
         "缓存",
         "投影"
       ],
-      "demo": "demo.html",
+      "demo": true,
       "relations": [
         {
           "module": "session",
@@ -245,7 +245,7 @@
       "title": "文档维护",
       "eyebrow": "Meta · Maintenance",
       "tagline": "仓库结构、生成器校验、新增模块/章节/组件与源码同步流程。",
-      "description": "这份文档自己的维护手册：多模块仓库结构、页面与命名窗口、构建校验、内容模型、跨模块 open: 链接、继续看映射、交互组件约定与源码升级同步清单。",
+      "description": "这份文档自己的维护手册：多模块仓库结构、单页路由、构建校验、内容模型、跨模块 open: 链接、继续看映射、交互组件约定与源码升级同步清单。",
       "tags": [
         "维护",
         "构建",
@@ -254,7 +254,7 @@
       "relations": [
         {
           "module": "context",
-          "note": "互动演示、继续看映射与窗口复用规则在维护指南中统一说明"
+          "note": "互动演示、继续看映射与单页路由规则在维护指南中统一说明"
         }
       ]
     }

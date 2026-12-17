@@ -5,11 +5,13 @@
  *   node build.mjs           # write docs/index.html
  *   node build.mjs --check   # fail if docs/index.html is stale
  *
- * Content lives in content/NN-name.md. The first file (00-start.md) is the
- * progressive landing page (front matter `layout: landing`); every other file is
- * a deep-dive chapter rendered as a collapsed card + <details> accordion.
+ * The whole site is one HTML document (a hash-routed single-page app). Module
+ * chapters live in content/<module>/NN-name.md and are written into
+ * docs/index.html as always-expanded `.spa-view` sections; content/00-start.md
+ * is the hub landing (`layout: landing`) and content/00-demo.md is the
+ * interactive demo view (`layout: demo`, with `:::widget <name>` placeholders).
  * Markdown subset: headings, paragraphs, lists, tables, blockquotes, fenced
- * code, rules, inline formatting, plus `:::widget <name>` placeholders.
+ * code, rules, inline formatting and `open:<slug>|<heading>` links.
  */
 import { createHash } from "node:crypto"
 import fs from "node:fs"
@@ -21,7 +23,6 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
 const DOCS_DIR = path.join(ROOT, "docs")
 const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
-const DEMO_FILE = path.join(DOCS_DIR, "demo.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
 const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
@@ -695,6 +696,8 @@ function buildPages() {
     moduleIds.add(item.id)
   }
   for (const item of rawModules) {
+    if (item.demo !== undefined && typeof item.demo !== "boolean")
+      throw new BuildError("doc.config.json", 0, `module ${item.id} \`demo\` must be true or false`)
     for (const rel of item.relations ?? []) {
       if (!moduleIds.has(rel.module))
         throw new BuildError("doc.config.json", 0, `module ${item.id} relates to unknown module: ${rel.module}`)
@@ -776,7 +779,7 @@ function buildPages() {
   if (landingMeta.layout !== "landing") throw new BuildError("content/00-start.md", 0, "must declare `layout: landing`")
   const landing = parseChapter(
     landingFile,
-    resolveOpenLinks(landingFile, landingRaw, draftChapters, { landing: true }),
+    resolveOpenLinks(landingFile, landingRaw, draftChapters),
     { landing: true },
   )
 
@@ -786,7 +789,7 @@ function buildPages() {
   if (demoMeta.layout !== "demo") throw new BuildError("content/00-demo.md", 0, "must declare `layout: demo`")
   const demo = parseChapter(
     demoFile,
-    resolveOpenLinks(demoFile, demoRaw, draftChapters, { landing: true }),
+    resolveOpenLinks(demoFile, demoRaw, draftChapters),
     { demo: true },
   )
 
@@ -798,7 +801,7 @@ function buildPages() {
       const slug = slugOf(module.id, name)
       return parseChapter(
         file,
-        resolveOpenLinks(file, raw, draftChapters, { sourceModule: module.id }),
+        resolveOpenLinks(file, raw, draftChapters),
         { slug, module: module.id },
       )
     })
@@ -961,7 +964,7 @@ function buildPages() {
     `    <div class="footer-rule"></div>\n` +
     `    <p>${generatedNote}</p>\n` +
     `    <p>${bodyLine}</p>\n` +
-    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "3.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
+    `    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "4.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>\n` +
     `  </footer>\n`
 
   const totalMinutesAll = modules.reduce((sum, module) => sum + module.minutes, 0)
@@ -1042,9 +1045,9 @@ function buildPages() {
     (metaModule ? `      <a class="btn btn-ghost" href="${routeModule(metaModule.id)}">维护指南 →</a>\n` : "") +
     `    </div>\n` +
     `    <div class="hero-meta">\n` +
-    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
+    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "4.0.0")}</span>\n` +
     `      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
-    `      <span class="badge" title="模块与预计阅读时间">${techModules.length} 个模块 · ${totalChaptersAll} 章 · 约 ${totalMinutesAll} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
+    `      <span class="badge" title="模块与预计阅读时间">${modules.length} 个模块 · ${totalChaptersAll} 章 · 约 ${totalMinutesAll} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
     `    </div>\n` +
     `  </header>\n` +
     `  <section class="landing hub-landing" id="hub-landing">\n${landing.html}\n  </section>\n` +
@@ -1098,7 +1101,7 @@ function buildPages() {
     (demoModule ? `      <a class="btn btn-ghost" href="${routeModule(demoModule.id)}">上下文模块 →</a>\n` : "") +
     `    </div>\n` +
     `    <div class="hero-meta">\n` +
-    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
+    `      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "4.0.0")}</span>\n` +
     `      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
     `      <span class="badge" title="章节与预计时间">上下文机制 · ${demoChapters.length} 章 · 约 ${demoMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
     `    </div>\n` +
@@ -1175,7 +1178,7 @@ function buildPages() {
       `<span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>\n` +
       relationsBlock +
       `        <div class="hero-meta">\n` +
-      `          <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "3.0.0")}</span>\n` +
+      `          <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "4.0.0")}</span>\n` +
       `          <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>\n` +
       `          <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${module.minutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>\n` +
       `        </div>\n` +

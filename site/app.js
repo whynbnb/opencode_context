@@ -82,7 +82,8 @@
     } catch {
       /* ignore */
     }
-    if (!raw || raw === "/" || raw === "hub") return { view: "hub", moduleId: "", anchor: "" }
+    raw = raw.replace(/\/+$/, "")
+    if (!raw || raw === "hub") return { view: "hub", moduleId: "", anchor: "" }
     if (raw.startsWith("/")) {
       const parts = raw.slice(1).split("/")
       if (parts[0] === "split") return { view: "split", moduleId: "", anchor: "" }
@@ -395,7 +396,15 @@
 
   const updateViewChrome = () => {
     const navKey =
-      pageKind === "hub" ? "hub" : pageKind === "demo" || pageKind === "split" ? "demo" : moduleId === "meta" ? "meta" : "modules"
+      pageKind === "hub"
+        ? currentRoute.anchor === "modules"
+          ? "modules"
+          : "hub"
+        : pageKind === "demo" || pageKind === "split"
+          ? "demo"
+          : moduleId === "meta"
+            ? "meta"
+            : "modules"
     for (const link of topnavLinks) {
       const active = link.dataset.nav === navKey
       link.classList.toggle("active", active)
@@ -417,10 +426,19 @@
     const historyNav = options.historyNav === true
     const prev = currentRoute
     const same = prev.view === route.view && (route.view !== "module" || prev.moduleId === route.moduleId)
-    if (same && route.view !== "split") {
+    if (same) {
       currentRoute = route
-      if (route.anchor) revealId(route.anchor, smooth)
-      else if (!historyNav) window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      updateViewChrome()
+      if (route.view === "split") return
+      if (route.anchor) {
+        revealId(route.anchor, smooth)
+      } else if (historyNav) {
+        // Restore the scroll position stored on this history entry (browser back/forward within one view).
+        if (typeof options.entryScroll === "number")
+          window.scrollTo({ top: options.entryScroll, left: 0, behavior: "instant" })
+      } else {
+        window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      }
       return
     }
     // Persist the outgoing view's scroll position before hiding it.
@@ -445,6 +463,15 @@
       pageKind = "hub"
       moduleId = ""
       nextViews = [viewBy("hub")].filter(Boolean)
+      const fallbackHref = routeHref(route)
+      if (window.location.hash && window.location.hash !== fallbackHref) {
+        try {
+          history.replaceState(null, "", fallbackHref)
+        } catch {
+          /* ignore */
+        }
+        lastAppliedHash = fallbackHref
+      }
     }
     currentRoute = route
     for (const view of views) view.hidden = !nextViews.includes(view)
@@ -491,6 +518,11 @@
     lastAppliedHash = canonical
     if (options.push !== false && window.location.hash !== canonical) {
       try {
+        if (pageKind !== "split") {
+          // Keep the outgoing entry's reading position so Back can return to it.
+          const entryState = history.state && typeof history.state === "object" ? history.state : {}
+          history.replaceState({ ...entryState, scroll: Math.round(window.scrollY || html.scrollTop || 0) }, "")
+        }
         history.pushState(null, "", canonical)
       } catch {
         window.location.hash = canonical
@@ -530,7 +562,17 @@
     applyRoute(parseRoute(hash), { smooth: false, historyNav: true })
   }
   window.addEventListener("hashchange", syncFromLocation)
-  window.addEventListener("popstate", syncFromLocation)
+  window.addEventListener("popstate", (event) => {
+    const hash = window.location.hash
+    if (hash === lastAppliedHash) return
+    lastAppliedHash = hash
+    const state = event.state
+    applyRoute(parseRoute(hash), {
+      smooth: false,
+      historyNav: true,
+      entryScroll: state && typeof state.scroll === "number" ? state.scroll : null,
+    })
+  })
 
   // ── search UI ────────────────────────────────────────────────────────────
   if (searchInput) {
@@ -1391,7 +1433,7 @@
   const initialRaw = window.location.hash
   const initialRoute = parseRoute(initialRaw)
   const initialCanonical = routeHref(initialRoute)
-  if (initialRaw && !initialRaw.startsWith("#/")) {
+  if (initialRaw && initialRaw !== initialCanonical) {
     try {
       history.replaceState(null, "", initialCanonical)
     } catch {
