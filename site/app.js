@@ -912,9 +912,140 @@
     })
   }
 
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: prefix mechanism + undo/redo impact
+  // ════════════════════════════════════════════════════════════════════════
+  const initPrefix = () => {
+    const container = $('[data-widget="prefix"]')
+    if (!container) return
+    let tab = "prefix"
+    let moreOpen = false
+    let undoMoreOpen = false
+    const state = { msgCount: 0, seq: [], compacted: 0, last: "init" }
+
+    const seg = (cls, flex, name, sub) =>
+      `<div class="pf-seg ${cls}" style="flex:${flex} 1 0"><span class="pf-name">${esc(name)}</span><span class="pf-sub">${esc(sub)}</span></div>`
+
+    const prefixPanel = () => {
+      let bar = ""
+      bar += seg("stable", 1.9, "system + 指令基线", "稳定")
+      bar += seg("stable", 0.9, "tools", "稳定")
+      if (state.compacted > 0) bar += seg("rewritten", 1.8, `S${state.compacted} checkpoint`, "历史前缀被重写")
+      else bar += seg("stable", 1.8, "历史前缀", "缓存复用")
+      for (const item of state.seq) {
+        if (item === "msg") bar += seg("new", 1.3, `最新消息 +${state.msgCount}`, "追加在末尾")
+        else bar += seg("new", 1.1, "指令更新", "追加在末尾")
+      }
+      if (state.seq.length === 0 && state.compacted === 0) bar += seg("new", 1.3, "最新消息", "末尾增长")
+      const status = {
+        init: "Provider 会缓存你已发送请求的<strong>开头一段完全相同的字节</strong>。前面绿色部分不变，缓存持续命中；变化只发生在末尾。",
+        append: "追加消息只增长末尾的蓝色部分，前面所有字节不变 → <strong>前缀缓存继续命中</strong>，只有新内容需要重新计算。",
+        instruction: "改 AGENTS.md 不改 system 基线，而是追加一条「指令更新」消息 → <strong>前缀仍不变</strong>，下一个请求继续吃缓存。",
+        compact: "压缩落地：system + tools 仍可复用；从历史开始被新 checkpoint 重写（橙色），<strong>这一段缓存需要重新写入</strong>。",
+      }[state.last]
+      const cacheChip =
+        state.last === "compact"
+          ? '<span class="sim-chip cold">缓存：历史前缀失效</span>'
+          : '<span class="sim-chip hot">缓存：前缀命中</span>'
+
+      return (
+        `<div class="prefix-bar" aria-label="请求前缀示意">${bar}</div>` +
+        `<div class="prefix-actions">` +
+        `<button class="btn btn-small btn-primary" type="button" data-prefix-act="append">追加一条消息</button>` +
+        `<button class="btn btn-small" type="button" data-prefix-act="instruction">改 AGENTS.md</button>` +
+        `<button class="btn btn-small" type="button" data-prefix-act="compact">压缩落地</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-prefix-act="reset">重置</button>` +
+        `<span class="pf-cache">${cacheChip}</span>` +
+        `</div>` +
+        `<div class="prefix-status" id="prefix-status">${status}</div>` +
+        `<div class="pf-legend"><span class="lg stable">可复用</span><span class="lg new">新增内容</span><span class="lg rewritten">前缀被重写</span></div>` +
+        `<details class="prefix-more"${moreOpen ? " open" : ""}><summary>什么会重写前缀？</summary>` +
+        `<ul>` +
+        `<li><strong>不会重写</strong>：新消息与工具结果、指令更新（追加为 system 消息）、输出续写、通用重试。</li>` +
+        `<li><strong>会重写</strong>：压缩落地（新 checkpoint）、媒体预算裁剪点移动、切换模型或凭据（原生状态不再重放）、revert commit 删到压缩 checkpoint 或指令纪元起点。</li>` +
+        `<li><strong>减少重写的手段</strong>：指令按共享度固定排序；后台摘要先扣住、到期才换入；媒体预算用 trigger/target 滞回；空闲摘要只在缓存已冷时换入。</li>` +
+        `</ul><div class="pd-source">session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts</div></details>`
+      )
+    }
+
+    const undoPanel = () => {
+      return (
+        `<div class="undo-grid">` +
+        `<div class="undo-card"><div class="undo-card-head"><span class="undo-tag">Undo</span><span class="undo-sub">/undo</span></div><ul>` +
+        `<li><strong>还没投递的输入</strong>：只从 inbox 取消并把文本放回输入框，历史不变。</li>` +
+        `<li><strong>已进历史的输入</strong>：中断并等待空闲 → 把助手改过的文件恢复到各步开始前 → 记录 staged 回退标记；<strong>消息暂不删除</strong>，界面隐藏之后的消息并把提示词放回输入框。</li>` +
+        `<li>staged 期间<strong>历史和缓存前缀都没变</strong>，可以随时 Redo。</li>` +
+        `</ul></div>` +
+        `<div class="undo-card"><div class="undo-card-head"><span class="undo-tag redo">Redo</span><span class="undo-sub">/redo</span></div><ul>` +
+        `<li>只在 Undo 仍处于 staged 状态时可用：恢复文件、收回输入框里被还原的提示词、清掉标记。</li>` +
+        `<li>没有任何消息被删过，<strong>上下文与 prompt cache 都不受影响</strong>。</li>` +
+        `<li>一旦发送新消息或执行 <code>/compact</code>，staged undo 会先被 commit，之后不能再 Redo。</li>` +
+        `</ul></div>` +
+        `</div>` +
+        `<details class="undo-more"${undoMoreOpen ? " open" : ""}><summary>继续发送后：commit 对上下文做了什么？</summary><ul>` +
+        `<li>从回退消息起（含这条用户消息）之后的全部消息行被删除——包括其间的助手/工具消息和 <strong>compaction checkpoint</strong>；对应的 inbox 行一并删除。</li>` +
+        `<li>释放仅被删消息引用的 blob 与 Code Mode REPL 绑定；<code>InstructionState.rewind</code> 回滚指令状态：能保留纪元基线则前缀只是变短、缓存仍可复用；若删掉纪元起点则清空并在下一步重建基线（前缀改变）。</li>` +
+        `<li>若删掉了压缩 checkpoint，历史会退回到更早的 checkpoint 或原始 transcript，<strong>上下文可能重新变大</strong>；随后才把新输入入队并唤醒执行。</li>` +
+        `<li>Undo 要求会话不活跃（忙碌时返回 BusyError）；TUI 会先中断并等待空闲。</li>` +
+        `</ul><div class="pd-source">session/revert.ts · session/projector.ts（RevertEvent.Committed）· session/instruction-state.ts（rewind）· tui/src/routes/session/index.tsx</div></details>`
+      )
+    }
+
+    const render = () => {
+      container.innerHTML =
+        `<div class="pf-tabs" role="tablist" aria-label="前缀与撤销">` +
+        `<button class="pf-tab${tab === "prefix" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "prefix"}" data-prefix-tab="prefix">前缀机制</button>` +
+        `<button class="pf-tab${tab === "undo" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "undo"}" data-prefix-tab="undo">Undo / Redo 的影响</button>` +
+        `</div>` +
+        `<div class="pf-panel"${tab === "prefix" ? "" : " hidden"}>${tab === "prefix" ? prefixPanel() : ""}</div>` +
+        `<div class="pf-panel"${tab === "undo" ? "" : " hidden"}>${tab === "undo" ? undoPanel() : ""}</div>`
+
+      for (const button of $$("[data-prefix-tab]", container)) {
+        button.addEventListener("click", () => {
+          tab = button.dataset.prefixTab
+          render()
+        })
+      }
+      for (const button of $$("[data-prefix-act]", container)) {
+        button.addEventListener("click", () => {
+          const action = button.dataset.prefixAct
+          if (action === "append") {
+            state.msgCount++
+            if (state.seq[state.seq.length - 1] !== "msg") state.seq.push("msg")
+            state.last = "append"
+          } else if (action === "instruction") {
+            if (!state.seq.includes("instr")) state.seq.push("instr")
+            state.last = "instruction"
+          } else if (action === "compact") {
+            state.compacted++
+            state.msgCount = 0
+            state.seq = []
+            state.last = "compact"
+          } else if (action === "reset") {
+            state.msgCount = 0
+            state.seq = []
+            state.compacted = 0
+            state.last = "init"
+          }
+          render()
+        })
+      }
+      const more = $(".prefix-more", container)
+      more?.addEventListener("toggle", () => {
+        moreOpen = more.open
+      })
+      const undoMore = $(".undo-more", container)
+      undoMore?.addEventListener("toggle", () => {
+        undoMoreOpen = undoMore.open
+      })
+    }
+    render()
+  }
+
   // ── boot widgets ─────────────────────────────────────────────────────────
   initPipeline()
   initBudget()
   initCompaction()
+  initPrefix()
   initScenarios()
 })()

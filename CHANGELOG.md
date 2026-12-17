@@ -4,6 +4,15 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [2.2.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**:
+  - 首页新增「前缀与撤销」互动区域（`:::widget prefix`）：「前缀机制」标签页用可点的分段条演示 system / 指令基线 / tools / 历史前缀 / 最新消息在追加消息、修改 AGENTS.md、压缩落地时哪些可复用、哪段被重写；「Undo / Redo 的影响」标签页用两张卡片与可展开细节说明 staged、clear、commit 三阶段对消息、工作区文件、上下文大小与缓存前缀的影响。
+  - 第 5 章「指令系统」补充 Undo / Redo 三阶段说明（stage / clear / commit）并新增问题入口；维护指南补充新组件约定与白名单。
+- **changed**:
+  - 生成器 `WIDGETS` 白名单新增 `prefix`；文档版本升至 2.2.0。
+
 ## [2.1.2] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

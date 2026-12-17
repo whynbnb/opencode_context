@@ -7,6 +7,7 @@ questions:
   - 改了 AGENTS.md 模型什么时候能看到？
   - 为什么压缩后指令更新通知消失了？
   - 指令来源为什么那样排序？
+  - Undo / Redo 对上下文和缓存有什么影响？
 ---
 # 指令系统：值增量、哈希 Blob 与纪元
 
@@ -245,6 +246,12 @@ rewind(db, sessionID, boundary):
 `at(db, sessionID, seq)` 从 `epoch_start` 的基线出发，顺序应用 `epoch_start..seq` 之间所有 `instructions` 通知携带的 `metadata.instructionDelta`，重建那一刻的值。若某条通知缺少可解码的 delta，则返回 `undefined` 触发删除重来。
 
 如果 revert 清除了 epoch 起点（`seq < epoch_start`），`at` 返回 `undefined`，状态被清空，下一步会以"初始同步"的方式重新建立基线（`initial_values` 取当时值），并继续保留之前 surviving updates 的正确性（注释说明：新基线覆盖所有幸存更新）。
+
+Undo / Redo 在这个机制上分三个阶段（`session/revert.ts`、`projector.ts`，TUI 的 `/undo`、`/redo` 动作）：
+
+- **stage（/undo）**：要求会话空闲（TUI 会先中断并等待）；把助手改过的文件恢复到各步开始前的快照，并在会话上记录 `revert.messageID`。此时**消息行尚未删除**，TUI 只是隐藏回退点及之后的消息，并把那条提示词放回输入框。
+- **clear（/redo）**：仅在 staged 期间可用；恢复文件、清空 `revert` 标记、收回输入框里被还原的文本。因为消息从未被删，**历史与缓存前缀都不受影响**。
+- **commit（发送新输入或 `/compact` 等新工作时自动触发）**：删除回退消息（含该条用户消息）及之后的全部消息行——包括其间的助手/工具消息和 **compaction checkpoint**，删除对应 inbox 行，释放仅被引用的 blob 与 Code Mode REPL 绑定，然后调用 `InstructionState.rewind`（见上）。删掉了压缩 checkpoint 时，历史退回到更早的 checkpoint 或原始 transcript，**上下文可能重新变大**；删掉 epoch 起点时指令状态清空并在下一步重建基线（**前缀缓存改变**）；若基线幸存则只是前缀变短，缓存仍可复用。提交后不能再 Redo。
 
 ### 4.2 预览 `InstructionState.preview`
 
