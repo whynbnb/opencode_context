@@ -36,7 +36,8 @@
 6. **路由与深链**：`#/m/context/h-…`、`#/m/context/ch-…`、`#/demo/widget-…`、`#/hub/modules` 可收藏/刷新；旧的纯锚点 `#ch-…`、`#h-…`、`#widget-…` 会自动映射到对应视图并规范化为 `#/…` 路由。
 7. **继续看**：演示组件里的「继续看」按 `continue-links.json` 多对多映射直达 `#/m/context/…` 小节，被引用小节末尾有「演示里提到」可切回 `#/demo/widget-…`。
 8. **打印**：模块视图整页打印（全部已展开）；演示视图打印前自动展开组件内折叠细节。
-9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化 6 个互动组件——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
+9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个演示组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
+10. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 13 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
 
 ## 构建
 
@@ -64,14 +65,15 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── build.mjs             # 零依赖生成器：front matter、单页全部视图、校验
 ├── site/
 │   ├── style.css         # 主题、单页视图、并排分栏、互动组件、打印
-│   └── app.js            # 单页 hash 路由、位置记忆、搜索筛选、深链 + 6 个互动组件
+│   └── app.js            # 单页 hash 路由、位置记忆、搜索筛选、深链 + 7 个互动组件
 ├── content/
 │   ├── 00-start.md       # 首页视图（layout: landing）
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
+│   ├── 00-cheatsheet.md  # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
 │   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章
 │   ├── meta/01-maintenance.md
-│   └── en/               # 英文镜像：00-start.md、00-demo.md 与 9 个模块同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 9 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```

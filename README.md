@@ -35,7 +35,8 @@ Modules declare directed relations through `relations` in `doc.config.json` (sho
 6. **Routes and deep links**: `#/m/context/h-…`, `#/m/context/ch-…`, `#/demo/widget-…`, `#/hub/modules` can be bookmarked/refreshed; legacy plain anchors `#ch-…`, `#h-…`, `#widget-…` are mapped to the owning view automatically and normalized to a canonical `#/…` route.
 7. **Continue reading**: "Continue reading" chips inside demo widgets follow the many-to-many mapping in `continue-links.json` straight to `#/m/context/…` sections; each referenced section ends with "Demonstrated in" links back to `#/demo/widget-…`.
 8. **Print**: module views print as full pages (everything is already expanded); the demo view expands collapsed widget details before printing.
-9. **Chinese / English switching**: the `EN` / `中文` button in the top bar switches between Chinese and English and stores the choice in `localStorage["opencode-context-doc-lang"]` (kept across reloads). On switch, `site/app.js` replaces each `.spa-view`'s innerHTML in place using the `<template data-lang="en" data-view-key="…">` blocks at the end of `docs/index.html` and re-initializes the 6 interactive widgets — without reloading the page or changing the hash; the current anchor and scroll position (each pane's `scrollTop` in side-by-side mode) are preserved. Navigation, title, search placeholders, split bar, theme/print button copy and widget copy follow `I18N[lang]`. English views share the same anchor ids as Chinese (English reuses the Chinese heading ids by heading order), so deep links work in both languages.
+9. **Chinese / English switching**: the `EN` / `中文` button in the top bar switches between Chinese and English and stores the choice in `localStorage["opencode-context-doc-lang"]` (kept across reloads). On switch, `site/app.js` replaces each `.spa-view`'s innerHTML in place using the `<template data-lang="en" data-view-key="…">` blocks at the end of `docs/index.html` and re-initializes the interactive widgets (the 6 demo widgets plus the cheatsheet) — without reloading the page or changing the hash; the current anchor and scroll position (each pane's `scrollTop` in side-by-side mode) are preserved. Navigation, title, search placeholders, split bar, theme/print button copy and widget copy follow `I18N[lang]`. English views share the same anchor ids as Chinese (English reuses the Chinese heading ids by heading order), so deep links work in both languages.
+10. **Cheatsheet `#/cheatsheet`**: a standalone view kept out of the module chapters: a three-step quick start plus 13 topic cards in 4 groups (get running, everyday commands, safety boundaries, customize & troubleshoot). Every card ends with "Continue reading" chips that jump straight to detailed chapter sections, and targeted sections gain an "In the cheatsheet" backlink; the search box filters topic cards.
 
 ## Build
 
@@ -63,14 +64,15 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 ├── build.mjs             # zero-dependency generator: front matter, all single-page views, validation
 ├── site/
 │   ├── style.css         # themes, single-page views, side-by-side split, interactive widgets, print
-│   └── app.js            # single-page hash routing, scroll memory, search filter, deep links, zh/en switch + 6 interactive widgets
+│   └── app.js            # single-page hash routing, scroll memory, search filter, deep links, zh/en switch + 7 interactive widgets
 ├── content/
 │   ├── 00-start.md       # hub view (layout: landing)
 │   ├── 00-demo.md        # interactive context demo view (layout: demo, with :::widget)
+│   ├── 00-cheatsheet.md  # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
 │   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each
 │   ├── meta/01-maintenance.md
-│   └── en/               # English mirror: 00-start.md, 00-demo.md and same-named chapters for all 9 modules (content/en/<module>/NN-*.md)
+│   └── en/               # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named chapters for all 9 modules (content/en/<module>/NN-*.md)
 └── docs/
     └── index.html        # the only build artifact (single-page app, committed)
 ```

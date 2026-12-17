@@ -30,6 +30,7 @@
       chrome: {
         "nav.label": "页面导航",
         "nav.hub": "首页",
+        "nav.cheatsheet": "速查卡",
         "nav.modules": "模块",
         "nav.demo": "上下文演示",
         "nav.meta": "维护指南",
@@ -45,7 +46,7 @@
         "split.exit": "退出并排",
         "top.label": "回到顶部",
       },
-      search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…" },
+      search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…", cheatsheet: "搜索速查主题…" },
       continue: { label: "继续看", title: (num, title) => `第 ${num} 章 · ${title}` },
       copy: { done: "已复制", failed: "复制失败" },
       pipeline: {
@@ -287,6 +288,171 @@
         moreSource:
           "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
       },
+      cheatsheet: {
+        empty: "没有匹配的速查主题，换个关键词试试。",
+        cardAria: (title) => `速查主题：${title}`,
+        groups: [
+          {
+            title: "跑起来（第一次用）",
+            topics: [
+              {
+                id: "start",
+                title: "启动与运行",
+                lead: "在项目目录启动 TUI，或用 run 一次性执行",
+                lines: [
+                  "`opencode` 打开 TUI；`opencode /path/to/project` 指定目录",
+                  '`opencode run "修复失败的测试"` 一次性执行后退出',
+                  "`opencode -c` 继续上一个会话；`-m provider/model` 指定模型，`--agent` 指定 Agent",
+                  "`--auto` 自动批准未被显式拒绝的权限（谨慎使用）",
+                ],
+              },
+              {
+                id: "connect",
+                title: "登录与选模型",
+                lead: "先连上一个 Provider，再挑一个模型",
+                lines: [
+                  "TUI 里输入 `/connect`，选择 Provider 完成登录或填入 API Key",
+                  "`/models` 切换当前会话模型；`/variants` 切换推理强度 / 变体",
+                  '或写进 `.opencode/opencode.jsonc`：`"model": "provider/model"`',
+                  "未登录时默认只列免费模型；`opencode auth list` 查看已保存的凭据",
+                ],
+              },
+              {
+                id: "chat",
+                title: "提任务、批权限、撤销",
+                lead: "说清楚要改什么，剩下的它会动手",
+                lines: [
+                  "用自然语言说明目标、范围与验收标准",
+                  "需要确认时选 `once` 本次放行 / `always` 以后自动放行 / `reject` 拒绝（可附反馈）",
+                  "`/undo` 撤销上一步、`/redo` 重做；`/diff` 查看当前改动",
+                ],
+              },
+            ],
+          },
+          {
+            title: "每天都会用",
+            topics: [
+              {
+                id: "commands",
+                title: "斜杠命令与自定义命令",
+                lead: "内置命令够日常用，模板文件扩展自己的",
+                lines: [
+                  "`/init` 引导生成 `AGENTS.md`；`/review [commit|branch|pr]` 审查改动（默认未提交）",
+                  "`/new` 新会话、`/sessions` 切换、`/compact` 压缩、`/status` 状态、`/help` 帮助",
+                  "自定义：`.opencode/commands/<name>.md` 写正文模板，`$1` / `$ARGUMENTS` 接收参数",
+                  "模板里用感叹号加反引号包住的 shell 命令（如 `git status`），会先执行并把输出内联进提示词",
+                ],
+              },
+              {
+                id: "agents",
+                title: "Agent 与子代理",
+                lead: "换角色、拆子任务、定义自己的 Agent",
+                lines: [
+                  "`/agents` 切换主 Agent：`build` 执行任务，`plan` 只读规划",
+                  "子代理在独立上下文里并行研究，完成后自动回报给父会话",
+                  "自定义：`.opencode/agents/<name>.md`，正文就是系统提示词，front matter 配 `mode` / `model` / `permissions`",
+                  "或在 `opencode.jsonc` 的 `agents.<id>` 覆盖内置 Agent（`disabled: true` 可移除）",
+                ],
+              },
+              {
+                id: "context",
+                title: "上下文与压缩",
+                lead: "长会话会自动压缩，旧历史变成 checkpoint",
+                lines: [
+                  "`/compact` 手动触发压缩；`/usage` 或 `/stats` 查看 token 用量",
+                  "工具输出超过 2000 行 / 50 KiB 自动截断，完整内容存盘保留 7 天",
+                  '调阈值：`compaction.buffer: "20%"`、`compaction.keep.tokens`、`tool_output.max_lines`',
+                ],
+              },
+              {
+                id: "prompts",
+                title: "提示词与规则文件",
+                lead: "项目规则放 AGENTS.md，追加规则用 instructions",
+                lines: [
+                  "项目根及上层的 `AGENTS.md`（以及 `~/.config/opencode/AGENTS.md`）自动成为常驻指令",
+                  '更多规则：`"instructions": ["docs/STYLE.md", ".cursor/rules/*.md"]`',
+                  "Agent 的 `system` 会整体替换默认系统提示词；只想追加约束请用指令文件",
+                ],
+              },
+            ],
+          },
+          {
+            title: "安全边界",
+            topics: [
+              {
+                id: "permissions",
+                title: "权限规则",
+                lead: "用有序规则决定 allow / ask / deny",
+                lines: [
+                  "`permissions` 是数组，每项 `{ action, resource, effect }`",
+                  "最后匹配的规则生效：先写宽泛规则，再写例外",
+                  "顶层 `permissions` 追加在所有 Agent 规则之后；`always` 只把 `ask` 变 `allow`",
+                  '示例：`{ "action": "shell", "resource": "git status*", "effect": "allow" }`',
+                ],
+              },
+              {
+                id: "safety",
+                source: "permissions",
+                title: "密钥、目录与组织策略",
+                lead: "默认就会挡住常见的危险读取",
+                lines: [
+                  "读取 `*.env` / `*.env.*` 默认需要确认，`*.env.example` 允许",
+                  "项目之外的目录先请求 `external_directory`；敏感目录另有保护",
+                  "`policies` 是组织级 allow/deny：`provider.use`、`tool.use`、`mcp.use`、`plugin.use` …",
+                  "`env_secrets` flag（需显式开启）把密钥只写存储并从工具输出中脱敏",
+                ],
+              },
+              {
+                id: "flags",
+                title: "实验性开关（Flags）",
+                lead: "想尝鲜的功能用 experimental 或环境变量打开",
+                lines: [
+                  "`experimental.<flag>: true`，或 `OPENCODE_FLAGS=full_codemode,todo`",
+                  "必须显式开启：`todo`、`codemode_wait`、`env_secrets`、`model_speeds`、`idle_compaction`",
+                  "`experimental.all_flags: true` 打开其余全部；`-flag` 关闭单个",
+                ],
+              },
+            ],
+          },
+          {
+            title: "定制与排障",
+            topics: [
+              {
+                id: "config",
+                title: "配置文件与热重载",
+                lead: "项目一份、全局一份，改完即生效",
+                lines: [
+                  "项目：`.opencode/opencode.jsonc`；全局：`~/.config/opencode/opencode.jsonc`",
+                  "支持注释、尾逗号与 `{env:VAR}` / `{file:path}`；保存后热重载，无需重启",
+                  "`opencode debug config` 看生效条目，`opencode debug agents` 看全部 Agent",
+                  "全部可配置项与配方见「配置手册」",
+                ],
+              },
+              {
+                id: "extend",
+                title: "MCP 与插件",
+                lead: "外部工具用 MCP，进程内扩展用插件",
+                lines: [
+                  "MCP：`mcp.servers` 配 `local`（`command`）或 `remote`（`url`）；`/mcps` 查看状态",
+                  "插件：自动发现 `.opencode/plugin/`，或在 `plugins` 列表加 npm 包 / 本地路径，`-name` 移除",
+                  "终端里 `opencode mcp list`、`opencode plugin list` 查看",
+                ],
+              },
+              {
+                id: "sessions",
+                title: "会话、撤销与 worktree",
+                lead: "分叉、回退、隔离改动",
+                lines: [
+                  "`/new` 新会话、`/sessions` 切换、`/fork` 从当前点分叉、`/rename` 重命名",
+                  "`/undo` / `/redo` 回退与恢复，`/diff` 看改动",
+                  "`/worktrees` 管理隔离工作区；`opencode run --worktree` 在新 worktree 执行",
+                  "`opencode session list` / `opencode session export` 管理会话",
+                ],
+              },
+            ],
+          },
+        ],
+      },
       scenarios: {
         note: (n) => `点击在当前页面打开对应章节 · 共 ${n} 个问题`,
         more: (n) => `查看全部 ${n} 个问题 ↓`,
@@ -299,6 +465,7 @@
       chrome: {
         "nav.label": "Page navigation",
         "nav.hub": "Home",
+        "nav.cheatsheet": "Cheatsheet",
         "nav.modules": "Modules",
         "nav.demo": "Context demo",
         "nav.meta": "Maintenance",
@@ -314,7 +481,12 @@
         "split.exit": "Exit side-by-side",
         "top.label": "Back to top",
       },
-      search: { split: "Side-by-side reading…", hub: "Search modules / chapters…", module: "Search chapters / questions…" },
+      search: {
+        split: "Side-by-side reading…",
+        hub: "Search modules / chapters…",
+        module: "Search chapters / questions…",
+        cheatsheet: "Search cheat topics…",
+      },
       continue: { label: "Continue reading", title: (num, title) => `Ch. ${num} · ${title}` },
       copy: { done: "Copied", failed: "Copy failed" },
       pipeline: {
@@ -556,6 +728,171 @@
         moreSource:
           "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
       },
+      cheatsheet: {
+        empty: "No matching cheat topics. Try another keyword.",
+        cardAria: (title) => `Cheat topic: ${title}`,
+        groups: [
+          {
+            title: "Get running (first time)",
+            topics: [
+              {
+                id: "start",
+                title: "Start and run",
+                lead: "Open the TUI in a project, or run once with run",
+                lines: [
+                  "`opencode` opens the TUI; `opencode /path/to/project` picks a directory",
+                  '`opencode run "fix the failing tests"` runs once and exits',
+                  "`opencode -c` continues the last session; `-m provider/model` picks a model, `--agent` picks an agent",
+                  "`--auto` auto-approves permissions that are not explicitly denied (use with care)",
+                ],
+              },
+              {
+                id: "connect",
+                title: "Sign in and pick a model",
+                lead: "Connect a provider first, then choose a model",
+                lines: [
+                  "In the TUI type `/connect`, choose a provider and sign in or paste an API key",
+                  "`/models` switches the session model; `/variants` switches reasoning effort / variant",
+                  'Or write `.opencode/opencode.jsonc`: `"model": "provider/model"`',
+                  "Signed out, only free models are listed by default; `opencode auth list` shows saved credentials",
+                ],
+              },
+              {
+                id: "chat",
+                title: "Ask, approve, undo",
+                lead: "Say what to change; the agent does the work",
+                lines: [
+                  "Describe the goal, scope and acceptance criteria in plain language",
+                  "When asked: `once` allows this time, `always` allows from now on, `reject` denies (you can add feedback)",
+                  "`/undo` reverts the last step, `/redo` redoes it; `/diff` shows current changes",
+                ],
+              },
+            ],
+          },
+          {
+            title: "Everyday commands",
+            topics: [
+              {
+                id: "commands",
+                title: "Slash commands and custom commands",
+                lead: "Built-ins for daily use; template files for your own",
+                lines: [
+                  "`/init` bootstraps `AGENTS.md`; `/review [commit|branch|pr]` reviews changes (uncommitted by default)",
+                  "`/new` new session, `/sessions` switch, `/compact` compact, `/status` status, `/help` help",
+                  "Custom: put a body template in `.opencode/commands/<name>.md`; `$1` / `$ARGUMENTS` receive arguments",
+                  "A shell command wrapped in exclamation mark + backticks (like `git status`) runs first and its output is inlined into the prompt",
+                ],
+              },
+              {
+                id: "agents",
+                title: "Agents and subagents",
+                lead: "Switch roles, split subtasks, define your own agent",
+                lines: [
+                  "`/agents` switches the primary agent: `build` executes tasks, `plan` plans read-only",
+                  "Subagents research in parallel in an independent context and report back to the parent session",
+                  "Custom: `.opencode/agents/<name>.md` — the body is the system prompt, front matter sets `mode` / `model` / `permissions`",
+                  "Or override a built-in agent under `agents.<id>` in `opencode.jsonc` (`disabled: true` removes it)",
+                ],
+              },
+              {
+                id: "context",
+                title: "Context and compaction",
+                lead: "Long sessions compact automatically; old history becomes a checkpoint",
+                lines: [
+                  "`/compact` compacts on demand; `/usage` or `/stats` shows token usage",
+                  "Tool output over 2000 lines / 50 KiB is truncated automatically; the full output is saved to disk for 7 days",
+                  'Tune thresholds: `compaction.buffer: "20%"`, `compaction.keep.tokens`, `tool_output.max_lines`',
+                ],
+              },
+              {
+                id: "prompts",
+                title: "Prompts and rules files",
+                lead: "Project rules go in AGENTS.md; extra rules via instructions",
+                lines: [
+                  "`AGENTS.md` in the project root and its ancestors (plus `~/.config/opencode/AGENTS.md`) becomes ambient instructions automatically",
+                  'More rules: `"instructions": ["docs/STYLE.md", ".cursor/rules/*.md"]`',
+                  "An agent's `system` replaces the default system prompt entirely; to only add constraints use instruction files",
+                ],
+              },
+            ],
+          },
+          {
+            title: "Safety boundaries",
+            topics: [
+              {
+                id: "permissions",
+                title: "Permission rules",
+                lead: "Ordered rules decide allow / ask / deny",
+                lines: [
+                  "`permissions` is an array of `{ action, resource, effect }`",
+                  "The last matching rule wins: write broad rules first, exceptions after",
+                  "Top-level `permissions` are appended after every agent's rules; `always` only turns `ask` into `allow`",
+                  'Example: `{ "action": "shell", "resource": "git status*", "effect": "allow" }`',
+                ],
+              },
+              {
+                id: "safety",
+                source: "permissions",
+                title: "Secrets, directories and org policies",
+                lead: "Common dangerous reads are blocked by default",
+                lines: [
+                  "Reading `*.env` / `*.env.*` asks by default; `*.env.example` is allowed",
+                  "Directories outside the project ask for `external_directory` first; sensitive folders have extra protection",
+                  "`policies` are organization-level allow/deny: `provider.use`, `tool.use`, `mcp.use`, `plugin.use` …",
+                  "The `env_secrets` flag (opt-in) stores secrets write-only and scrubs them from tool output",
+                ],
+              },
+              {
+                id: "flags",
+                title: "Experimental flags",
+                lead: "Turn on early features via experimental or env vars",
+                lines: [
+                  "`experimental.<flag>: true`, or `OPENCODE_FLAGS=full_codemode,todo`",
+                  "Must be named explicitly: `todo`, `codemode_wait`, `env_secrets`, `model_speeds`, `idle_compaction`",
+                  "`experimental.all_flags: true` turns on the rest; `-flag` turns one off",
+                ],
+              },
+            ],
+          },
+          {
+            title: "Customize and troubleshoot",
+            topics: [
+              {
+                id: "config",
+                title: "Config files and hot reload",
+                lead: "One project file, one global file — changes apply live",
+                lines: [
+                  "Project: `.opencode/opencode.jsonc`; global: `~/.config/opencode/opencode.jsonc`",
+                  "Supports comments, trailing commas and `{env:VAR}` / `{file:path}`; saving hot-reloads with no restart",
+                  "`opencode debug config` lists effective entries; `opencode debug agents` lists every agent",
+                  "For every option and recipe see the Configuration Handbook",
+                ],
+              },
+              {
+                id: "extend",
+                title: "MCP and plugins",
+                lead: "External tools via MCP, in-process extensions via plugins",
+                lines: [
+                  "MCP: `mcp.servers` takes `local` (`command`) or `remote` (`url`); `/mcps` shows status",
+                  "Plugins: auto-discovered under `.opencode/plugin/`, or add npm packages / local paths to `plugins`; `-name` removes one",
+                  "In a terminal: `opencode mcp list`, `opencode plugin list`",
+                ],
+              },
+              {
+                id: "sessions",
+                title: "Sessions, undo and worktrees",
+                lead: "Fork, revert and isolate changes",
+                lines: [
+                  "`/new` new session, `/sessions` switch, `/fork` fork from here, `/rename` rename",
+                  "`/undo` / `/redo` revert and restore; `/diff` shows changes",
+                  "`/worktrees` manages isolated workspaces; `opencode run --worktree` runs in a new worktree",
+                  "`opencode session list` / `opencode session export` manage sessions",
+                ],
+              },
+            ],
+          },
+        ],
+      },
       scenarios: {
         note: (n) => `Click to open the matching chapter in this page · ${n} questions total`,
         more: (n) => `Show all ${n} questions ↓`,
@@ -642,6 +979,7 @@
     const anchor = route.anchor ? "/" + route.anchor : ""
     if (route.view === "split") return ROUTE_SPLIT
     if (route.view === "demo") return "#/demo" + anchor
+    if (route.view === "cheatsheet") return "#/cheatsheet" + anchor
     if (route.view === "module") return "#/m/" + route.moduleId + anchor
     return "#/hub" + anchor
   }
@@ -660,6 +998,8 @@
       if (parts[0] === "split") return { view: "split", moduleId: "", anchor: "" }
       if (parts[0] === "hub") return { view: "hub", moduleId: "", anchor: parts.slice(1).join("/") || "" }
       if (parts[0] === "demo") return { view: "demo", moduleId: "", anchor: parts.slice(1).join("/") || "" }
+      if (parts[0] === "cheatsheet")
+        return { view: "cheatsheet", moduleId: "", anchor: parts.slice(1).join("/") || "" }
       if (parts[0] === "m" && parts[1])
         return { view: "module", moduleId: parts[1], anchor: parts.slice(2).join("/") || "" }
       return { view: "hub", moduleId: "", anchor: "" }
@@ -814,7 +1154,10 @@
       const key = isModule ? el.dataset.chapterDoc : el.dataset.card
       const levelOk = activeLevel === "all" || !el.dataset.level || el.dataset.level === activeLevel
       const queryOk =
-        !searchQuery || (isHub ? moduleSearchText(key) : chapterSearchText(key)).includes(searchQuery)
+        !searchQuery ||
+        (pageKind === "cheatsheet"
+          ? (el.dataset.search || "").includes(searchQuery)
+          : (isHub ? moduleSearchText(key) : chapterSearchText(key)).includes(searchQuery))
       const show = levelOk && queryOk
       el.classList.toggle("hidden-by-filter", !show)
       if (show) visible++
@@ -972,11 +1315,13 @@
         ? currentRoute.anchor === "modules"
           ? "modules"
           : "hub"
-        : pageKind === "demo" || pageKind === "split"
-          ? "demo"
-          : moduleId === "meta"
-            ? "meta"
-            : "modules"
+        : pageKind === "cheatsheet"
+          ? "cheatsheet"
+          : pageKind === "demo" || pageKind === "split"
+            ? "demo"
+            : moduleId === "meta"
+              ? "meta"
+              : "modules"
     for (const link of topnavLinks) {
       const active = link.dataset.nav === navKey
       link.classList.toggle("active", active)
@@ -987,7 +1332,13 @@
       const searchText = I18N[lang].search
       searchInput.disabled = pageKind === "split"
       searchInput.placeholder =
-        pageKind === "split" ? searchText.split : pageKind === "hub" ? searchText.hub : searchText.module
+        pageKind === "split"
+          ? searchText.split
+          : pageKind === "hub"
+            ? searchText.hub
+            : pageKind === "cheatsheet"
+              ? searchText.cheatsheet
+              : searchText.module
       if (pageKind === "split") searchInput.blur()
     }
     if (splitBar) splitBar.setAttribute("aria-hidden", pageKind === "split" ? "false" : "true")
@@ -1189,7 +1540,9 @@
           if (first) navigateHref("#/m/" + moduleId + "/" + first.id, { smooth: true, push: true })
         } else {
           const first = $$("[data-card]", activeView).find((card) => !card.classList.contains("hidden-by-filter"))
-          if (first) first.click()
+          if (!first) return
+          if (first.tagName === "A") first.click()
+          else first.scrollIntoView({ behavior: "smooth", block: "center" })
         }
       }
     })
@@ -1918,6 +2271,47 @@
     render()
   }
 
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: cheatsheet (standalone view; every card ends with Continue reading links)
+  // ════════════════════════════════════════════════════════════════════════
+  const cheatFmt = (text) =>
+    esc(text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+
+  const initCheatsheet = () => {
+    const container = $('[data-widget="cheatsheet"]')
+    if (!container) return
+    const T = I18N[lang].cheatsheet
+    container.innerHTML =
+      `<div class="cheat-groups">` +
+      T.groups
+        .map(
+          (group) =>
+            `<section class="cheat-group">` +
+            `<h3 class="cheat-group-title">${esc(group.title)}</h3>` +
+            `<div class="cheat-grid">` +
+            group.topics
+              .map((topic) => {
+                const search = [topic.title, topic.lead, ...(topic.lines ?? [])].join(" ").toLowerCase()
+                return (
+                  `<article class="cheat-topic" id="cheat-${esc(topic.id)}" data-card="cheat-${esc(topic.id)}" data-search="${esc(search)}" aria-label="${esc(T.cardAria(topic.title))}">` +
+                  `<h4 class="cheat-title">${esc(topic.title)}</h4>` +
+                  `<p class="cheat-lead">${cheatFmt(topic.lead)}</p>` +
+                  `<ul class="cheat-lines">${(topic.lines ?? []).map((line) => `<li>${cheatFmt(line)}</li>`).join("")}</ul>` +
+                  continueHtml("cheatsheet." + (topic.source || topic.id)) +
+                  `</article>`
+                )
+              })
+              .join("") +
+            `</div>` +
+            `</section>`,
+        )
+        .join("") +
+      `</div>` +
+      `<p class="search-empty" hidden>${esc(T.empty)}</p>`
+  }
+
   // ── language switching (in-place view re-render + i18n) ──────────────────
   const langBtn = doc.getElementById("lang-toggle")
   const metaDesc = doc.getElementById("meta-description")
@@ -1936,6 +2330,7 @@
     initPrefix()
     initSubagent()
     initScenarios()
+    initCheatsheet()
   }
   const refreshViewBindings = () => {
     levelButtons = $$("[data-level-filter]")

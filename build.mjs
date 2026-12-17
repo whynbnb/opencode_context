@@ -29,9 +29,10 @@ const DOCS_DIR = path.join(ROOT, "docs")
 const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
-const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet"])
 const routeHub = (anchor = "") => `#/hub${anchor ? `/${anchor}` : ""}`
 const routeDemo = (anchor = "") => `#/demo${anchor ? `/${anchor}` : ""}`
+const routeCheatsheet = (anchor = "") => `#/cheatsheet${anchor ? `/${anchor}` : ""}`
 const routeModule = (moduleId, anchor = "") => `#/m/${moduleId}${anchor ? `/${anchor}` : ""}`
 const ROUTE_SPLIT = "#/split"
 
@@ -272,6 +273,7 @@ function previewFromHtml(html) {
 function parseChapter(file, raw, options = {}) {
   const landing = options.landing === true
   const demo = options.demo === true
+  const cheatsheet = options.cheatsheet === true
   const chapterSlug = options.slug ?? path.basename(file, ".md")
   const locale = options.locale === "en" ? "en" : "zh"
   const idSequence = Array.isArray(options.idSequence) ? options.idSequence : null
@@ -343,7 +345,8 @@ function parseChapter(file, raw, options = {}) {
     const widget = WIDGET_RE.exec(line)
     if (widget) {
       flushParagraph()
-      if (!demo) throw new BuildError(file, lineNumber, ":::widget is only supported in the demo layout")
+      if (!demo && !cheatsheet)
+        throw new BuildError(file, lineNumber, ":::widget is only supported in the demo and cheatsheet layouts")
       const name = widget[1]
       if (!WIDGETS.has(name)) throw new BuildError(file, lineNumber, `unknown widget: ${name}`)
       append(
@@ -393,7 +396,7 @@ function parseChapter(file, raw, options = {}) {
       flushParagraph()
       const rawLevel = heading[1].length
       const text = heading[2].trim()
-      if (rawLevel === 2 && !landing && !demo) {
+      if (rawLevel === 2 && !landing && !demo && !cheatsheet) {
         flushParagraph()
         const id = headingId(text, rawLevel, true)
         toc.push({ id, text, level: 2 })
@@ -409,9 +412,11 @@ function parseChapter(file, raw, options = {}) {
         ? routeModule(options.module, id)
         : options.demo
           ? routeDemo(id)
-          : options.landing
-            ? routeHub(id)
-            : `#${id}`
+          : options.cheatsheet
+            ? routeCheatsheet(id)
+            : options.landing
+              ? routeHub(id)
+              : `#${id}`
       append(
         `<h${level} id="${id}">${inline(text)}` +
           `<a class="anchor" href="${anchorHref}" aria-hidden="true" tabindex="-1">#</a></h${level}>\n`,
@@ -607,7 +612,7 @@ function parseChapter(file, raw, options = {}) {
     demo,
     leadHtml: leadHtml.trim(),
     sections,
-    html: landing || demo ? leadHtml : undefined,
+    html: landing || demo || cheatsheet ? leadHtml : undefined,
   }
 }
 
@@ -719,7 +724,15 @@ function loadContinueLinks(chapters, locale = "zh") {
       links.push(link)
       const refs = refsByAnchor.get(anchor) ?? []
       if (!refs.some((ref) => ref.sourceId === sourceId)) {
-        refs.push({ sourceId, label, widget, href: routeDemo(`widget-${widget}`) })
+        refs.push({
+          sourceId,
+          label,
+          widget,
+          href:
+            widget === "cheatsheet"
+              ? routeCheatsheet(`cheat-${sourceId.slice("cheatsheet.".length)}`)
+              : routeDemo(`widget-${widget}`),
+        })
         refsByAnchor.set(anchor, refs)
       }
     }
@@ -731,8 +744,16 @@ function loadContinueLinks(chapters, locale = "zh") {
 /** Append a compact "demonstrated in" back-link footer to sections that demos link to. */
 function applyContinueBacklinks(chapters, refsByAnchor, locale = "zh") {
   if (refsByAnchor.size === 0) return
-  const backLabel = locale === "en" ? "Demonstrated in" : "演示里提到"
-  const backTitle = (label) => (locale === "en" ? `Back to the demo: ${label}` : `回到演示页：${label}`)
+  const kinds = {
+    demo: {
+      label: locale === "en" ? "Demonstrated in" : "演示里提到",
+      title: (label) => (locale === "en" ? `Back to the demo: ${label}` : `回到演示页：${label}`),
+    },
+    cheatsheet: {
+      label: locale === "en" ? "In the cheatsheet" : "速查卡提到",
+      title: (label) => (locale === "en" ? `Back to the cheatsheet: ${label}` : `回到速查卡：${label}`),
+    },
+  }
   for (const chapter of chapters) {
     for (const section of chapter.sections) {
       const matched = new Map()
@@ -741,13 +762,18 @@ function applyContinueBacklinks(chapters, refsByAnchor, locale = "zh") {
         for (const ref of refs) matched.set(ref.sourceId, ref)
       }
       if (matched.size === 0) continue
-      const links = Array.from(matched.values())
-        .map(
-          (ref) =>
-            `<a href="${ref.href}" title="${escapeHtml(backTitle(ref.label))}">${escapeHtml(ref.label)}</a>`,
-        )
-        .join("")
-      section.html += `<div class="continue-from"><span class="continue-from-label">${backLabel}</span>${links}</div>\n`
+      const refs = Array.from(matched.values())
+      for (const kind of ["demo", "cheatsheet"]) {
+        const group = refs.filter((ref) => (kind === "cheatsheet" ? ref.widget === "cheatsheet" : ref.widget !== "cheatsheet"))
+        if (group.length === 0) continue
+        const links = group
+          .map(
+            (ref) =>
+              `<a href="${ref.href}" title="${escapeHtml(kinds[kind].title(ref.label))}">${escapeHtml(ref.label)}</a>`,
+          )
+          .join("")
+        section.html += `<div class="continue-from" data-kind="${kind}"><span class="continue-from-label">${kinds[kind].label}</span>${links}</div>\n`
+      }
     }
   }
 }
@@ -802,6 +828,15 @@ const UI = {
     openChapterAria: (title) => `打开章节：${title}`,
     open: "打开",
     all: "全部",
+    cheatsheetKicker: "上手速查卡 · Cheatsheet",
+    cheatsheetFallbackTitle: "OpenCode 速查卡",
+    cheatsheetBtnTopics: "看主题速查",
+    cheatsheetBtnModules: "模块地图",
+    cheatsheetBtnConfig: "配置手册 →",
+    badgeCheatsheetTitle: "速查卡与定位",
+    badgeCheatsheetText: (updated) => `速查卡 · 每个主题直达详细章节 · 更新于 ${updated}`,
+    cheatsheetFooter: (hubHref, configHref) =>
+      `这是独立的速查卡视图，不混入模块章节；返回 <a href="${hubHref}">模块首页</a> 或打开 <a href="${configHref}">配置手册</a>。所有视图都在同一个 HTML 内按需切换。`,
     demoKicker: "上下文机制 · 互动演示",
     demoFallbackTitle: "上下文机制 · 互动演示",
     demoBtnPipeline: "五步看懂一次请求",
@@ -888,6 +923,15 @@ const UI = {
     openChapterAria: (title) => `Open chapter: ${title}`,
     open: "Open",
     all: "All",
+    cheatsheetKicker: "Quick-start cheatsheet",
+    cheatsheetFallbackTitle: "OpenCode Cheatsheet",
+    cheatsheetBtnTopics: "Browse cheat topics",
+    cheatsheetBtnModules: "Module map",
+    cheatsheetBtnConfig: "Configuration Handbook →",
+    badgeCheatsheetTitle: "Cheatsheet and scope",
+    badgeCheatsheetText: (updated) => `Cheatsheet · every topic links straight to detailed chapters · Updated ${updated}`,
+    cheatsheetFooter: (hubHref, configHref) =>
+      `This is the standalone cheatsheet view, kept out of the module chapters; back to <a href="${hubHref}">Modules home</a> or open the <a href="${configHref}">Configuration Handbook</a>. Every view switches on demand inside the same HTML file.`,
     demoKicker: "Context Management · Interactive demo",
     demoFallbackTitle: "Context Management · Interactive demo",
     demoBtnPipeline: "One request in five steps",
@@ -1031,18 +1075,18 @@ function buildPages() {
     return files
   }
 
-  // Root markdown (Chinese source): exactly a hub landing (00-start.md) and a demo landing (00-demo.md).
+  // Root markdown (Chinese source): a hub landing (00-start.md), a demo landing (00-demo.md) and a cheatsheet (00-cheatsheet.md).
   const zhRootEntries = fs.readdirSync(CONTENT_DIR, { withFileTypes: true })
   const zhRootMarkdown = zhRootEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .map((entry) => entry.name)
     .sort()
   for (const name of zhRootMarkdown) {
-    if (name !== "00-start.md" && name !== "00-demo.md")
+    if (name !== "00-start.md" && name !== "00-demo.md" && name !== "00-cheatsheet.md")
       throw new BuildError(
         `content/${name}`,
         0,
-        "root markdown is limited to 00-start.md and 00-demo.md; move chapters into a module folder",
+        "root markdown is limited to 00-start.md, 00-demo.md and 00-cheatsheet.md; move chapters into a module folder",
       )
   }
   for (const entry of zhRootEntries) {
@@ -1051,6 +1095,8 @@ function buildPages() {
   }
   if (!zhRootMarkdown.includes("00-start.md")) throw new BuildError("content/00-start.md", 0, "missing hub landing")
   if (!zhRootMarkdown.includes("00-demo.md")) throw new BuildError("content/00-demo.md", 0, "missing demo landing")
+  if (!zhRootMarkdown.includes("00-cheatsheet.md"))
+    throw new BuildError("content/00-cheatsheet.md", 0, "missing cheatsheet page")
 
   const zhModuleFiles = new Map()
   for (const item of rawModules) zhModuleFiles.set(item.id, listModuleFiles(item.id, CONTENT_DIR, "content"))
@@ -1066,11 +1112,16 @@ function buildPages() {
       entry.isFile() &&
       entry.name.endsWith(".md") &&
       entry.name !== "00-start.md" &&
-      entry.name !== "00-demo.md"
+      entry.name !== "00-demo.md" &&
+      entry.name !== "00-cheatsheet.md"
     )
-      throw new BuildError(`content/en/${entry.name}`, 0, "English root markdown is limited to 00-start.md and 00-demo.md")
+      throw new BuildError(
+        `content/en/${entry.name}`,
+        0,
+        "English root markdown is limited to 00-start.md, 00-demo.md and 00-cheatsheet.md",
+      )
   }
-  for (const name of ["00-start.md", "00-demo.md"]) {
+  for (const name of ["00-start.md", "00-demo.md", "00-cheatsheet.md"]) {
     if (!fs.existsSync(path.join(enRootDir, name)))
       throw new BuildError(`content/en/${name}`, 0, "missing English translation")
   }
@@ -1150,6 +1201,7 @@ function buildPages() {
     }
     const landingParsed = readRoot("00-start.md", "__landing__", { landing: true }, "landing")
     const demoParsed = readRoot("00-demo.md", "__demo__", { demo: true }, "demo")
+    const cheatsheetParsed = readRoot("00-cheatsheet.md", "__cheatsheet__", { cheatsheet: true }, "cheatsheet")
 
     // Final pass: parse chapters again with module-aware `open:` links resolved.
     for (const module of modules) {
@@ -1187,6 +1239,8 @@ function buildPages() {
       landingMeta: landingParsed.meta,
       demo: demoParsed.chapter,
       demoMeta: demoParsed.meta,
+      cheatsheet: cheatsheetParsed.chapter,
+      cheatsheetMeta: cheatsheetParsed.meta,
       allChapters,
       continueRegistry,
     }
@@ -1203,7 +1257,7 @@ function buildPages() {
 
   const renderLocale = (content, locale, meta) => {
     const L = UI[locale]
-    const { modules, landing, landingMeta, demo, demoMeta, continueRegistry } = content
+    const { modules, landing, landingMeta, demo, demoMeta, cheatsheet, cheatsheetMeta, continueRegistry } = content
     const moduleById = new Map(modules.map((module) => [module.id, module]))
     const demoModule = modules.find((module) => module.demo) ?? null
     const metaModule = modules.find((module) => module.kind === "meta") ?? null
@@ -1492,6 +1546,30 @@ function buildPages() {
       footerHtml(L.demoFooter(routeHub(), demoModule ? routeModule(demoModule.id) : routeHub())) +
       `</div>\n`
 
+    // ── cheatsheet view ───────────────────────────────────────────────────
+    const cheatsheetTitle = escapeHtml(cheatsheet.title || cheatsheetMeta.title || L.cheatsheetFallbackTitle)
+    const cheatsheetTagline = escapeHtml(cheatsheetMeta.tagline ?? "")
+    const cheatsheetInner =
+      `<div class="page cheatsheet-page" id="view-cheatsheet">\n` +
+      `  <header class="hero">\n` +
+      `    <div class="hero-kicker">OpenCode ${escapeHtml(sourceVersion)} · ${escapeHtml(L.cheatsheetKicker)}</div>\n` +
+      `    <h1>${cheatsheetTitle}</h1>\n` +
+      `    <p class="hero-desc">${cheatsheetTagline}</p>\n` +
+      `    <div class="hero-actions">\n` +
+      `      <a class="btn btn-primary" href="${routeCheatsheet("widget-cheatsheet")}">${escapeHtml(L.cheatsheetBtnTopics)}</a>\n` +
+      `      <a class="btn" href="${routeHub("modules")}">${escapeHtml(L.cheatsheetBtnModules)}</a>\n` +
+      `      <a class="btn btn-ghost" href="${routeModule("config")}">${escapeHtml(L.cheatsheetBtnConfig)}</a>\n` +
+      `    </div>\n` +
+      `    <div class="hero-meta">\n` +
+      `      <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
+      `      <span class="badge badge-src" title="${escapeHtml(L.badgeSrcTitle)}">OpenCode v${escapeHtml(sourceVersion)} · ${escapeHtml(commitShort)}</span>\n` +
+      `      <span class="badge" title="${escapeHtml(L.badgeCheatsheetTitle)}">${escapeHtml(L.badgeCheatsheetText(updated))}</span>\n` +
+      `    </div>\n` +
+      `  </header>\n` +
+      `  <section class="landing" id="landing">\n${cheatsheet.html}\n  </section>\n` +
+      footerHtml(L.cheatsheetFooter(routeHub(), routeModule("config"))) +
+      `</div>\n`
+
     // ── module views ──────────────────────────────────────────────────────
     const renderModuleView = (module) => {
       const chapters = module.chapters
@@ -1569,7 +1647,7 @@ function buildPages() {
       )
     }
 
-    const views = { hub: hubInner, demo: demoInner }
+    const views = { hub: hubInner, demo: demoInner, cheatsheet: cheatsheetInner }
     for (const module of modules) views[`module-${module.id}`] = renderModuleView(module)
 
     return {
@@ -1606,10 +1684,12 @@ function buildPages() {
       return `<section class="spa-view" data-view="hub" data-scroll="hub">\n${primary.views.hub}</section>\n`
     if (key === "demo")
       return `<section class="spa-view" data-view="demo" data-scroll="demo" hidden>\n${primary.views.demo}</section>\n`
+    if (key === "cheatsheet")
+      return `<section class="spa-view" data-view="cheatsheet" data-scroll="cheatsheet" hidden>\n${primary.views.cheatsheet}</section>\n`
     const moduleId = key.slice("module-".length)
     return `<section class="spa-view" data-view="module" data-module="${moduleId}" data-scroll="module-${moduleId}" hidden>\n${primary.views[key]}</section>\n`
   }
-  const viewKeys = ["hub", "demo", ...moduleIdsInOrder.map((id) => `module-${id}`)]
+  const viewKeys = ["hub", "cheatsheet", "demo", ...moduleIdsInOrder.map((id) => `module-${id}`)]
   const mainSections = viewKeys.map((key) => renderViewSection(key)).join("\n")
 
   const templateHtml = LOCALES.filter((locale) => locale !== defaultLocale)
@@ -1636,6 +1716,7 @@ function buildPages() {
   const sharedTopnav = [
     `<a href="${routeHub()}" data-nav="hub" data-i18n="nav.hub">首页</a>`,
     `<a href="${routeHub("modules")}" data-nav="modules" data-i18n="nav.modules">模块</a>`,
+    `<a href="${routeCheatsheet()}" data-nav="cheatsheet" data-i18n="nav.cheatsheet">速查卡</a>`,
     demoModules.length ? `<a href="${routeDemo()}" data-nav="demo" data-i18n="nav.demo">上下文演示</a>` : "",
     localeContent[defaultLocale].modules.find((module) => module.kind === "meta")
       ? `<a href="${routeModule("meta")}" data-nav="meta" data-i18n="nav.meta">维护指南</a>`

@@ -30,6 +30,7 @@ questions:
 ├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
+│   ├── 00-cheatsheet.md      # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
 │   ├── context/              # 模块：上下文机制（01-overview … 13-reference）
 │   ├── session/              # 模块：会话与存储
 │   ├── agent/                # 模块：代理与技能
@@ -39,7 +40,7 @@ questions:
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端
 │   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
-│   └── en/                   # 英文镜像：00-start.md、00-demo.md 与各模块同名 NN-*.md（标题结构须与中文一致）
+│   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
     └── index.html            # 单页应用：中文视图 + 英文 <template> + #doc-data 都在这一个 HTML 里
 ```
@@ -52,10 +53,11 @@ questions:
 | --- | --- | --- |
 | `#/hub`（或空 hash） | `hub` | 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
 | `#/demo` | `demo` | 上下文互动演示：4 句要点、6 个互动组件、按问题入口、context 章节卡片目录 |
+| `#/cheatsheet` | `cheatsheet` | 独立速查卡（不混入模块章节）：三步上手 + 4 组 13 张主题卡片（`:::widget cheatsheet`），每张卡片底部用「继续看」直达详细章节小节；搜索框过滤主题卡片 |
 | `#/m/<module>` | `module` | 左侧粘性目录 + 全部章节直接展开；带难度筛选与搜索 |
 | `#/split` | `split` | 同页左右并排阅读：左 `demo`、右 `module-context`，各自独立滚动 |
 
-- 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/hub/modules`；尾部多余的 `/` 会被忽略并规范化。
+- 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/cheatsheet/cheat-agents`、`#/hub/modules`；尾部多余的 `/` 会被忽略并规范化。
 - **旧式纯锚点兼容**：`#ch-…`、`#h-…`、`#widget-…`、`#chapters`、`#modules` 等不带 `/` 的 hash 会按"元素属于哪个 `.spa-view`"映射到对应视图与锚点，并 `replaceState` 成规范路由；未知模块（如 `#/m/nope`）回退到首页时也会把 URL 规范化成 `#/hub`。
 - **导航**：全局点击拦截 `a[href^="#"]` → `history.pushState` + `applyRoute()`；`popstate` / `hashchange` 处理浏览器前进后退与手动改 hash。同视图切换锚点平滑滚动（距离超过 2.5 个视口高度时改为即时定位），切换视图/深链一律即时定位；顶部导航高亮随路由更新（首页的 `#/hub/modules` 高亮「模块」）。
 - **视图状态**：`body[data-page]` 取 `hub` / `demo` / `module` / `split`，模块视图带 `body[data-module]`；只有当前视图的 `.spa-view` 不带 `hidden`。
@@ -76,12 +78,12 @@ node build.mjs --check
 
 生成器会校验并在失败时报出 `文件:行号`：
 
-- 根目录只允许 `00-start.md`（`layout: landing`，恰有一个）与 `00-demo.md`（`layout: demo`，恰有一个）；其他内容必须放在 `doc.config.json` 的 `modules[].id` 对应目录中；
+- 根目录只允许 `00-start.md`（`layout: landing`，恰有一个）、`00-demo.md`（`layout: demo`，恰有一个）与 `00-cheatsheet.md`（`layout: cheatsheet`，恰有一个）；其他内容必须放在 `doc.config.json` 的 `modules[].id` 对应目录中；
 - 每个模块目录至少一章，文件匹配 `NN-name.md` 且编号从 `01` 连续；章节 slug 全局唯一（`context` 模块保留 `<NN-name>` 旧 slug 以兼容既有锚点，其余模块为 `<module>-<NN-name>`）；
-- 全部视图（hub、demo、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
+- 全部视图（hub、cheatsheet、demo、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `"demo": true`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
-- `:::widget <name>` 只能出现在 `layout: demo` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
+- `:::widget <name>` 只能出现在 `layout: demo` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
 - `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点；
 - **双语校验**：`content/en/` 必须镜像中文的根文件与每章文件名；英文 front matter 的 `level` 取 `beginner` / `advanced` / `deep`；英文每篇的标题层级序列必须与中文完全一致（英文按出现顺序复用中文标题锚点 id，切换语言后深链不变）；`doc.config.json` 的 `en` 必须为每个模块提供 title / tagline / description / tags 与全部 relations 文案；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`，且 `sectionEn` 必须命中英文标题。
@@ -140,7 +142,8 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 - `content/00-start.md`：`layout: landing`，`tagline` 进首页 hero；正文渲染在模块卡片之前；生成器随后自动追加模块网格、关系表与演示入口；
 - `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录；
-- 英文对应文件为 `content/en/00-start.md` 与 `content/en/00-demo.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
+- `content/00-cheatsheet.md`：`layout: cheatsheet`，`title` / `tagline` 进速查卡 hero；正文是手写的三步上手与使用说明，`:::widget cheatsheet` 渲染 `I18N[lang].cheatsheet` 里的 4 组 13 张主题卡片（每张卡片以 `continueHtml("cheatsheet.<topic>")` 附「继续看」）；速查卡是独立视图，不进模块地图、不进 `doc.config.json` 的 `modules`；
+- 英文对应文件为 `content/en/00-start.md`、`content/en/00-demo.md` 与 `content/en/00-cheatsheet.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
 
 ### 4.5 链接、深链与 `open:` 语法
 
@@ -157,8 +160,8 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 ### 4.6 「继续看」与反向链接（`continue-links.json`）
 
-- 演示组件里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为 context 章节 + 可选小节片段；构建器解析成 `#/m/context/<anchor>`，写入 `#doc-data.continueLinks`；
-- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（「演示里提到」），链接到 `#/demo/widget-<widget>`；
+- 演示组件与速查卡里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为章节 slug + 可选小节片段；构建器解析成 `#/m/<module>/<anchor>`，写入 `#doc-data.continueLinks`；
+- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（`data-kind="demo"` 为「演示里提到」，链接到 `#/demo/widget-<widget>`；`data-kind="cheatsheet"` 为「速查卡提到」，链接到 `#/cheatsheet/cheat-<name>`）；
 - 新增演示细节时：在 `continue-links.json` 增加来源/目标，组件里调用 `continueHtml("<widget>.<name>")`；
 - **英文映射**：每个来源带 `labelEn`，每个目标在中文 `section` 旁写 `sectionEn`（在英文标题中按包含匹配）并带 `labelEn`；英文构建缺少这些字段会直接失败；
 - 校验：未知章节/小节、空 `targets`、重复目标、非法来源 id 均导致构建失败。
@@ -169,7 +172,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 ## 5. 交互组件约定
 
-六个组件位于 `site/app.js`，只存在于演示视图（`[data-widget]` 容器）：
+七个组件位于 `site/app.js`（六个在演示视图，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
 
 | 组件 | 容器 | 初始化 | 说明 |
 | --- | --- | --- | --- |
@@ -179,6 +182,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 | 前缀与撤销 | `[data-widget="prefix"]` | `initPrefix()` | 「前缀机制」与「Undo / Redo 的影响」两个标签页 |
 | 子代理 | `[data-widget="subagent"]` | `initSubagent()` | 父子两栏：派生子会话、子代理独立 Step、空闲回报、父会话压缩保留 `<subagents>` |
 | 按问题进入 | `[data-widget="scenarios"]` | `initScenarios()` | 从 `#doc-data.chapters` 里 **module === "context"** 的章节 `questions` 生成链接，默认显示前 6 个 |
+| 速查卡 | `[data-widget="cheatsheet"]` | `initCheatsheet()` | 只存在于速查卡视图；从 `I18N[lang].cheatsheet.groups` 渲染分组主题卡片（支持行内反引号代码），每张卡片用 `continueHtml("cheatsheet.<id>")` 附「继续看」；卡片带 `data-card` / `data-search`，搜索框可过滤主题 |
 
 新增组件步骤：
 
@@ -193,7 +197,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 页面级逻辑（`site/app.js` 顶部，所有视图共用）：
 
 - 单页路由 `parseRoute(hash)` → `applyRoute(route)`：切换 `.spa-view` 的 `hidden`、`body[data-page]` 与顶部导航高亮，更新搜索框占位符（并排时禁用）；
-- 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
+- 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；速查卡按卡片 `data-search` 过滤主题卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
 - 深链：`revealId()` 处理视图内任意元素 id；切换视图/深链即时定位，同视图锚点平滑滚动（超长距离即时）；
 - 滚动位置记忆：离开视图前保存 `window.scrollY`（并排时为各 `.spa-view` 的 `scrollTop`）；进入无锚点视图时恢复并做一次 rAF 二次校正；
 - 并排：`#side-by-side-btn` / `#split-from-context` 导航到 `#/split`；`#exit-split-btn` 回到 `#/demo`；并排中的左侧/右侧锚点点击由 `revealInSplitPane()` 在对应栏内定位，不切换视图；
@@ -227,7 +231,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 | 配置与扩展 | `config.ts` 层叠顺序；`config/discovery.ts` 路径；`normalize.ts` 迁移表；`flag.ts` registry 与 `optInOnly` / `localOnly`；`plugin/hooks.ts` 域与钩子；`plugin/host.ts` Context；`mcp/*` 生命周期与 protocol/pool 默认值；`formatter/builtins.ts` |
 | 配置手册 | `packages/schema/src/config.ts` 与 `config/*.ts` 全部顶层键；`config/plugin/*` 观察器与默认值（`plugin/agent.ts`、`plugin/plan.ts`、`plugin/identity.ts`、`session/compaction.ts`、`tool-output.ts`、`image.ts`、`formatter.ts`、`websearch.ts`）；示例来源 `script/wellknown-server.ts` |
 | 服务与客户端 | `protocol/src/api.ts` 分组与 `openapi.json` 计数；`server/src/{auth,pairing,event-feed}.ts` 常量；`client/src/service*.ts` 发现文件；`cli` 命令表；`automation.ts` 触发/动作/结果枚举；`machine/*`、`worktree/*`、`pty.ts` |
-| 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑与 `site/style.css` |
+| 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑（含独立的 `initCheatsheet()` 速查卡视图）与 `site/style.css`；`content/00-cheatsheet.md` 与英文镜像 |
 
 ## 9. 写作约定（由浅入深）
 

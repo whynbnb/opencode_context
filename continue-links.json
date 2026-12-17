@@ -586,6 +586,372 @@
         }
       ],
       "labelEn": "Subagents · Details"
+    },
+    "cheatsheet.start": {
+      "label": "启动与运行",
+      "targets": [
+        {
+          "chapter": "server-02-clients-automation-runtime",
+          "section": "1. CLI：一个可脚本化的入口",
+          "label": "CLI 命令与参数",
+          "sectionEn": "1. CLI: A Scriptable Entry Point",
+          "labelEn": "CLI commands and flags"
+        },
+        {
+          "chapter": "server-02-clients-automation-runtime",
+          "section": "2. TUI 与 Desktop",
+          "label": "TUI 与 Desktop 客户端",
+          "sectionEn": "2. TUI and Desktop",
+          "labelEn": "TUI and Desktop clients"
+        },
+        {
+          "chapter": "extend-01-config",
+          "section": "1. 配置文件的发现范围",
+          "label": "配置发现范围",
+          "sectionEn": "1. Discovery Scope of Configuration Files",
+          "labelEn": "Config discovery scope"
+        }
+      ],
+      "labelEn": "Start and run"
+    },
+    "cheatsheet.connect": {
+      "label": "登录与选模型",
+      "targets": [
+        {
+          "chapter": "model-01-providers-models-auth",
+          "section": "3. 凭据、集成与身份",
+          "label": "凭据、登录与身份",
+          "sectionEn": "3. Credentials, Integrations, and Identity",
+          "labelEn": "Credentials, sign-in and identity"
+        },
+        {
+          "chapter": "model-01-providers-models-auth",
+          "section": "2. Model：能力、窗口、价格与变体",
+          "label": "模型与变体",
+          "sectionEn": "2. Model: Capabilities, Window, Pricing, and Variants",
+          "labelEn": "Models and variants"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "1. 最小起步",
+          "label": "默认模型配置",
+          "sectionEn": "1. Minimal Start",
+          "labelEn": "Default model config"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "5.1 OpenAI 兼容网关",
+          "label": "OpenAI 兼容网关",
+          "sectionEn": "5.1 OpenAI-Compatible Gateway",
+          "labelEn": "OpenAI-compatible gateway"
+        }
+      ],
+      "labelEn": "Sign in & models"
+    },
+    "cheatsheet.chat": {
+      "label": "提任务与批准",
+      "targets": [
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "2. 求值顺序",
+          "label": "权限求值与审批",
+          "sectionEn": "2. Evaluation Order",
+          "labelEn": "Permission evaluation and approval"
+        },
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "3. Shell 命令如何变成权限请求",
+          "label": "Shell 命令解析",
+          "sectionEn": "3. How Shell Commands Become Permission Requests",
+          "labelEn": "Shell command parsing"
+        },
+        {
+          "chapter": "session-02-jobs-revert-retention",
+          "section": "2. Revert：staged / clear / commit",
+          "label": "撤销与回退",
+          "sectionEn": "2. Revert: staged / clear / commit",
+          "labelEn": "Undo and revert"
+        }
+      ],
+      "labelEn": "Prompt & approve"
+    },
+    "cheatsheet.commands": {
+      "label": "斜杠命令与模板",
+      "targets": [
+        {
+          "chapter": "agent-02-commands-skills-subagent",
+          "section": "1. Commands：斜杠命令是一个模板",
+          "label": "斜杠命令与模板",
+          "sectionEn": "1. Commands: a slash command is a template",
+          "labelEn": "Slash commands and templates"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "4.2 斜杠命令文件",
+          "label": "命令文件配方",
+          "sectionEn": "4.2 Slash Command Files",
+          "labelEn": "Command file recipe"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "4.3 技能来源",
+          "label": "技能来源配置",
+          "sectionEn": "4.3 Skill Sources",
+          "labelEn": "Skill sources config"
+        }
+      ],
+      "labelEn": "Commands & templates"
+    },
+    "cheatsheet.agents": {
+      "label": "Agent 与子代理",
+      "targets": [
+        {
+          "chapter": "agent-01-agent-model",
+          "section": "2. 内置 Agent",
+          "label": "内置 Agent 一览",
+          "sectionEn": "2. Built-in Agents",
+          "labelEn": "Built-in agents"
+        },
+        {
+          "chapter": "agent-01-agent-model",
+          "section": "4. 配置与 Markdown 加载",
+          "label": "配置与 Markdown 加载",
+          "sectionEn": "4. Config and Markdown loading",
+          "labelEn": "Config and Markdown loading"
+        },
+        {
+          "chapter": "agent-02-commands-skills-subagent",
+          "section": "3. 子代理：派生、限制与回报",
+          "label": "子代理派发与回报",
+          "sectionEn": "3. Subagents: spawning, limits, and reporting",
+          "labelEn": "Subagent spawning and reporting"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "3.1 用 Markdown 定义一个自定义 Agent",
+          "label": "自定义 Agent 示例",
+          "sectionEn": "3.1 Define a Custom Agent in Markdown",
+          "labelEn": "Custom agent example"
+        }
+      ],
+      "labelEn": "Agents & subagents"
+    },
+    "cheatsheet.context": {
+      "label": "上下文与压缩",
+      "targets": [
+        {
+          "chapter": "09-compaction-summary",
+          "section": "2. 触发与总控",
+          "label": "压缩触发与总控",
+          "sectionEn": "2. Trigger and master control",
+          "labelEn": "Compaction trigger and control"
+        },
+        {
+          "chapter": "08-measurement-window",
+          "section": "4. 何时判定",
+          "label": "何时判定该压缩",
+          "sectionEn": "4. When to decide",
+          "labelEn": "When to compact"
+        },
+        {
+          "chapter": "07-limits-media-tools",
+          "section": "1. 工具输出截断",
+          "label": "工具输出截断",
+          "sectionEn": "1. Tool Output Truncation",
+          "labelEn": "Tool output truncation"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "6. 上下文、压缩与媒体",
+          "label": "压缩调优配方",
+          "sectionEn": "6. Context, Compaction, and Media",
+          "labelEn": "Compaction tuning recipe"
+        }
+      ],
+      "labelEn": "Context & compaction"
+    },
+    "cheatsheet.prompts": {
+      "label": "提示词与规则",
+      "targets": [
+        {
+          "chapter": "05-instructions",
+          "section": "3. 指令源清单与顺序",
+          "label": "指令源清单与顺序",
+          "sectionEn": "3. Instruction Source List and Order",
+          "labelEn": "Instruction sources and order"
+        },
+        {
+          "chapter": "06-system-prompt",
+          "section": "1. 默认系统提示词全文",
+          "label": "默认系统提示词",
+          "sectionEn": "1. The Full Default System Prompt",
+          "labelEn": "Default system prompt"
+        },
+        {
+          "chapter": "06-system-prompt",
+          "section": "5. 加载机制",
+          "label": "系统提示词加载链路",
+          "sectionEn": "5. Loading Mechanism",
+          "labelEn": "System prompt loading pipeline"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "3.3 追加指令文件",
+          "label": "追加指令文件示例",
+          "sectionEn": "3.3 Add Instruction Files",
+          "labelEn": "Instruction files example"
+        }
+      ],
+      "labelEn": "Prompts & rules"
+    },
+    "cheatsheet.permissions": {
+      "label": "权限与安全",
+      "targets": [
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "1. 规则与策略",
+          "label": "规则与策略求值",
+          "sectionEn": "1. Rules and Policies",
+          "labelEn": "Rules and policies"
+        },
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "4. 文件、目录与密钥保护",
+          "label": "目录边界与密钥保护",
+          "sectionEn": "4. File, Directory, and Secret Protection",
+          "labelEn": "Directory boundaries and secret protection"
+        },
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "5. 组织策略",
+          "label": "组织策略",
+          "sectionEn": "5. Organization Policies",
+          "labelEn": "Organization policies"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "2.1 全局权限",
+          "label": "全局权限配方",
+          "sectionEn": "2.1 Global Permissions",
+          "labelEn": "Global permissions recipe"
+        }
+      ],
+      "labelEn": "Permissions & safety"
+    },
+    "cheatsheet.config": {
+      "label": "配置与排障",
+      "targets": [
+        {
+          "chapter": "extend-01-config",
+          "section": "2. 层叠顺序与优先级",
+          "label": "层叠顺序与优先级",
+          "sectionEn": "2. Layering Order and Precedence",
+          "labelEn": "Layering order and precedence"
+        },
+        {
+          "chapter": "extend-01-config",
+          "section": "4. 热重载",
+          "label": "热重载",
+          "sectionEn": "4. Hot Reload",
+          "labelEn": "Hot reload"
+        },
+        {
+          "chapter": "config-01-overview",
+          "section": "3. 顶层键逐项速查",
+          "label": "顶层键逐项速查",
+          "sectionEn": "3. Top-Level Keys at a Glance",
+          "labelEn": "Top-level keys at a glance"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "10. 常见坑与调试清单",
+          "label": "常见坑与调试",
+          "sectionEn": "10. Common Pitfalls and Debugging Checklist",
+          "labelEn": "Common pitfalls and debugging"
+        }
+      ],
+      "labelEn": "Config & troubleshooting"
+    },
+    "cheatsheet.extend": {
+      "label": "MCP 与插件",
+      "targets": [
+        {
+          "chapter": "extend-02-plugins-mcp",
+          "section": "1. 插件的来源与加载",
+          "label": "插件来源与加载",
+          "sectionEn": "1. Plugin Sources and Loading",
+          "labelEn": "Plugin sources and loading"
+        },
+        {
+          "chapter": "extend-02-plugins-mcp",
+          "section": "3. MCP：配置与连接",
+          "label": "MCP 配置与连接",
+          "sectionEn": "3. MCP: Configuration and Connection",
+          "labelEn": "MCP configuration and connection"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "7. MCP 与插件",
+          "label": "MCP 与插件配方",
+          "sectionEn": "7. MCP and Plugins",
+          "labelEn": "MCP and plugins recipe"
+        }
+      ],
+      "labelEn": "MCP & plugins"
+    },
+    "cheatsheet.sessions": {
+      "label": "会话与分支",
+      "targets": [
+        {
+          "chapter": "session-02-jobs-revert-retention",
+          "section": "1. Job：会话的后台工作",
+          "label": "后台 Job",
+          "sectionEn": "1. Job: background work of a session",
+          "labelEn": "Background jobs"
+        },
+        {
+          "chapter": "session-02-jobs-revert-retention",
+          "section": "5. 数据目录与保留",
+          "label": "数据目录与保留",
+          "sectionEn": "5. Data directory and retention",
+          "labelEn": "Data directory and retention"
+        },
+        {
+          "chapter": "server-02-clients-automation-runtime",
+          "section": "3. 远程机器与工作区",
+          "label": "远程机器与工作区",
+          "sectionEn": "3. Remote Machines and Workspaces",
+          "labelEn": "Remote machines and workspaces"
+        }
+      ],
+      "labelEn": "Sessions & forks"
+    },
+    "cheatsheet.flags": {
+      "label": "实验开关",
+      "targets": [
+        {
+          "chapter": "extend-01-config",
+          "section": "5. Flags",
+          "label": "Flags 机制",
+          "sectionEn": "5. Flags: Experimental Switches",
+          "labelEn": "Flags mechanics"
+        },
+        {
+          "chapter": "config-01-overview",
+          "section": "8. 默认值与默认关闭清单",
+          "label": "默认关闭清单",
+          "sectionEn": "8. Defaults and Off-by-Default List",
+          "labelEn": "Defaults and off-by-default list"
+        },
+        {
+          "chapter": "config-02-examples",
+          "section": "9. 实验性开关与 Flags",
+          "label": "实验性开关配方",
+          "sectionEn": "9. Experimental Switches and Flags",
+          "labelEn": "Experimental switches recipe"
+        }
+      ],
+      "labelEn": "Flags"
     }
   }
 }

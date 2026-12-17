@@ -30,6 +30,7 @@ questions:
 ├── content/                  # Chinese source (default language)
 │   ├── 00-start.md           # module hub (layout: landing)
 │   ├── 00-demo.md            # interactive context-mechanism demo view (layout: demo, contains :::widget directives)
+│   ├── 00-cheatsheet.md      # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
 │   ├── context/              # module: context mechanism (01-overview ... 13-reference)
 │   ├── session/              # module: session and storage
 │   ├── agent/                # module: agents and skills
@@ -39,7 +40,7 @@ questions:
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client
 │   ├── meta/                 # module: documentation maintenance (kind: meta, only shown in a secondary position on the hub)
-│   └── en/                   # English mirror: 00-start.md, 00-demo.md and same-named NN-*.md per module (heading structure must match Chinese)
+│   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
 └── docs/
     └── index.html            # single-page app: Chinese views + English <template> blocks + #doc-data all live in this one HTML file
 ```
@@ -52,10 +53,11 @@ The whole site is a single HTML document; all views are statically rendered insi
 | --- | --- | --- |
 | `#/hub` (or empty hash) | `hub` | Module card grid + relations table + demo entry; the search box filters module cards |
 | `#/demo` | `demo` | Interactive context demo: 4 key points, 6 interactive widgets, entry by question, context chapter card directory |
+| `#/cheatsheet` | `cheatsheet` | Standalone cheatsheet (kept out of module chapters): three-step quick start + 4 groups / 13 topic cards (`:::widget cheatsheet`), each ending with “Continue reading” chips that jump to detailed chapter sections; the search box filters topic cards |
 | `#/m/<module>` | `module` | Sticky left table of contents + all chapters expanded directly; with difficulty filter and search |
 | `#/split` | `split` | Side-by-side reading in the same page: `demo` on the left, `module-context` on the right, each scrolling independently |
 
-- Route suffixes may include an in-view anchor: `#/m/context/ch-05-instructions`, `#/m/context/h-d7218c57`, `#/demo/widget-pipeline`, `#/hub/modules`; trailing extra `/` characters are ignored and normalized.
+- Route suffixes may include an in-view anchor: `#/m/context/ch-05-instructions`, `#/m/context/h-d7218c57`, `#/demo/widget-pipeline`, `#/cheatsheet/cheat-agents`, `#/hub/modules`; trailing extra `/` characters are ignored and normalized.
 - **Legacy plain-anchor compatibility**: hashes without `/` such as `#ch-…`, `#h-…`, `#widget-…`, `#chapters`, `#modules` are mapped to the corresponding view and anchor based on "which `.spa-view` the element belongs to", and rewritten to the canonical route via `replaceState`; when an unknown module (e.g. `#/m/nope`) falls back to the hub, the URL is also normalized to `#/hub`.
 - **Navigation**: global click interception of `a[href^="#"]` → `history.pushState` + `applyRoute()`; `popstate` / `hashchange` handle browser forward/back and manual hash edits. Anchor changes within the same view scroll smoothly (switching to instant positioning when the distance exceeds 2.5 viewport heights), while view switches and deep links always jump instantly; the top navigation highlight updates with the route (on the hub, `#/hub/modules` highlights "Modules").
 - **View state**: `body[data-page]` takes `hub` / `demo` / `module` / `split`, and the module view also sets `body[data-module]`; only the current view's `.spa-view` lacks `hidden`.
@@ -76,12 +78,12 @@ node build.mjs --check
 
 The generator validates the following and reports `file:line` on failure:
 
-- The root directory only allows `00-start.md` (`layout: landing`, exactly one) and `00-demo.md` (`layout: demo`, exactly one); all other content must live in the directory corresponding to a `modules[].id` in `doc.config.json`;
+- The root directory only allows `00-start.md` (`layout: landing`, exactly one), `00-demo.md` (`layout: demo`, exactly one) and `00-cheatsheet.md` (`layout: cheatsheet`, exactly one); all other content must live in the directory corresponding to a `modules[].id` in `doc.config.json`;
 - Each module directory has at least one chapter, files match `NN-name.md` with numbering consecutive starting from `01`; chapter slugs are globally unique (the `context` module keeps legacy `<NN-name>` slugs for compatibility with existing anchors; other modules use `<module>-<NN-name>`);
-- All views (hub, demo, each module) together with `#doc-data` are written into `docs/index.html`; this is the only build artifact file;
+- All views (hub, cheatsheet, demo, each module) together with `#doc-data` are written into `docs/index.html`; this is the only build artifact file;
 - Module `id`s in `doc.config.json` are unique and valid, modules referenced by `relations` exist, and at most one module declares `"demo": true`;
 - Each file starts with `# Level-1 heading`; front matter syntax is valid; fenced code blocks are paired; table column counts match;
-- `:::widget <name>` may only appear in files with `layout: demo`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`;
+- `:::widget <name>` may only appear in files with `layout: demo` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`;
 - Other `:::` directives produce an error; chapter and section titles targeted by `open:` links must exist;
 - Source ids in `continue-links.json` have the form `<widget>.<name>`, the target chapter (in the context module) and section fragment must exist, and the same source must not point to the same anchor more than once;
 - **Bilingual validation**: `content/en/` must mirror the Chinese root files and every chapter file name; `level` in English front matter uses `beginner` / `advanced` / `deep`; every English file's heading-level sequence must exactly match the Chinese one (English reuses the Chinese heading anchor ids by position, so deep links survive a language switch); `doc.config.json`'s `en` must provide title / tagline / description / tags and every relations note for each module; the English build of `continue-links.json` requires `labelEn` on every source and `labelEn` + `sectionEn` on every target, and `sectionEn` must match an English heading.
@@ -140,7 +142,8 @@ questions:                   # questions answered by this chapter; the demo page
 
 - `content/00-start.md`: `layout: landing`, `tagline` goes into the hub hero; the body renders before the module cards; the generator then automatically appends the module grid, relations table, and demo entry;
 - `content/00-demo.md`: `layout: demo`, `title` / `tagline` go into the demo view hero; embed interactive widgets with a standalone line `:::widget <name>` (whitelist: `pipeline`, `budget`, `compaction`, `prefix`, `subagent`, `scenarios`); the generator then automatically appends the context chapter card directory;
-- The English counterparts are `content/en/00-start.md` and `content/en/00-demo.md`; heading levels and `:::widget` positions must match the Chinese files.
+- `content/00-cheatsheet.md`: `layout: cheatsheet`, `title` / `tagline` go into the cheatsheet hero; the body holds the hand-written three-step quick start and usage notes, and `:::widget cheatsheet` renders the 4 groups / 13 topic cards from `I18N[lang].cheatsheet` (each card uses `continueHtml("cheatsheet.<topic>")` for “Continue reading”); the cheatsheet is a standalone view and is not listed in the module map or in `doc.config.json` `modules`;
+- The English counterparts are `content/en/00-start.md`, `content/en/00-demo.md` and `content/en/00-cheatsheet.md`; heading levels and `:::widget` positions must match the Chinese files.
 
 ### 4.5 Links, Deep Links, and `open:` Syntax
 
@@ -157,8 +160,8 @@ questions:                   # questions answered by this chapter; the demo page
 
 ### 4.6 "Continue reading" and Backlinks (`continue-links.json`)
 
-- "Continue reading" entries inside demo widgets are centrally registered in `continue-links.json`, with source id `<widget>.<name>` and target being a context chapter + optional section fragment; the builder resolves them to `#/m/context/<anchor>` and writes them into `#doc-data.continueLinks`;
-- Many-to-many: one source may point to multiple places, and multiple sources may point to the same place; at the end of each targeted section, `.continue-from` ("Mentioned in demo") is automatically appended, linking to `#/demo/widget-<widget>`;
+- "Continue reading" entries inside demo widgets and the cheatsheet are centrally registered in `continue-links.json`, with source id `<widget>.<name>` and target being a chapter slug + optional section fragment; the builder resolves them to `#/m/<module>/<anchor>` and writes them into `#doc-data.continueLinks`;
+- Many-to-many: one source may point to multiple places, and multiple sources may point to the same place; at the end of each targeted section, `.continue-from` is automatically appended (`data-kind="demo"` reads "Mentioned in demo" and links to `#/demo/widget-<widget>`; `data-kind="cheatsheet"` reads "In the cheatsheet" and links to `#/cheatsheet/cheat-<name>`);
 - When adding a new demo detail: add the source/target in `continue-links.json`, and call `continueHtml("<widget>.<name>")` in the widget;
 - **English mappings**: each source carries `labelEn`, and each target carries `sectionEn` and `labelEn` alongside the Chinese `section` / `label`; the English build matches `sectionEn` against English headings by substring, so it does not depend on Chinese fragments; missing English fields fail the build;
 - Validation: unknown chapters/sections, empty `targets`, duplicate targets, and invalid source ids all cause the build to fail.
@@ -169,7 +172,7 @@ Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two
 
 ## 5. Interactive Widget Conventions
 
-The six widgets live in `site/app.js` and exist only in the demo view (`[data-widget]` containers):
+The seven widgets live in `site/app.js` (six in the demo view, `cheatsheet` in the standalone cheatsheet view; all use `[data-widget]` containers):
 
 | Widget | Container | Initialization | Description |
 | --- | --- | --- | --- |
@@ -179,6 +182,7 @@ The six widgets live in `site/app.js` and exist only in the demo view (`[data-wi
 | Prefix and undo | `[data-widget="prefix"]` | `initPrefix()` | Two tabs: "Prefix mechanism" and "Impact of Undo / Redo" |
 | Subagent | `[data-widget="subagent"]` | `initSubagent()` | Parent/child two columns: spawning a child session, subagent independent Step, idle reporting, parent session compaction retaining `<subagents>` |
 | Enter by question | `[data-widget="scenarios"]` | `initScenarios()` | Generates links from `questions` of chapters in `#doc-data.chapters` where **module === "context"**, showing the first 6 by default |
+| Cheatsheet | `[data-widget="cheatsheet"]` | `initCheatsheet()` | Exists only in the cheatsheet view; renders grouped topic cards from `I18N[lang].cheatsheet.groups` (inline backtick code supported), each ending with `continueHtml("cheatsheet.<id>")`; cards carry `data-card` / `data-search` so the search box filters topics |
 
 Steps for adding a widget:
 
@@ -193,7 +197,7 @@ Steps for adding a widget:
 Page-level logic (top of `site/app.js`, shared by all views):
 
 - Single-page routing `parseRoute(hash)` → `applyRoute(route)`: toggles `hidden` on `.spa-view`, `body[data-page]`, and the top navigation highlight, and updates the search box placeholder (disabled in side-by-side mode);
-- Search and filtering **only apply to the current view**: the hub filters module cards by `docData.modules[].searchText`; the demo view filters context chapter cards; the module view filters chapter articles and TOC items; switching views resets filters; `/` focuses the search box, and Enter opens/locates the first result;
+- Search and filtering **only apply to the current view**: the hub filters module cards by `docData.modules[].searchText`; the cheatsheet filters topic cards by each card's `data-search`; the demo view filters context chapter cards; the module view filters chapter articles and TOC items; switching views resets filters; `/` focuses the search box, and Enter opens/locates the first result;
 - Deep links: `revealId()` handles any element id within a view; view switches/deep links position instantly, while same-view anchors scroll smoothly (instant for long distances);
 - Scroll position memory: save `window.scrollY` before leaving a view (in side-by-side mode, each `.spa-view`'s `scrollTop`); when entering a view without an anchor, restore it and perform one rAF secondary correction;
 - Side-by-side: `#side-by-side-btn` / `#split-from-context` navigate to `#/split`; `#exit-split-btn` returns to `#/demo`; left/right anchor clicks in side-by-side mode are positioned within the corresponding pane by `revealInSplitPane()` without switching views;
@@ -227,7 +231,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Config and extensions | `config.ts` layering order; `config/discovery.ts` paths; `normalize.ts` migration table; `flag.ts` registry and `optInOnly` / `localOnly`; `plugin/hooks.ts` domains and hooks; `plugin/host.ts` Context; `mcp/*` lifecycle and protocol/pool defaults; `formatter/builtins.ts` |
 | Configuration handbook | every top-level key in `packages/schema/src/config.ts` and `config/*.ts`; `config/plugin/*` observers and defaults (`plugin/agent.ts`, `plugin/plan.ts`, `plugin/identity.ts`, `session/compaction.ts`, `tool-output.ts`, `image.ts`, `formatter.ts`, `websearch.ts`); example source `script/wellknown-server.ts` |
 | Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
-| Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic and `site/style.css` |
+| Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic (including the standalone `initCheatsheet()` view) and `site/style.css`; `content/00-cheatsheet.md` and its English mirror |
 
 ## 9. Writing Conventions (From Shallow to Deep)
 

@@ -4,6 +4,20 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.4.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**（独立速查卡视图 `#/cheatsheet`）:
+  - 新增根级页面 `content/00-cheatsheet.md` / `content/en/00-cheatsheet.md`（`layout: cheatsheet`）：三步上手（`opencode` / `/connect` / `/models` / 提任务与批准）、`/init` 与 `/review` 提示、使用说明；速查卡是独立视图，不混入模块章节，也不加入模块地图卡片。
+  - `site/app.js` 新增 `cheatsheet` 组件与 `I18N.zh.cheatsheet` / `I18N.en.cheatsheet`：4 组 13 张主题卡片（跑起来、每天都会用、安全边界、定制与排障），覆盖启动与 CLI 参数、登录与选模型、提任务/权限审批/撤销、斜杠命令与自定义命令、Agent 与子代理、上下文与压缩、提示词与规则文件、权限规则、密钥目录与组织策略、实验性 Flags、配置文件与热重载、MCP 与插件、会话与 worktree；每张卡片底部通过 `continueHtml("cheatsheet.<topic>")` 显示「继续看」chips，直达详细章节小节。
+  - `continue-links.json` 新增 12 个 `cheatsheet.*` 来源、42 个目标（中英文 `label` / `labelEn` / `section` / `sectionEn` 齐全），覆盖配置手册、配置系统、Agent、权限、上下文、模型、扩展、会话与服务章节；被命中的小节末尾自动追加 `data-kind="cheatsheet"` 的反向链接（「速查卡提到」/「In the cheatsheet」），点击跳回 `#/cheatsheet/cheat-<topic>` 对应卡片；原有演示反链保留为 `data-kind="demo"`。
+  - 构建器 `build.mjs`：新增 `routeCheatsheet()`、`layout: cheatsheet`（允许 `:::widget`、`WIDGETS` 加入 `cheatsheet`）、根目录与英文镜像校验允许 `00-cheatsheet.md`，新增 `cheatsheet` 视图（中文 `.spa-view` + 英文 `<template data-view-key="cheatsheet">`）与顶部导航「速查卡 / Cheatsheet」。
+  - 页面交互：路由 `#/cheatsheet` 与 `#/cheatsheet/<anchor>`、视图滚动位置记忆、主题搜索过滤（按卡片 `data-search`）、中英文就地切换时保持速查卡状态并重新渲染卡片。
+  - `site/style.css`：速查卡分组与卡片网格、行内代码、继续看 chips、打印样式。
+  - README（中英文）阅读方式新增第 10 条速查卡说明与目录树 `00-cheatsheet.md`；中英文维护指南补充速查卡路由、根目录文件、组件约定、继续看来源与反链约定。
+- **changed**:
+  - 文档版本升至 4.4.0（`docs/index.html` 重新生成，约 1,975 KiB）。
+
 ## [4.3.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)
