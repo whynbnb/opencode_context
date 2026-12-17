@@ -1,3 +1,13 @@
+---
+level: 深入
+minutes: 8
+summary: 更进一步的压缩策略：后台预计算摘要并扣住等待换入、空闲会话的延迟压缩，以及 provider 原生压缩与窗口重放规则。
+tags: [后台压缩, 空闲压缩, 原生压缩]
+questions:
+  - 为什么压缩不用干等摘要写完？
+  - 空闲一小时后回来会发生什么？
+  - 原生压缩为什么换模型就不能用了？
+---
 # 后台预计算、空闲压缩与原生压缩
 
 > 对应源码：`packages/core/src/session/compaction.ts` L94–108、L338–380、L425–594、L713–765、L1140–1170、L1300–1316；`session/history.ts`；`packages/ai/src/text.ts`、`packages/ai/src/route/client.ts`；`packages/schema/src/config/flag.ts`

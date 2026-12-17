@@ -1,3 +1,13 @@
+---
+level: 进阶
+minutes: 6
+summary: 压缩与工具输出的配置项、相关特性 Flags、持久/流式事件、用量计费、上下文 HTTP 接口与日志排障清单。
+tags: [配置, Flags, 事件, 排障]
+questions:
+  - compaction.buffer 怎么设？
+  - 有哪些实验性 flag 影响上下文？
+  - 上下文出问题时看哪里？
+---
 # 配置、Flags、事件与可观测性
 
 > 对应源码：`packages/schema/src/config/compaction.ts`、`packages/schema/src/config/flag.ts`、`packages/schema/src/config/media.ts`、`packages/core/src/config/normalize.ts`、`packages/core/src/config/plugin/observers.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/usage.ts`、`packages/core/src/session/context-usage.ts`、`packages/server/src/handlers/session.ts`、`packages/core/src/session/event.ts`

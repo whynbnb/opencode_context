@@ -1,3 +1,13 @@
+---
+level: 深入
+minutes: 6
+summary: 上下文大小的度量口径：字符估算与实测锚点、逐块与媒体估算、窗口天花板、摘要空间，以及上下文用量分析如何用真实 token 校准。
+tags: [Token, 估算, 窗口, 可观测性]
+questions:
+  - 上下文大小是怎么估算的？
+  - 什么时候触发自动压缩？
+  - UI 里的上下文用量分桶怎么算出来？
+---
 # 度量与预算：Token 估算、窗口上限与上下文用量分析
 
 > 对应源码：`packages/core/src/util/token.ts`、`session/compaction.ts`（`estimatePrompt` / `calculateCeiling` / `inputWindow` / `summaryRoom` / `estimatePart` / `estimateMedia`）、`session/context-usage.ts`、`session/context-usage-classify.ts`、`session/model-request.ts`、`server/src/handlers/session.ts`

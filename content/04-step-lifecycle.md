@@ -1,3 +1,13 @@
+---
+level: 进阶
+minutes: 7
+summary: 从输入入队到一次 Step 结束的完整生命周期：边界循环、物理尝试、错误恢复分支、输出续写与陈旧状态清理。
+tags: [Step, 恢复, 重试, Inbox]
+questions:
+  - 一次用户消息会经历哪些步骤？
+  - provider 拒绝或断流时会发生什么？
+  - 为什么输出超长还能自动续写？
+---
 # 执行生命周期：Drain、Step 与恢复分支
 
 > 对应源码：`packages/core/src/session/runner/llm.ts`、`runner/step.ts`、`runner/retry.ts`、`runner/index.ts`、`session/session.ts`、`session/inbox.ts`

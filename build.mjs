@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency static generator for the OpenCode 2.x context documentation.
+ * Zero-dependency static generator for the interactive OpenCode 2.x context docs.
  *
  *   node build.mjs           # write docs/index.html
  *   node build.mjs --check   # fail if docs/index.html is stale
  *
- * Content lives in content/*.md (sorted by filename). Only the Markdown subset
- * documented in content/12-maintenance.md is supported; raw HTML is escaped.
+ * Content lives in content/NN-name.md. The first file (00-start.md) is the
+ * progressive landing page (front matter `layout: landing`); every other file is
+ * a deep-dive chapter rendered as a collapsed card + <details> accordion.
+ * Markdown subset: headings, paragraphs, lists, tables, blockquotes, fenced
+ * code, rules, inline formatting, plus `:::widget <name>` placeholders.
  */
 import { createHash } from "node:crypto"
 import fs from "node:fs"
@@ -18,6 +21,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
 const OUTPUT_FILE = path.join(ROOT, "docs", "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "scenarios"])
 
 class BuildError extends Error {
   constructor(file, line, message) {
@@ -31,6 +35,58 @@ const escapeHtml = (value) =>
 
 const sha1 = (value) => createHash("sha1").update(value).digest("hex")
 
+function stripQuotes(value) {
+  const t = value.trim()
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1)
+  return t
+}
+
+function parseFrontMatter(file, raw) {
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n")
+  if (lines[0]?.trim() !== "---") return { meta: {}, lines, offset: 0 }
+  let end = -1
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === "---") {
+      end = i
+      break
+    }
+  }
+  if (end === -1) throw new BuildError(file, 1, "unterminated front matter")
+  const meta = {}
+  let listKey = null
+  for (let i = 1; i < end; i++) {
+    const line = lines[i]
+    if (!line.trim()) continue
+    const item = /^\s+-\s+(.*)$/.exec(line)
+    if (item) {
+      if (!listKey) throw new BuildError(file, i + 1, "list item without a list key")
+      meta[listKey].push(stripQuotes(item[1]))
+      continue
+    }
+    const pair = /^([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$/.exec(line)
+    if (!pair) throw new BuildError(file, i + 1, "invalid front matter line")
+    const [, key, rawValue] = pair
+    if (rawValue === "") {
+      meta[key] = []
+      listKey = key
+      continue
+    }
+    listKey = null
+    if (rawValue.startsWith("[") && rawValue.endsWith("]")) {
+      meta[key] = rawValue
+        .slice(1, -1)
+        .split(",")
+        .map((part) => stripQuotes(part))
+        .filter(Boolean)
+    } else if (/^\d+$/.test(rawValue)) {
+      meta[key] = Number(rawValue)
+    } else {
+      meta[key] = stripQuotes(rawValue)
+    }
+  }
+  return { meta, lines: lines.slice(end + 1), offset: end + 1 }
+}
+
 // ─────────────────────────────────────────────────────────────── inline ──
 
 function inline(text) {
@@ -41,7 +97,9 @@ function inline(text) {
   s = s.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
     const external = /^https?:\/\//.test(url)
-    return keep(`<a href="${url}"${external ? ' target="_blank" rel="noopener"' : ""}>${label}</a>`)
+    const hash = url.startsWith("#")
+    const cls = hash ? ' class="jump-link"' : ""
+    return keep(`<a href="${url}"${cls}${external ? ' target="_blank" rel="noopener"' : ""}>${label}</a>`)
   })
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
   s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>")
@@ -95,14 +153,6 @@ function highlight(code, lang) {
 
 // ────────────────────────────────────────────────────────────── tables ──
 
-function isTableSeparator(line) {
-  const trimmed = line.trim()
-  if (!trimmed.includes("-") || !trimmed.includes("|")) return false
-  const cells = splitTableRow(trimmed)
-  return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.trim()))
-}
-
-/** Splits a table row on unescaped pipes outside inline code spans. */
 function splitTableRow(line) {
   let trimmed = line.trim()
   if (trimmed.startsWith("|")) trimmed = trimmed.slice(1)
@@ -133,6 +183,13 @@ function splitTableRow(line) {
   return cells
 }
 
+function isTableSeparator(line) {
+  const trimmed = line.trim()
+  if (!trimmed.includes("-") || !trimmed.includes("|")) return false
+  const cells = splitTableRow(trimmed)
+  return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.trim()))
+}
+
 // ──────────────────────────────────────────────────────────── markdown ──
 
 const FENCE_RE = /^(\s*)```(.*)$/
@@ -140,16 +197,52 @@ const HEADING_RE = /^(#{1,6})\s+(.+?)\s*#*\s*$/
 const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE_RE = /^\s*>\s?(.*)$/
+const WIDGET_RE = /^:::widget\s+([a-z0-9-]+)\s*$/
 
-function parseChapter(file, raw) {
+const inlineToText = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim()
+
+function previewFromHtml(html) {
+  const stripped = html
+    .replace(/<blockquote>[\s\S]*?<\/blockquote>/g, "")
+    .replace(/<div class="code-block"[\s\S]*?<\/div>\s*<\/div>/g, "")
+  const candidates = [
+    /<p>([\s\S]*?)<\/p>/,
+    /<li>([\s\S]*?)<\/li>/,
+    /<td[^>]*>([\s\S]*?)<\/td>/,
+  ]
+  for (const pattern of candidates) {
+    const match = pattern.exec(stripped)
+    if (!match) continue
+    const text = inlineToText(match[1])
+    if (text) return text.length > 76 ? text.slice(0, 76).trimEnd() + "…" : text
+  }
+  return ""
+}
+
+function parseChapter(file, raw, options = {}) {
+  const landing = options.landing === true
   const chapterSlug = path.basename(file, ".md")
-  const lines = raw.replace(/\r\n?/g, "\n").split("\n")
+  const { meta, lines } = parseFrontMatter(file, raw)
   const usedIds = new Set()
   const toc = []
-  let html = ""
+  let leadHtml = ""
+  let currentSection = null
+  const sections = []
+  const append = (chunk) => {
+    if (currentSection) currentSection.html += chunk
+    else leadHtml += chunk
+  }
 
   let index = 0
-  // Skip leading blank lines and require a title.
   while (index < lines.length && lines[index].trim() === "") index++
   if (index >= lines.length) throw new BuildError(file, 1, "empty chapter")
   const titleMatch = HEADING_RE.exec(lines[index])
@@ -167,7 +260,7 @@ function parseChapter(file, raw) {
     return id
   }
 
-  const renderCode = (lang, code, line) => {
+  const renderCode = (lang, code) => {
     const language = (lang || "").trim() || "text"
     return (
       `<div class="code-block" data-lang="${escapeHtml(language)}">` +
@@ -181,13 +274,31 @@ function parseChapter(file, raw) {
   let paragraph = []
   const flushParagraph = () => {
     if (paragraph.length === 0) return
-    html += `<p>${inline(paragraph.join(" ").trim())}</p>\n`
+    append(`<p>${inline(paragraph.join(" ").trim())}</p>\n`)
     paragraph = []
   }
 
   while (index < lines.length) {
     const line = lines[index]
     const lineNumber = index + 1
+
+    // widget directive (landing only)
+    const widget = WIDGET_RE.exec(line)
+    if (widget) {
+      flushParagraph()
+      if (!landing) throw new BuildError(file, lineNumber, ":::widget is only supported on the landing page")
+      const name = widget[1]
+      if (!WIDGETS.has(name)) throw new BuildError(file, lineNumber, `unknown widget: ${name}`)
+      append(
+        `<div class="widget" id="widget-${name}" data-widget="${name}">` +
+          `<noscript><p class="noscript-note">此互动组件需要启用 JavaScript。：${name}</p></noscript>` +
+          `</div>\n`,
+      )
+      index++
+      continue
+    }
+    if (line.trim().startsWith(":::"))
+      throw new BuildError(file, lineNumber, "unsupported ::: directive (use `:::widget <name>`)")
 
     // fenced code block
     const fence = FENCE_RE.exec(line)
@@ -208,7 +319,7 @@ function parseChapter(file, raw) {
         index++
       }
       if (!closed) throw new BuildError(file, lineNumber, "unclosed fenced code block")
-      html += renderCode(lang, codeLines.join("\n"), lineNumber) + "\n"
+      append(renderCode(lang, codeLines.join("\n")) + "\n")
       continue
     }
 
@@ -223,13 +334,24 @@ function parseChapter(file, raw) {
     const heading = HEADING_RE.exec(line)
     if (heading) {
       flushParagraph()
-      const level = Math.min(Math.max(heading[1].length, 2), 4)
+      const rawLevel = heading[1].length
       const text = heading[2].trim()
+      if (rawLevel === 2 && !landing) {
+        flushParagraph()
+        const id = headingId(text)
+        toc.push({ id, text, level: 2 })
+        currentSection = { id, text, preview: "", html: "" }
+        sections.push(currentSection)
+        index++
+        continue
+      }
+      const level = Math.min(Math.max(rawLevel, 2), 4)
       const id = headingId(text)
       toc.push({ id, text, level })
-      html +=
+      append(
         `<h${level} id="${id}">${inline(text)}` +
-        `<a class="anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a></h${level}>\n`
+          `<a class="anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a></h${level}>\n`,
+      )
       index++
       continue
     }
@@ -238,48 +360,45 @@ function parseChapter(file, raw) {
     if (line.includes("|") && index + 1 < lines.length && isTableSeparator(lines[index + 1])) {
       flushParagraph()
       const headerCells = splitTableRow(line)
-      const alignCelles = splitTableRow(lines[index + 1]).map((cell) => {
+      const alignCells = splitTableRow(lines[index + 1]).map((cell) => {
         const t = cell.trim()
         if (t.startsWith(":") && t.endsWith(":")) return "center"
         if (t.endsWith(":")) return "right"
         return "left"
       })
-      const align = (col) => (alignCelles[col] ? ` style="text-align:${alignCelles[col]}"` : "")
+      if (alignCells.length !== headerCells.length)
+        throw new BuildError(file, lineNumber + 1, "table separator column count mismatch")
+      const align = (col) => (alignCells[col] ? ` style="text-align:${alignCells[col]}"` : "")
       index += 2
       const rows = []
       while (index < lines.length && lines[index].trim() !== "" && lines[index].includes("|")) {
         const cells = splitTableRow(lines[index])
         if (cells.length !== headerCells.length)
-          throw new BuildError(
-            file,
-            index + 1,
-            `table row has ${cells.length} columns, expected ${headerCells.length}`,
-          )
+          throw new BuildError(file, index + 1, `table row has ${cells.length} columns, expected ${headerCells.length}`)
         rows.push(cells)
         index++
       }
-      if (alignCelles.length !== headerCells.length)
-        throw new BuildError(file, index - rows.length - 1, "table separator column count mismatch")
-      html += `<div class="table-wrap"><table><thead><tr>`
+      let table = `<div class="table-wrap"><table><thead><tr>`
       headerCells.forEach((cell, col) => {
-        html += `<th${align(col)}>${inline(cell)}</th>`
+        table += `<th${align(col)}>${inline(cell)}</th>`
       })
-      html += `</tr></thead><tbody>`
+      table += `</tr></thead><tbody>`
       for (const row of rows) {
-        html += `<tr>`
+        table += `<tr>`
         row.forEach((cell, col) => {
-          html += `<td${align(col)}>${inline(cell)}</td>`
+          table += `<td${align(col)}>${inline(cell)}</td>`
         })
-        html += `</tr>`
+        table += `</tr>`
       }
-      html += `</tbody></table></div>\n`
+      table += `</tbody></table></div>\n`
+      append(table)
       continue
     }
 
-    // horizontal rule (checked after tables so `| --- |` never reaches here)
+    // horizontal rule
     if (HR_RE.test(line)) {
       flushParagraph()
-      html += `<hr>\n`
+      append(`<hr>\n`)
       index++
       continue
     }
@@ -289,47 +408,43 @@ function parseChapter(file, raw) {
       flushParagraph()
       const quoteLines = []
       while (index < lines.length && QUOTE_RE.test(lines[index])) {
-        const match = QUOTE_RE.exec(lines[index])
-        quoteLines.push(match[1].replace(/\s+$/, ""))
+        quoteLines.push(QUOTE_RE.exec(lines[index])[1].replace(/\s+$/, ""))
         index++
       }
-      // Split on blank quote lines into paragraphs; support simple `- ` lists inside quotes.
       const blocks = []
       let current = []
-      let currentKind = "p"
+      let kind = "p"
       const pushBlock = () => {
         if (current.length === 0) return
-        blocks.push({ kind: currentKind, lines: current })
+        blocks.push({ kind, lines: current })
         current = []
-        currentKind = "p"
+        kind = "p"
       }
       for (const qline of quoteLines) {
         if (qline.trim() === "") {
           pushBlock()
           continue
         }
-        const listMatch = LIST_RE.exec(qline)
-        if (listMatch) {
-          if (currentKind !== "list") pushBlock()
-          currentKind = "list"
+        if (LIST_RE.test(qline)) {
+          if (kind !== "list") pushBlock()
+          kind = "list"
           current.push(qline.trim())
           continue
         }
-        if (currentKind === "list") pushBlock()
+        if (kind === "list") pushBlock()
         current.push(qline.trim())
       }
       pushBlock()
-      html += `<blockquote>`
+      let out = `<blockquote>`
       for (const block of blocks) {
         if (block.kind === "list") {
-          html += `<ul>${block.lines
-            .map((item) => `<li>${inline(LIST_RE.exec(item)[3])}</li>`)
-            .join("")}</ul>`
+          out += `<ul>${block.lines.map((item) => `<li>${inline(LIST_RE.exec(item)[3])}</li>`).join("")}</ul>`
         } else {
-          html += `<p>${inline(block.lines.join(" "))}</p>`
+          out += `<p>${inline(block.lines.join(" "))}</p>`
         }
       }
-      html += `</blockquote>\n`
+      out += `</blockquote>\n`
+      append(out)
       continue
     }
 
@@ -341,7 +456,6 @@ function parseChapter(file, raw) {
       while (index < lines.length) {
         const currentLine = lines[index]
         if (currentLine.trim() === "") {
-          // A blank line ends the list unless the next line is still a list item at any indent.
           const next = lines[index + 1]
           if (next !== undefined && (LIST_RE.test(next) || /^\s{2,}\S/.test(next))) {
             index++
@@ -353,19 +467,22 @@ function parseChapter(file, raw) {
         if (itemMatch) {
           const indent = itemMatch[1].replace(/\t/g, "  ").length
           const ordered = /\d/.test(itemMatch[2])
-          items.push({ indent, ordered, text: itemMatch[3].trim(), line: index + 1 })
+          items.push({ indent, ordered, text: itemMatch[3].trim() })
           index++
           continue
         }
-        // Continuation line for the last item (indented text that is not another block).
-        if (items.length > 0 && /^\s{2,}\S/.test(currentLine) && !FENCE_RE.test(currentLine) && !HEADING_RE.test(currentLine)) {
+        if (
+          items.length > 0 &&
+          /^\s{2,}\S/.test(currentLine) &&
+          !FENCE_RE.test(currentLine) &&
+          !HEADING_RE.test(currentLine)
+        ) {
           items[items.length - 1].text += " " + currentLine.trim()
           index++
           continue
         }
         break
       }
-      // Build a tree by indentation.
       const root = { children: [] }
       const stack = [{ indent: -1, node: root }]
       for (const item of items) {
@@ -389,20 +506,52 @@ function parseChapter(file, raw) {
         }
         return out
       }
-      html += renderNodes(root.children) + "\n"
+      append(renderNodes(root.children) + "\n")
       continue
     }
 
-    // paragraph text
+    // paragraph
     paragraph.push(line.trim())
     index++
   }
   flushParagraph()
 
-  return { file: path.basename(file), slug: chapterSlug, title, toc, html }
+  for (const section of sections) section.preview = previewFromHtml(section.html)
+
+  return {
+    file: path.basename(file),
+    slug: chapterSlug,
+    title,
+    meta,
+    toc,
+    landing,
+    leadHtml: leadHtml.trim(),
+    sections,
+    html: landing ? leadHtml : undefined,
+  }
+}
+
+// ───────────────────────────────────────────────────────── open: links ──
+
+function resolveOpenLinks(file, text, chapters) {
+  return text.replace(/\]\(open:([a-z0-9-]+)(?:\|([^)]+))?\)/g, (match, slug, heading, offset) => {
+    const chapter = chapters.find((item) => item.slug === slug)
+    if (!chapter) throw new BuildError(file, 0, `open link targets unknown chapter: ${slug}`)
+    if (!heading) return `](#ch-${chapter.slug})`
+    const target = heading.trim()
+    const hit = chapter.toc.find((item) => inlineToText(item.text).includes(target))
+    if (!hit) throw new BuildError(file, 0, `open link heading not found in ${slug}: ${target}`)
+    return `](#${hit.id})`
+  })
 }
 
 // ─────────────────────────────────────────────────────────────── render ──
+
+function levelClass(level) {
+  if (level === "入门") return "beginner"
+  if (level === "深入") return "deep"
+  return "advanced"
+}
 
 function buildPage() {
   if (!fs.existsSync(CONFIG_FILE)) throw new BuildError("doc.config.json", 0, "missing config")
@@ -413,7 +562,6 @@ function buildPage() {
     .sort()
   if (files.length === 0) throw new BuildError("content", 0, "no markdown chapters found")
 
-  // Chapter file names must be NN-name.md and consecutive from 00.
   files.forEach((name, position) => {
     const match = /^(\d{2})-[a-z0-9-]+\.md$/.exec(name)
     if (!match) throw new BuildError(`content/${name}`, 0, "chapter file must match NN-name.md")
@@ -421,38 +569,162 @@ function buildPage() {
       throw new BuildError(`content/${name}`, 0, `chapter number must be ${String(position).padStart(2, "0")}`)
   })
 
-  const chapters = files.map((name) => parseChapter(name, fs.readFileSync(path.join(CONTENT_DIR, name), "utf8")))
+  const rawFiles = files.map((name) => ({ name, raw: fs.readFileSync(path.join(CONTENT_DIR, name), "utf8") }))
 
-  const navHtml = chapters
+  // First pass: parse deep chapters to build the heading index for `open:` links.
+  const draftChapters = rawFiles
+    .map(({ name, raw }) => ({ name, raw, meta: parseFrontMatter(name, raw).meta }))
+    .filter((item) => item.meta.layout !== "landing")
+    .map(({ name, raw }) => parseChapter(name, raw))
+
+  const landings = rawFiles
+    .map(({ name, raw }) => ({ name, raw, meta: parseFrontMatter(name, raw).meta }))
+    .filter((item) => item.meta.layout === "landing")
+  if (landings.length !== 1) throw new BuildError("content", 0, "exactly one chapter must declare `layout: landing`")
+  if (!landings[0].name.startsWith("00-")) throw new BuildError(`content/${landings[0].name}`, 0, "landing must be 00-*.md")
+
+  const landingRaw = resolveOpenLinks(landings[0].name, landings[0].raw, draftChapters)
+  const landing = parseChapter(landings[0].name, landingRaw, { landing: true })
+
+  const chapters = rawFiles
+    .filter(({ name }) => name !== landings[0].name)
+    .map(({ name, raw }) => parseChapter(name, resolveOpenLinks(name, raw, draftChapters)))
+
+  // ── chapter cards + details ──
+  const levelCounts = new Map()
+  for (const chapter of chapters) {
+    const level = chapter.meta.level ?? "进阶"
+    levelCounts.set(level, (levelCounts.get(level) ?? 0) + 1)
+  }
+
+  const cardsHtml = chapters
     .map((chapter, position) => {
-      const number = String(position).padStart(2, "0")
-      const chapterLink = `<a class="nav-chapter" href="#ch-${chapter.slug}" data-nav-link>`
-      const sections = chapter.toc
-        .filter((item) => item.level === 2)
-        .map((item) => `<a class="nav-section" href="#${item.id}" data-nav-link>${inline(item.text)}</a>`)
-        .join("")
+      const num = String(position + 1).padStart(2, "0")
+      const level = chapter.meta.level ?? "进阶"
+      const minutes = chapter.meta.minutes ?? 5
+      const tags = chapter.meta.tags ?? []
       return (
-        `<div class="nav-group" data-nav-group>` +
-        `<div class="nav-chapter-row"><span class="nav-num">${number}</span>${chapterLink}${inline(chapter.title)}</a></div>` +
-        (sections ? `<div class="nav-sections">${sections}</div>` : "") +
-        `</div>`
+        `<article class="chapter-card" role="button" tabindex="0" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="展开章节：${escapeHtml(chapter.title)}">` +
+        `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span></div>` +
+        `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
+        `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
+        `<div class="card-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
+        `<div class="card-foot"><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span><span class="card-open">展开阅读 <span aria-hidden="true">→</span></span></div>` +
+        `</article>`
       )
     })
     .join("\n")
 
-  const contentHtml = chapters
-    .map(
-      (chapter, position) =>
-        `<section class="chapter" id="ch-${chapter.slug}" data-chapter="${chapter.slug}">\n` +
-        `<div class="chapter-kicker">Chapter ${String(position).padStart(2, "0")}</div>\n` +
-        chapter.html +
-        `</section>`,
-    )
+  const chaptersHtml = chapters
+    .map((chapter, position) => {
+      const num = String(position + 1).padStart(2, "0")
+      const level = chapter.meta.level ?? "进阶"
+      const minutes = chapter.meta.minutes ?? 5
+      const tags = chapter.meta.tags ?? []
+      const questions = chapter.meta.questions ?? []
+      const secToc = chapter.toc.filter((item) => item.level === 2)
+
+      const sectionsHtml = chapter.sections
+        .map((section, index) => {
+          const open = index === 0 ? " open" : ""
+          return (
+            `<details class="section-block" id="${section.id}"${open}>` +
+            `<summary class="section-summary">` +
+            `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
+            `<span class="sec-title">${inline(section.text)}</span>` +
+            `<span class="sec-preview">${escapeHtml(section.preview)}</span>` +
+            `<span class="sec-chevron" aria-hidden="true"></span>` +
+            `</summary>` +
+            `<div class="section-body">${section.html}</div>` +
+            `</details>`
+          )
+        })
+        .join("\n")
+
+      return (
+        `<details class="chapter" id="ch-${chapter.slug}" data-chapter="${chapter.slug}" data-level="${escapeHtml(level)}">` +
+        `<summary class="chapter-head">` +
+        `<span class="chapter-head-main">` +
+        `<span class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="chapter-time">约 ${escapeHtml(minutes)} 分钟</span></span>` +
+        `<span class="chapter-title">${escapeHtml(chapter.title)}</span>` +
+        `<span class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</span>` +
+        `</span>` +
+        `<span class="chapter-toggle" aria-hidden="true"></span>` +
+        `</summary>` +
+        `<div class="chapter-body">` +
+        `<div class="chapter-meta">` +
+        `<div class="chapter-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
+        `<div class="chapter-actions">` +
+        `<button class="ghost-btn" type="button" data-expand-sections>展开本章全部小节</button>` +
+        `<button class="ghost-btn" type="button" data-collapse-sections>折叠小节</button>` +
+        `</div>` +
+        `</div>` +
+        (questions.length
+          ? `<div class="chapter-questions"><span class="cq-label">本章回答</span><ul>${questions
+              .map((q) => `<li>${escapeHtml(q)}</li>`)
+              .join("")}</ul></div>`
+          : "") +
+        (secToc.length
+          ? `<div class="section-toc"><span class="st-label">小节</span>${secToc
+              .map(
+                (item, index) =>
+                  `<button class="toc-chip" type="button" data-open-section="${item.id}"><span>${String(index + 1).padStart(2, "0")}</span>${inline(item.text)}</button>`,
+              )
+              .join("")}</div>`
+          : "") +
+        (chapter.leadHtml ? `<div class="chapter-lead">${chapter.leadHtml}</div>` : "") +
+        sectionsHtml +
+        `</div>` +
+        `</details>`
+      )
+    })
     .join("\n")
+
+  const filterChips = [
+    ["all", "全部", chapters.length],
+    ...Array.from(levelCounts.entries()).map(([level, count]) => [level, level, count]),
+  ]
+    .map(
+      ([value, label, count], index) =>
+        `<button class="filter-chip${index === 0 ? " active" : ""}" type="button" data-level-filter="${escapeHtml(value)}">${escapeHtml(label)} <span>${count}</span></button>`,
+    )
+    .join("")
+
+  const explorerHtml =
+    `<section class="explorer" id="chapters">\n` +
+    `<div class="explorer-head">\n` +
+    `<div><div class="eyebrow">Deep dives</div><h2 class="explorer-title">深入章节</h2>` +
+    `<p class="explorer-desc">共 ${chapters.length} 章。点击卡片展开正文；每章内部的小节默认折叠，只保留一句预览。也可以按难度筛选，或用右上角搜索框过滤。</p></div>\n` +
+    `<div class="explorer-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
+    `<button class="ghost-btn" type="button" id="expand-all">全部展开</button>` +
+    `<button class="ghost-btn" type="button" id="collapse-all">全部折叠</button></div>\n` +
+    `</div>\n` +
+    `<div class="chapter-grid" id="chapter-grid">\n${cardsHtml}\n</div>\n` +
+    `<p class="search-empty" id="search-empty" hidden>没有匹配的章节，换个关键词试试。</p>\n` +
+    `<div class="chapter-details-list" id="chapter-details-list">\n${chaptersHtml}\n</div>\n` +
+    `</section>`
+
+  const docData = {
+    chapters: chapters.map((chapter, position) => ({
+      num: String(position + 1).padStart(2, "0"),
+      slug: chapter.slug,
+      id: `ch-${chapter.slug}`,
+      title: chapter.title,
+      level: chapter.meta.level ?? "进阶",
+      minutes: chapter.meta.minutes ?? 5,
+      tags: chapter.meta.tags ?? [],
+      summary: chapter.meta.summary ?? "",
+      questions: chapter.meta.questions ?? [],
+      toc: chapter.toc.map((item) => ({ id: item.id, text: inlineToText(item.text), level: item.level })),
+    })),
+  }
 
   const source = config.source ?? {}
   const title = escapeHtml(config.title)
   const description = escapeHtml(config.description ?? "")
+  const landingMeta = landing.meta ?? {}
+  const tagline = escapeHtml(landingMeta.tagline ?? config.description ?? "")
+  const totalMinutes = chapters.reduce((sum, chapter) => sum + (Number(chapter.meta.minutes) || 0), 0)
   const generatedNote = `基于 OpenCode ${escapeHtml(source.version ?? "")} (${escapeHtml(String(source.commit ?? "").slice(0, 10))}) 源码整理 · 仅覆盖 2.0+ 架构`
 
   return `<!doctype html>
@@ -468,65 +740,55 @@ function buildPage() {
 <body>
 <div class="reading-progress" id="reading-progress"></div>
 <header class="topbar">
-  <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="切换目录" aria-expanded="false">☰</button>
   <a class="brand" href="#top">
     <span class="brand-mark" aria-hidden="true">OC</span>
-    <span class="brand-text">${title}</span>
+    <span class="brand-text">${escapeHtml(config.shortTitle ?? config.title)}</span>
   </a>
-  <div class="topbar-meta">
-    <span class="badge badge-doc" title="文档版本">v${escapeHtml(config.docVersion ?? "1.0.0")}</span>
-    <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>
-    <span class="badge badge-date" title="最后更新">${escapeHtml(config.updated ?? "")}</span>
-  </div>
+  <nav class="topnav" aria-label="页面导航">
+    <a href="#top">概览</a>
+    <a href="#widget-pipeline">流水线</a>
+    <a href="#widget-budget">演示</a>
+    <a href="#chapters">深入章节</a>
+  </nav>
   <div class="topbar-actions">
     <div class="search-box">
-      <input id="nav-search" type="search" placeholder="搜索目录…" autocomplete="off" aria-label="搜索目录">
+      <input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" autocomplete="off" aria-label="搜索章节">
       <kbd>/</kbd>
     </div>
     <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题" title="切换浅色/深色主题">◐</button>
     <button class="icon-btn" id="print-btn" type="button" aria-label="打印" title="打印 / 另存为 PDF">⎙</button>
   </div>
 </header>
-<div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <nav class="sidebar-nav" aria-label="章节目录">
-      <div class="sidebar-title">目录</div>
-      <a class="nav-home" href="#top" data-nav-link>总览与目录</a>
-      ${navHtml}
-    </nav>
-    <div class="sidebar-foot">
-      <div>${generatedNote}</div>
-      <div>文档版本 v${escapeHtml(config.docVersion ?? "1.0.0")} · 更新于 ${escapeHtml(config.updated ?? "")}</div>
+<main class="page" id="content">
+  <div id="top"></div>
+  <header class="hero">
+    <div class="hero-kicker">OpenCode 2.x · Context Engineering · 交互式文档</div>
+    <h1>${escapeHtml(landing.title)}</h1>
+    <p class="hero-desc">${tagline}</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#widget-pipeline">五步看懂一次请求</a>
+      <a class="btn" href="#widget-budget">动手玩演示</a>
+      <a class="btn btn-ghost" href="#chapters">直接按需查章节 ↓</a>
     </div>
-  </aside>
-  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-  <main class="content" id="content">
-    <div id="top"></div>
-    <div class="hero">
-      <div class="hero-kicker">OpenCode 2.x · Context Engineering</div>
-      <h1>${title}</h1>
-      <p class="hero-desc">${description}</p>
-      <div class="hero-chips">
-        <span class="chip">请求装配</span>
-        <span class="chip">历史边界</span>
-        <span class="chip">指令增量与纪元</span>
-        <span class="chip">度量与预算</span>
-        <span class="chip">总结 / 后台 / 空闲 / 原生压缩</span>
-        <span class="chip">媒体与工具截断</span>
-        <span class="chip">Prompt Cache 亲和</span>
-        <span class="chip">配置与可观测性</span>
-      </div>
+    <div class="hero-meta">
+      <span class="badge badge-doc" title="文档版本">文档 v${escapeHtml(config.docVersion ?? "2.0.0")}</span>
+      <span class="badge badge-src" title="对照源码版本与提交">OpenCode v${escapeHtml(source.version ?? "")} · ${escapeHtml(String(source.commit ?? "").slice(0, 10))}</span>
+      <span class="badge" title="章节与预计阅读时间">${chapters.length} 章 · 约 ${totalMinutes} 分钟 · 更新于 ${escapeHtml(config.updated ?? "")}</span>
     </div>
-    ${contentHtml}
-    <footer class="page-footer">
-      <div class="footer-rule"></div>
-      <p>${generatedNote}</p>
-      <p>本文档为长期迭代项目：内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成页面；维护流程见「文档维护指南」。</p>
-      <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "1.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>
-    </footer>
-  </main>
-</div>
+  </header>
+  <section class="landing" id="landing">
+${landing.html}
+  </section>
+${explorerHtml}
+  <footer class="page-footer">
+    <div class="footer-rule"></div>
+    <p>${generatedNote}</p>
+    <p>这份文档按「概览 → 互动演示 → 按需展开章节」组织：内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见第 13 章「文档维护指南」。</p>
+    <p class="footer-muted">文档版本 v${escapeHtml(config.docVersion ?? "2.0.0")} · 最后更新 ${escapeHtml(config.updated ?? "")}</p>
+  </footer>
+</main>
 <button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">↑</button>
+<script id="doc-data" type="application/json">${JSON.stringify(docData).replace(/</g, "\\u003c")}</script>
 </body>
 </html>
 `

@@ -1,3 +1,13 @@
+---
+level: 深入
+minutes: 10
+summary: 总结式压缩全流程：触发条件、摘要模板与 NUDGE、保留段拆分、deliver 的收缩重试循环和五级转录退化。
+tags: [压缩, 摘要, 收缩, 重试]
+questions:
+  - 压缩摘要长什么样、怎么校验？
+  - 压缩请求自己太长被拒绝怎么办？
+  - 哪些最近消息会被原样保留？
+---
 # 总结式压缩：触发、摘要、收缩与落地
 
 > 对应源码：`packages/core/src/session/compaction.ts`（主体 L286–1138）、`session/compaction-background.ts`、`session/compaction-subagents.ts`、`session/compaction.ts` 的 `buildPrompt` / `SUMMARY_TEMPLATE` / `deliver` / `flattenAndDropOldest`

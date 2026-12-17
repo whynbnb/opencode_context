@@ -1,0 +1,237 @@
+---
+level: 入门
+minutes: 4
+summary: 这份交互式文档的仓库结构、构建方式、内容模型（front matter / landing / 折叠 / widget）、源码升级后的同步流程、核对清单与写作约定。
+tags: [维护, 构建, 贡献]
+questions:
+  - 如何更新这份文档？
+  - 源码升级后要核对哪些符号？
+  - 如何新增章节或交互组件？
+---
+# 文档维护指南（长期迭代）
+
+> 本仓库是长期维护的 OpenCode 2.x 上下文机制**交互式文档**。`sample/opencode` 仅作为本地对照源码（已在 `.gitignore` 中忽略），文档正文、生成器、交互脚本与构建产物都在版本控制中。
+
+## 1. 仓库结构
+
+```text
+.
+├── .gitignore                # 忽略 sample/（本地对照源码）、node_modules、.DS_Store
+├── README.md                 # 项目简介与阅读方式
+├── CHANGELOG.md              # 文档自身的变更记录
+├── doc.config.json           # 站点元数据：标题、文档版本、对照源码版本与提交
+├── package.json              # scripts: build / check
+├── build.mjs                 # 零依赖生成器（Markdown → docs/index.html）
+├── site/
+│   ├── style.css             # 样式（浅色/深色、折叠章节、4 个互动组件、打印）
+│   └── app.js                # 渐进式界面逻辑 + 4 个互动组件实现
+├── content/
+│   ├── 00-start.md           # 交互式首页（layout: landing，含 :::widget 指令）
+│   └── 01-overview.md … 13-maintenance.md   # 深入章节（带 front matter）
+└── docs/
+    └── index.html            # 构建产物（提交入库，可直接打开）
+```
+
+文档采用**由浅入深**的阅读结构：
+
+1. `00-start.md` 是首页：首屏只给概览、互动组件与按问题入口；
+2. `01`–`13` 是深入章节，渲染为「卡片网格 + 折叠手风琴」，默认只显示一句话摘要；点击卡片才展开正文；
+3. 每章内部的 `##` 小节默认折叠（只开第一个），`<summary>` 折叠条上带自动生成的预览句；
+4. 顶部搜索框按标题 / 摘要 / 标签 / 问题 / 小节标题过滤章节卡片与章节；难度筛选按 `level` 过滤。
+
+## 2. 构建与预览
+
+```bash
+# 重新生成 docs/index.html（零依赖，需要 Node 18+）
+node build.mjs          # 或 npm run build
+
+# 检查生成产物是否与内容同步（CI 可用）
+node build.mjs --check  # 生成到内存并与 docs/index.html 比较
+```
+
+生成器会校验并在失败时报出 `文件:行号`：
+
+- 章节文件名必须匹配 `NN-name.md` 且编号从 `00` 连续递增；
+- 恰有一个章节声明 `layout: landing` 且必须是 `00-*.md`；
+- 每个文件以 `# 一级标题` 开头；
+- front matter 语法合法（`key: value`、行内数组 `[a, b]`、或缩进的 `- 列表项`）；
+- 围栏代码块成对；表格表头 / 分隔行 / 各行列数一致；
+- `:::widget <name>` 只能出现在 landing 中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
+- 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在。
+
+页面特性：顶部固定栏（品牌、页内导航、章节搜索 `/` 聚焦、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开所有 `<details>`、`#ch-<slug>` / `#h-<hash>` 深链自动展开所在章节与小节（详见 §3）。
+
+## 3. 内容模型
+
+### 3.1 Front matter
+
+除 `00-start.md`（`layout: landing` 与可选 `tagline`）外，每个深入章节必须有：
+
+```yaml
+---
+level: 入门 | 进阶 | 深入     # 决定卡片徽标与筛选分组（入门=绿，进阶=蓝，深入=紫）
+minutes: 6                  # 预计阅读分钟数（卡片与章节头展示）
+summary: 一句话摘要…         # 卡片与章节折叠头展示，必须能独立说明本章价值
+tags: [关键词, 关键词]       # 卡片与章节内的 #标签
+questions:                   # 本章回答的问题；首页「按问题进入」由它们自动生成
+  - 问题一？
+  - 问题二？
+---
+```
+
+`questions` 会进入内嵌的 `#doc-data` JSON 并驱动首页「按问题进入」组件，点击即展开对应章节。增删问题时无需改前端代码。
+
+### 3.2 章节标题与小节折叠
+
+- 文件内第一个 `# ` 是章节标题（进入卡片、折叠头与搜索）。
+- 文件内每个 `## ` 渲染为一个独立的 `<details class="section-block" id="h-…">`，**默认折叠**（每章第一个小节默认展开）；每个 `##` 的内容一直到下一个 `##` 为止。
+- `###` / `####` 保留在所属小节内部，不单独折叠；它们的锚点同样可直接深链。
+- 小节折叠条上的预览句由 `previewFromHtml()` 从该小节 HTML 中提取：先去掉引用块与代码块，再取第一段文字 <p>（没有则取第一个列表项或表格单元格），截到 76 字。
+  - **写作提示**：每个小节把最重要的一句结论放在第一段，预览句才好看；不要把"对应源码"引用块放在结论之前（引用块会被跳过，通常没问题）。
+- 每个 `##` 标题锚点 id 为 `h-` + `sha1(章节文件名 + "\0" + 标题文本)` 前 8 位；章节折叠 id 为 `ch-<章节文件名>`。锚点不依赖章节顺序，重排文件编号不会破坏既有链接（但改名会）。
+- 章节头下的「小节」快捷条与「展开本章全部小节 / 折叠小节」按钮由生成器根据 `##` 自动生成，无需手写。
+
+### 3.3 首页 `content/00-start.md`
+
+- front matter：`layout: landing`、`tagline`（展示在首屏大标题下）。
+- 一级标题渲染为首页 hero 的 `<h1>`；其余 Markdown 渲染在首页卡片中（`##` 不折叠、正常显示）。
+- 用单独一行的 `:::widget <name>` 嵌入互动组件占位容器（当前白名单：`pipeline`、`budget`、`compaction`、`scenarios`）。构建只输出 `<div class="widget" data-widget="…">`，内容由 `site/app.js` 在加载时渲染。
+- 首页的「深入章节」卡片网格、折叠章节列表由生成器自动追加，不需要在 Markdown 里写占位。
+- 首页文案保持克制：先讲清"为什么/是什么"，源码级细节留给章节。
+
+### 3.4 深链与 `open:` 链接
+
+- 任意指向 `#ch-<slug>`、`#h-<hash>`、或折叠体内部元素的 `<a href="#…">` 都会被全局点击处理与 `hashchange`/首屏加载逻辑接管：逐层打开祖先 `<details>`、把其它章节收起、必要时清空筛选，再平滑滚动。
+- Markdown 中需要跳到某章某小节时，使用构建期解析的链接语法：
+
+```markdown
+[看看触发条件](open:08-compaction-summary|触发与总控)
+[整章打开指令系统](open:05-instructions)
+```
+
+  `open:<章节文件名（不含 .md）>` 解析为 `#ch-<slug>`；`open:<slug>|<小节标题片段>` 在该章 `##`/`###` 标题中查找包含该片段的项并解析为对应 `#h-…` 锚点（找不到会构建失败）。首页与章节均可使用。
+
+### 3.5 Markdown 子集
+
+支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进，允许缩进续行）、表格（支持在行内代码中写未转义的 `|`，也支持 `\|` 转义）、引用块（多个段落，可含简单列表）、围栏代码块（带语言名，`ts/js/json/sql/bash/sh` 有轻量高亮）、分隔线、行内代码/加粗/斜体/删除线/链接，以及上述 `:::widget` 与 `open:` 语法。**不支持原始 HTML**（会被转义）；不要在代码块中依赖 `:::` 行。
+
+## 4. 交互组件约定
+
+四个组件均位于 `site/app.js`，各有独立初始化函数，由 `buildPage()` 输出的 `data-widget` 容器驱动：
+
+| 组件 | 容器 | 初始化函数 | 说明 |
+| --- | --- | --- | --- |
+| 五步流水线 | `[data-widget="pipeline"]` | `initPipeline()` | `PIPELINE` 数组：每阶段包含 `label/tag/title/one/points/sources/links`；点击阶段切换说明面板，链接指向 `#ch-<slug>` 自动展开章节 |
+| 预算计算器 | `[data-widget="budget"]` | `initBudget()` | 复刻 `calculateCeiling` / `outputLimit` / `summaryRoom` 的简化公式；滑块实时更新进度条、指标与 overflow 收缩档位（85% → 70% → 50% → 35%） |
+| 压缩模拟器 | `[data-widget="compaction"]` | `initCompaction()` | 状态机模拟：发送对话（+15k）、达到动态预计算线后延迟 1.5s 生成 held 摘要、到 170k 触发点换入 / 前台 summarize、手动 `/compact`、overflow 85% 收缩；另有重置 |
+| 按问题进入 | `[data-widget="scenarios"]` | `initScenarios()` | 从 `#doc-data` 里各章 `questions` 生成按钮，默认显示 8 个，可展开全部；点击调用 `openChapter(slug)` |
+
+新增组件步骤：
+
+1. 在 `build.mjs` 的 `WIDGETS` 集合中加入组件名（构建会校验 landing 中的 `:::widget` 名称）；
+2. 在 `content/00-start.md` 合适位置写一行 `:::widget <name>`；
+3. 在 `site/app.js` 添加 `init<Name>()` 并在文件末尾 `boot widgets` 处调用（函数内部先检查容器是否存在，便于章节页/其他页面复用）；
+4. 在 `site/style.css` 添加样式（建议复用已有 CSS 变量，保持深浅色主题都可用）；
+5. 组件内不要引入外部依赖或网络请求，保证 `file://` 离线可打开。
+
+注意：组件里的数值/公式是源码行为的**教学简化**，必须与正文常量保持一致（例如窗口 200k → 预留 15% → 触发点 170k、`PRECOMPUTE_LEAD = 60k`、overflow 收缩 `[0.85, 0.7, 0.5, 0.35]`）；源码常量变化时同步更新 `app.js` 中的模拟器数值，并在注释或界面脚注里标明"简化"。
+
+## 5. 源码更新后的同步流程
+
+1. **更新对照源码**（不提交到本仓库）：
+
+   ```bash
+   git -C sample/opencode fetch --tags
+   git -C sample/opencode checkout v2.x.y
+   ```
+
+2. **查看差异范围**（从 `doc.config.json` 记录的 `source.commit` 到新 `HEAD`）：
+
+   ```bash
+   git -C sample/opencode diff --stat <oldCommit> HEAD -- \
+     packages/core/src/session packages/core/src/instructions packages/core/src/tool-output.ts \
+     packages/core/src/tool/read-filesystem.ts packages/core/src/plugin \
+     packages/core/src/config packages/schema/src/config packages/schema/src/session-event.ts \
+     packages/ai/src specs/v2/session.md AGENTS.md
+   ```
+
+3. **按「核对清单」逐项确认**，修改 `content/*.md`（必要时改 `site/app.js` 中模拟器/计算器数值与 `content/00-start.md` 文案）与 `doc.config.json`。
+
+4. **构建与自检**：
+
+   ```bash
+   node build.mjs
+   node build.mjs --check
+   node --check site/app.js && node --check build.mjs
+   ```
+
+5. **记录变更**：在 `CHANGELOG.md` 顶部新增条目，写清 `docVersion`、`source.version` / `source.commit`、变更摘要。`docVersion` 遵循语义化版本：
+   - **major**：阅读结构重组、生成器/交互组件不兼容变更；
+   - **minor**：新增章节、新增互动组件或大段新机制说明；
+   - **patch**：措辞修正、常量/行号更新。
+
+6. **提交**：`docs: sync with opencode vX.Y.Z`（scope 可用 `docs`，遵循根 `AGENTS.md` 的 `type(scope): summary` 习惯）。
+
+## 6. 每次同步必查的符号与常量
+
+| 文件 | 核对项 |
+| --- | --- |
+| `session/compaction.ts` | `Settings` 默认值、`SHRINK_STEPS`、`RESERVE_SHARE`、`RESERVE_MIN`、`UNKNOWN_WINDOW`、`SUMMARY_OUTPUT_FLOOR`、`TRANSCRIPT_LEVELS`、`TRANSCRIPT_CLIP`、`PRECOMPUTE_LEAD`、`CACHE_LIFETIME`、`CACHE_MARGIN`、`PRECOMPUTED_TAIL_SHARE`、`PRECOMPUTE_MAX_FAILURES`、`IMAGE_TOKEN_ESTIMATE`、`PDF_TOKEN_ESTIMATE`、`VIDEO_BASE64_PER_TOKEN`、`AUDIO_BASE64_PER_TOKEN`、`idleAnchor` 门槛（200k）、`SUMMARY_TEMPLATE` 章节、`buildPrompt` 文案、`NUDGE`、`flattenMessage` 五级行为、`fitOutput` 公式、`recentUserMessages` |
+| `session/context.ts` | 指令 `combine` 顺序、`MINIMAL_REASONING_VARIANTS`、subagent 深度隐藏、codemode 模式 |
+| `session/model-request.ts` | `outputLimit` 常量与公式、`IMAGE_BYTES_TRIGGER/TARGET`、`AUDIO_VIDEO_TRIGGER/TARGET`、`unsupportedMedia` 规则、`replaceCodeModeParallel`、钩子顺序 |
+| `session/runner/to-llm-message.ts` | 各消息类型分支、assistant `canReplay` / `cut` 规则、compaction 渲染标签、`userAttachmentContent` 去重 |
+| `session/runner/llm.ts` | 恢复标志初值、`MAX_MEDIA_RECOVERIES`、`MAX_STEPS_PROMPT`、`CONTINUE_AFTER_OUTPUT_LIMIT`、续写判定（最近 3 条）、`resume` 调用位置、`precompute` 调用参数 |
+| `session/runner/step.ts` | 错误分支优先级（媒体 → 溢出 → 签名）、`Outcome` 变体、`COOPERATIVE_STOP` |
+| `session/history.ts` | `Boundary` 语义、`latestCompaction` SQL、`replayable` / `sameCredential`、`messageEntries` 过滤顺序、`withRecentText` |
+| `session/instruction-state.ts` / `instructions/index.ts` | diff/commit/apply/advanceEpoch/rewind/preview 语义与渲染文案 |
+| `session/media-limit.ts` | `parseMediaCountLimit` 正则、`toWindow` 0.75、`recordPayloadFailure` 策略、路由/会话作用域规则 |
+| `tool-output.ts` | `MAX_LINES`、`MAX_BYTES`、`RETENTION`、marker 文案 |
+| `session/recent-text.ts` | `TOOL_OUTPUT_MAX_CHARS`、各类型序列化格式 |
+| `session/usage.ts` | `cacheTTL` 探测字段、`contextSizedTokens` 逻辑、成本 tier |
+| `session/context-usage.ts` / `context-usage-classify.ts` | 桶 ID 集合、校准 ratio 范围（0.3–3.0）、cache miss 判定（<0.5）、`steps` 截取（200） |
+| `plugin/provider/*-context-caps.ts` | 窗口常量与规则 |
+| `plugin/optimize.ts` | 模型匹配规则与提示词文件列表 |
+| `packages/schema/src/config/compaction.ts`、`flag.ts` | 配置字段默认值/描述、flag 列表及 `optInOnly` / `localOnly` 集合 |
+| `packages/schema/src/session-event.ts` | compaction 事件字段与语义 |
+| `specs/v2/session.md`、根 `AGENTS.md` | 语义契约与架构约束是否变化 |
+| `site/app.js` | 预算计算器 / 压缩模拟器中的窗口、预留、阈值、收缩档位等教学数值是否仍与源码公式一致 |
+
+## 7. 覆盖矩阵（源码模块 → 文档章节）
+
+| 源码模块 | 主要章节 |
+| --- | --- |
+| `session/context.ts`、`system-prompt.ts`、`runner/prompt/system.txt` | 01 总览 / 02 请求解剖 |
+| `session/model-request.ts`、`runner/to-llm-message.ts`、`runner/model.ts` | 02 / 03 / 06 / 10 |
+| `session/history.ts`、`recent-text.ts`、`message-updater.ts`、`projector.ts` | 03 / 08 / 09 |
+| `session/runner/llm.ts`、`runner/step.ts`、`runner/retry.ts`、`session/inbox.ts` | 04 执行生命周期 |
+| `instructions/*`、`session/instruction-state.ts`、`instruction-entry.ts`、`cwd-instructions.ts` | 05 指令系统 |
+| `tool-output.ts`、`session/media-limit.ts`、`session/prompt.ts`、`tool/read-filesystem.ts` | 06 工具与媒体 |
+| `util/token.ts`、`session/context-usage.ts`、`context-usage-classify.ts`、压缩估算函数 | 07 度量与预算 |
+| `session/compaction.ts`（summary 路径） | 08 总结式压缩 |
+| `session/compaction.ts`（precompute / idle / native）、`compaction-subagents.ts`、`compaction-background.ts`、`packages/ai` compact | 09 后台/空闲/原生压缩 |
+| `session/affinity.ts`、`session/usage.ts`（cache TTL）、`thinking-signature.ts`、`plugin/provider/*`、`plugin/optimize.ts` | 10 缓存与 Provider 适配 |
+| 配置/flag schema、事件 schema、HTTP handler、日志与 span | 11 配置与可观测性 |
+| 全量 | 12 速查 / 13 维护 |
+
+## 8. 尚未覆盖 / 后续可扩展主题
+
+以下主题与上下文间接相关，目前仅在相关章节简略提及；若后续需要深入，可新增章节（注意同步更新 README、`content/00-start.md` 的问题入口与覆盖矩阵）：
+
+- TUI / Desktop 如何渲染 `session.contextUsage`、压缩进度与上下文环；
+- MCP 工具指令、技能、引用、配对机器、环境密钥各自的内容生成细节；
+- `subagent` / `background` 结果如何以 `<background-result>` 合成消息回流并参与后续压缩列表；
+- `packages/ai` 中各 provider 对 `Message` / `ToolCallPart` / `native` 元数据的编码与降级细节；
+- Code Mode（`full_codemode`、`codemode_repl`、`codemode_agents`）对工具快照与上下文目录的完整影响；
+- 数据库 schema 与迁移历史（`database/migration/*`）。
+
+## 9. 写作约定（由浅入深）
+
+- **每章 front matter 必填**：`level`、`minutes`、`summary`、`tags`、`questions`；`summary` 是一句话钩子，`questions` 用用户会问的自然语言。
+- **每章结构**：开头用引用块注明对应源码与范围；随后是导语；正文按 `##` 分小节。`##` 标题会进入折叠条与小节快捷条，保持简短明确（如"触发与总控 `compact`"）。
+- **每个小节的第一段**先给结论或直觉，再进入细节与伪代码——它会被提取为折叠预览句。
+- **由浅入深**：先讲"做什么/为什么"，再给伪代码与常量；源码级表格与实现细节放在小节后半，方便读者先看预览再决定是否展开。
+- **伪代码**：使用 ` ```ts ` 或 ` ```text ` 围栏块；不是可编译代码，重在控制流与不变量；变量命名尽量与源码一致。
+- **引用源码**：写仓库相对路径（如 `packages/core/src/session/compaction.ts`），必要时附行号范围；行号随源码版本漂移，升级时优先保证"函数名 + 文件路径"正确。
+- **常量、错误文案、事件名、标签名**用行内代码精确引用。
+- **标注设计意图**时尽量引用源码注释的直译或转述，并说明其为注释观点而非规范；注意/坑点用 `> ` 引用块。
+- **不要**在正文中堆叠与上一节重复的背景；首页保持简洁，互动组件旁的说明与章节内对应小节互相链接（用 `open:slug|小节标题`）。

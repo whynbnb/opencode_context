@@ -1,3 +1,13 @@
+---
+level: 进阶
+minutes: 6
+summary: 环境性上下文如何用值增量维护：哈希与 Blob、初始基线与增量更新、缓存友好的排序、压缩后的纪元推进与 revert 回滚。
+tags: [Instructions, 增量, 纪元, 缓存]
+questions:
+  - 改了 AGENTS.md 模型什么时候能看到？
+  - 为什么压缩后指令更新通知消失了？
+  - 指令来源为什么那样排序？
+---
 # 指令系统：值增量、哈希 Blob 与纪元
 
 > 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`

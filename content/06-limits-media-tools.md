@@ -1,3 +1,13 @@
+---
+level: 进阶
+minutes: 6
+summary: 控制单条消息膨胀的三道防线：工具输出截断与落盘、模型不支持的媒体降级、带滞回的内联媒体预算与学习式上限。
+tags: [工具输出, 媒体, 截断, 预算]
+questions:
+  - 工具输出太大时模型看到什么？
+  - 图片太多或模型不支持图片怎么办？
+  - 为什么截图不会每次都把历史撑爆？
+---
 # 工具输出与媒体：截断、降级与自适应预算
 
 > 对应源码：`packages/core/src/tool-output.ts`、`session/model-request.ts`（`unsupportedParts` / `boundMedia`）、`session/media-limit.ts`、`session/prompt.ts`、`tool/read-filesystem.ts`、`session/runner/step.ts`、`config/compaction.ts`、`schema/config/media.ts`、`schema/config/flag.ts`

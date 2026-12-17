@@ -1,3 +1,13 @@
+---
+level: 深入
+minutes: 7
+summary: 围绕 prompt cache 的设计：稳定前缀布局、压缩与媒体切割的缓存策略、TTL 探测、会话亲和，以及 OpenAI/Claude 窗口上限与模型提示词优化。
+tags: [缓存, 亲和, Provider, 上限]
+questions:
+  - 为什么尽量不改写已发送过的前缀？
+  - Claude 1M 窗口为什么压缩在 367k？
+  - OpenAI 的窗口上限是怎么被插件改写的？
+---
 # Prompt Cache 亲和设计与 Provider 限制适配
 
 > 对应源码：`session/context.ts`（指令排序注释）、`session/compaction.ts`、`session/model-request.ts`、`session/affinity.ts`、`session/usage.ts`、`session/thinking-signature.ts`、`session/history.ts`、`plugin/provider/openai-context-caps.ts`、`plugin/provider/claude-context-caps.ts`、`plugin/optimize.ts`、`plugin/host.ts`（`session.model.request` 等钩子）

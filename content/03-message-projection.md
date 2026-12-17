@@ -1,3 +1,13 @@
+---
+level: 深入
+minutes: 9
+summary: 持久历史如何投影成模型可见消息：三种历史边界、压缩与指令更新过滤、Assistant 重放规则与 Checkpoint 文本格式。
+tags: [历史, 投影, Boundary, 重放]
+questions:
+  - 压缩后历史从哪一条开始读？
+  - 为什么换模型后旧工具调用还能继续？
+  - conversation-checkpoint 长什么样？
+---
 # 消息投影与历史边界
 
 > 对应源码：`packages/core/src/session/history.ts`、`session/runner/to-llm-message.ts`、`session/recent-text.ts`、`session/message.ts`、`session/sql.ts`、`session/instruction-state.ts`

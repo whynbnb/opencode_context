@@ -1,3 +1,13 @@
+---
+level: 进阶
+minutes: 7
+summary: 一步步看 select/load 如何组装 System、指令基线、工具快照与消息，以及输出预算与会话亲和头如何计算。
+tags: [System, Tools, 装配, 输出上限]
+questions:
+  - 每一步发给模型的请求到底包含什么？
+  - AGENTS.md 和系统提示按什么顺序拼接？
+  - maxTokens 是怎么算出来的？
+---
 # 请求解剖：System、Tools 与 Messages 如何装配
 
 > 对应源码：`packages/core/src/session/context.ts`、`session/model-request.ts`、`session/runner/to-llm-message.ts`、`session/system-prompt.ts`、`session/runner/prompt/system.txt`、`codemode/*`

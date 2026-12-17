@@ -1,3 +1,13 @@
+---
+level: 入门
+minutes: 5
+summary: 鸟瞰 2.x 的上下文维护：六个层面、请求由什么组成、什么时候会触发维护动作，以及核心术语。
+tags: [架构, 术语, 全景]
+questions:
+  - OpenCode 2.x 的上下文是怎么组成的？
+  - 什么时候会触发压缩或维护？
+  - 什么是 Boundary、Anchor、Epoch？
+---
 # 总览：OpenCode 2.x 的大模型上下文维护机制
 
 > 本文档基于 `sample/opencode` 源码（OpenCode **v2.6.0**，提交 `853d4fed00`）整理，只覆盖 **2.0+ 架构**，不讨论 1.x 及更早版本。所有结论均可在仓库的 `packages/core/src/session/`、`packages/core/src/instructions/`、`packages/ai/src/` 中找到出处。
