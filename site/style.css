@@ -236,6 +236,20 @@ button {
   color: var(--text);
   border-color: var(--border-strong);
 }
+.icon-btn.lang-btn {
+  width: auto;
+  min-width: 40px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+/* Avoid a flash of the default language while app.js swaps in a stored locale. */
+html.lang-pending body {
+  visibility: hidden;
+}
 
 /* ── page & hero ── */
 .page {

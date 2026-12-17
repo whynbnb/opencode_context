@@ -4,6 +4,21 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.1.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **added**（中英文双语切换）:
+  - 全站英文翻译：`content/en/` 镜像全部 27 个 Markdown 源文件（首页、演示页、8 个模块共 25 章），标题层级、代码块、表格与 `:::widget` 位置与中文源一一对应；英文 front matter 使用 `beginner` / `advanced` / `deep`。
+  - `build.mjs` 双语构建：同时解析 `content/`（中文，默认语言）与 `content/en/`（英文），英文按标题出现顺序复用中文标题锚点 id，因此 `ch-<slug>`、`h-<hash>`、`widget-<name>` 与全部深链在两种语言下完全一致；校验英文源文件名镜像、标题层级序列一致、`doc.config.json` 的 `en` 模块文案齐全、`continue-links.json` 的 `labelEn` / `sectionEn` 齐全并命中英文标题。
+  - `doc.config.json` 新增顶层 `en` 覆盖（站点 title/description 与每个模块的 title/eyebrow/tagline/description/tags/relations 英文文案）；`continue-links.json` 15 个来源与 69 个目标补齐 `labelEn`、`sectionEn`。
+  - 单页内语言切换：`docs/index.html` 默认渲染中文视图，并在末尾用 `<template data-lang="en" data-view-key="…">` 内嵌 10 个英文视图；顶栏新增 `EN` / `中文` 按钮（`#lang-toggle`），选择存入 `localStorage["opencode-context-doc-lang"]`（首屏内联脚本避免默认语言闪烁）。切换时就地替换各 `.spa-view` 的 `innerHTML`、重建数据索引、重置筛选、重新初始化 6 个互动组件，并更新导航、搜索占位、分栏条、主题/打印按钮、`<title>` 与 meta description；不刷新页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变。
+  - `site/app.js` 新增 `I18N`（zh / en）界面与组件文案字典；`setLanguage()` / `swapViewsForLanguage()` / `applyChrome()` / `initWidgets()` 负责切换与重绘；难度筛选与并排按钮改为 document 级事件委托，`data-level` 使用 `beginner` / `advanced` / `deep` 稳定键，界面标签随语言显示（入门/进阶/深入 ↔ Beginner/Advanced/Deep dive）。
+  - `site/style.css` 新增语言按钮样式与 `.lang-pending` 首屏隐藏规则。
+  - 维护指南、`README.md` 同步补充双语目录、校验与新增章节/组件/模块时的双语维护步骤。
+- **changed**:
+  - `docs/index.html` 由约 747 KiB 增至约 1,556 KiB（中文视图 + 英文 `<template>` + 双语 `#doc-data`）。
+  - 文档版本升至 4.1.0。
+
 ## [4.0.2] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

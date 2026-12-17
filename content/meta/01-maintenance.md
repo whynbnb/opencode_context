@@ -20,14 +20,14 @@ questions:
 ├── .gitignore                # 忽略 sample/（本地对照源码）、node_modules、.DS_Store
 ├── README.md
 ├── CHANGELOG.md              # 文档自身的变更记录
-├── doc.config.json           # 站点元数据 + 模块清单（title / tagline / relations / kind / demo …）
+├── doc.config.json           # 站点元数据 + 模块清单（title / tagline / relations / kind / demo …）+ en 英文覆盖
 ├── continue-links.json       # 演示 ↔ 上下文小节的多对多「继续看」映射（构建期解析校验）
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → 单页 docs/index.html）
 ├── site/
 │   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、6 个互动组件、打印
-│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 + 6 个互动组件
-├── content/
+│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 6 个互动组件
+├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
 │   ├── context/              # 模块：上下文机制（01-overview … 12-reference）
@@ -37,9 +37,10 @@ questions:
 │   ├── model/                # 模块：模型与 Provider
 │   ├── extend/               # 模块：配置与扩展
 │   ├── server/               # 模块：服务与客户端
-│   └── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
+│   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
+│   └── en/                   # 英文镜像：00-start.md、00-demo.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
-    └── index.html            # 单页应用：全部视图（hub / demo / 8 个模块）与 #doc-data 都在这一份 HTML 里
+    └── index.html            # 单页应用：中文视图 + 英文 <template> + #doc-data 都在这一个 HTML 里
 ```
 
 ## 2. 单页模型与路由
@@ -58,6 +59,7 @@ questions:
 - **导航**：全局点击拦截 `a[href^="#"]` → `history.pushState` + `applyRoute()`；`popstate` / `hashchange` 处理浏览器前进后退与手动改 hash。同视图切换锚点平滑滚动（距离超过 2.5 个视口高度时改为即时定位），切换视图/深链一律即时定位；顶部导航高亮随路由更新（首页的 `#/hub/modules` 高亮「模块」）。
 - **视图状态**：`body[data-page]` 取 `hub` / `demo` / `module` / `split`，模块视图带 `body[data-module]`；只有当前视图的 `.spa-view` 不带 `hidden`。
 - **滚动位置记忆**：`sessionStorage["opencode-context-doc-scroll:<key>"]`，key 为 `hub`、`demo`、`module-<id>`（并排时是 `demo` 与 `module-context` 两个滚动容器）；离开视图前保存，回到无锚点的视图时恢复；并排的两栏刷新后各自恢复 `scrollTop`。此外，`pushState` 前会把当前滚动位置写入当前历史条目的 `history.state.scroll`，因此同一视图内跳转锚点后按浏览器后退能回到跳转前的阅读位置。
+- **中英文切换**：顶栏 `#lang-toggle` 在中文与 English 之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`。默认语言（中文）视图直接渲染在 DOM 中；`docs/index.html` 末尾用 `<template data-lang="en" data-view-key="…">` 内嵌英文视图，切换时 `swapViewsForLanguage()` 就地替换各 `.spa-view` 的 `innerHTML` 并重新初始化组件（不重新加载页面、不改 hash）；当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变。`<html lang>`、标题、导航、搜索占位、分栏条与控件 aria 文案随 `I18N[lang]` 更新；首屏若存了英文，head 内联脚本先隐藏 body（`.lang-pending`），切换完成即移除。
 - **并排阅读**：演示页 `#side-by-side-btn` 与上下文模块页的「并排阅读」链接都导航到 `#/split`；`body[data-page="split"]` 时 `.spa-main` 变成两列 grid，两个 `.spa-view` 成为独立滚动容器；在并排中点左侧「继续看」只在右栏定位，点右栏「演示里提到」只在左栏定位，不改变路由；`#exit-split-btn` 回到 `#/demo`。窄屏（≤820px）自动改为上下两行。
 - 顶部固定栏（品牌、导航高亮、搜索 `/` 聚焦、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下搜索框禁用、进度条/回到顶部/难度筛选隐藏。
 
@@ -80,7 +82,8 @@ node build.mjs --check
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
 - `:::widget <name>` 只能出现在 `layout: demo` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
-- `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点。
+- `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点；
+- **双语校验**：`content/en/` 必须镜像中文的根文件与每章文件名；英文 front matter 的 `level` 取 `beginner` / `advanced` / `deep`；英文每篇的标题层级序列必须与中文完全一致（英文按出现顺序复用中文标题锚点 id，切换语言后深链不变）；`doc.config.json` 的 `en` 必须为每个模块提供 title / tagline / description / tags 与全部 relations 文案；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`，且 `sectionEn` 必须命中英文标题。
 
 ## 4. 内容模型
 
@@ -107,7 +110,8 @@ node build.mjs --check
 ```
 
 - 模块卡片、`docData.modules`、模块视图 hero、相关模块与首页关系表全部由这份配置生成；
-- `relations` 是**有向**的：想双向展示就在两边都写；`note` 说明两个模块在哪里交叉。
+- `relations` 是**有向**的：想双向展示就在两边都写；`note` 说明两个模块在哪里交叉；
+- **英文覆盖**：顶层 `en` 对象提供 `title` / `description` 与 `modules.<id>` 的 `title` / `eyebrow` / `tagline` / `description` / `tags` / `relations.<module>` 文案；中文仍是基准字段，缺任一英文字段构建失败。
 
 ### 4.2 Front matter（章节）
 
@@ -122,19 +126,20 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 ---
 ```
 
-`questions` 会进入 `#doc-data` 并用于演示页的场景入口与章节页「本章回答」标签。
+`questions` 会进入 `#doc-data` 并用于演示页的场景入口与章节页「本章回答」标签。`content/en/` 的英文 front matter 字段相同，`level` 写 `beginner` / `advanced` / `deep`（构建器统一归一化，界面标签随语言显示为 入门/进阶/深入 或 Beginner/Advanced/Deep dive）。
 
 ### 4.3 章节渲染（全部展开）
 
 - 第一个 `# ` 是章节标题；每个 `## ` 渲染为 `<section class="doc-section" id="h-…">`，`###` / `####` 在所属小节内部；
 - 模块视图里每章是 `<article class="chapter-doc" id="ch-<slug>">`，章节编号是模块内序号（`01`、`02`…）；
-- 标题锚点 id 为 `h-` + `sha1(章节 slug + "\0" + 标题文本)` 前 8 位；章节 id 为 `ch-<slug>`；anchor 不随章节顺序变化，但改 slug（文件名）会变；
+- 标题锚点 id 由中文源决定：`h-` + `sha1(章节 slug + "\0" + 标题文本)` 前 8 位；章节 id 为 `ch-<slug>`；英文译文按标题出现顺序复用同一组 id（不按英文文本重新哈希），因此两种语言的锚点、章节 id 与深链完全一致；anchor 不随章节顺序变化，但改 slug（文件名）会变；
 - 左侧目录、筛选条、导语、「本章回答」、「演示里提到」均由生成器自动生成。
 
 ### 4.4 首页与演示页 Markdown
 
 - `content/00-start.md`：`layout: landing`，`tagline` 进首页 hero；正文渲染在模块卡片之前；生成器随后自动追加模块网格、关系表与演示入口；
-- `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录。
+- `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录；
+- 英文对应文件为 `content/en/00-start.md` 与 `content/en/00-demo.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
 
 ### 4.5 链接、深链与 `open:` 语法
 
@@ -154,6 +159,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 - 演示组件里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为 context 章节 + 可选小节片段；构建器解析成 `#/m/context/<anchor>`，写入 `#doc-data.continueLinks`；
 - 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（「演示里提到」），链接到 `#/demo/widget-<widget>`；
 - 新增演示细节时：在 `continue-links.json` 增加来源/目标，组件里调用 `continueHtml("<widget>.<name>")`；
+- **英文映射**：每个来源带 `labelEn`，每个目标在中文 `section` 旁写 `sectionEn`（在英文标题中按包含匹配）并带 `labelEn`；英文构建缺少这些字段会直接失败；
 - 校验：未知章节/小节、空 `targets`、重复目标、非法来源 id 均导致构建失败。
 
 ### 4.7 Markdown 子集
@@ -177,7 +183,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 1. `build.mjs` 的 `WIDGETS` 加入组件名；
 2. `content/00-demo.md` 合适位置写 `:::widget <name>`；
-3. `site/app.js` 添加 `init<Name>()` 并在末尾 boot 处调用（函数先检查容器是否存在）；
+3. `site/app.js` 添加 `init<Name>()`（文案从 `I18N[lang].<name>` 读取，中文与英文两份都要补齐）并加入 `initWidgets()`，语言切换时会自动重新初始化；
 4. `site/style.css` 添加样式（复用 CSS 变量，兼容深浅主题与移动端）；
 5. 不引入外部依赖或网络请求，保证 `file://` 离线可打开；
 6. 组件数值/公式若是对源码的**教学简化**，必须与正文常量一致并在界面标注；
@@ -189,12 +195,13 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 - 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
 - 深链：`revealId()` 处理视图内任意元素 id；切换视图/深链即时定位，同视图锚点平滑滚动（超长距离即时）；
 - 滚动位置记忆：离开视图前保存 `window.scrollY`（并排时为各 `.spa-view` 的 `scrollTop`）；进入无锚点视图时恢复并做一次 rAF 二次校正；
-- 并排：`#side-by-side-btn` / `#split-from-context` 导航到 `#/split`；`#exit-split-btn` 回到 `#/demo`；并排中的左侧/右侧锚点点击由 `revealInSplitPane()` 在对应栏内定位，不切换视图。
+- 并排：`#side-by-side-btn` / `#split-from-context` 导航到 `#/split`；`#exit-split-btn` 回到 `#/demo`；并排中的左侧/右侧锚点点击由 `revealInSplitPane()` 在对应栏内定位，不切换视图；
+- 语言切换：`setLanguage(lang)` 更新 `docData` 与索引（`chapterBySlug` / `moduleById`）、就地替换视图、重置筛选、调用 `applyChrome()` 更新外壳文案与 `<title>` / meta description，并保持当前锚点或滚动位置；演示与模块组件的交互监听使用 document 级事件委托，避免视图替换后失效。
 
 ## 6. 新增模块 / 章节
 
-1. 在 `content/` 下创建目录（目录名 = 模块 id），写 `01-xxx.md`、`02-xxx.md`…（每章带 front matter 与 `# 标题`）；
-2. 在 `doc.config.json` 的 `modules` 中加入该模块（并考虑在其它模块的 `relations` 里互相引用）；
+1. 在 `content/` 下创建目录（目录名 = 模块 id），写 `01-xxx.md`、`02-xxx.md`…（每章带 front matter 与 `# 标题`）；并在 `content/en/<id>/` 下写**同名**英文译文（标题层级与中文一致）；
+2. 在 `doc.config.json` 的 `modules` 中加入该模块（并考虑在其它模块的 `relations` 里互相引用），同时在 `en.modules` 中补齐英文文案（含 `en.modules.<id>.relations` 与其它模块新增关系的英文 note）；
 3. 运行 `node build.mjs`，在单页 `docs/index.html` 中生成该模块的视图；更新 `README.md`、`CHANGELOG.md` 并提升 `docVersion`；
 4. 若新模块需要互动演示，先在生成器里支持更多 `layout`/widget 约定，不要直接把组件塞进章节页。
 

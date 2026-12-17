@@ -1,0 +1,104 @@
+---
+level: beginner
+minutes: 6
+summary: Durable events, in-transaction projections, and the read/write split of session tables.
+tags: [Event Sourcing, Projector, SQLite, Table Structure]
+questions:
+  - What does session history look like in the database?
+  - Which tables are actually modified when writing a message?
+  - Why doesn't deleting a session require manual cleanup table by table?
+---
+# Event Stream and Projection: How Sessions Persist
+
+> Corresponding source: `packages/core/src/bus.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/projector.ts`, `session/sql.ts`, `session/store.ts`, `database/schema.gen.ts`, `session.ts`
+
+Sessions in OpenCode 2.x use **event sourcing**: every mutation first becomes a durable event, which a projector then projects into query-friendly session tables within the **same transaction**. The read path (`SessionStore`) only reads projection tables and never replays events.
+
+## 1. Two kinds of events: durable and ephemeral
+
+`packages/schema/src/session-event.ts` declares all session events using `Event.durable` / `Event.ephemeral`:
+
+| Category | Projected to tables? | Raw payload row retained? | Typical events |
+| --- | --- | --- | --- |
+| durable | Yes (same transaction as sequence allocation) | Only when the Bus enables `persist` (service option `events.persist`) | `session.created`, `session.agent.selected`, `session.inbox.enqueued`, `session.revert.staged/cleared/committed`, message and tool call events, `session.execution.*` |
+| ephemeral | No | No | Streaming text/reasoning/tool input/compaction deltas, `session.usage.updated`, `session.tool.progress`, `session.status` / `session.idle`, and other UI notifications |
+
+Durable events are sharded by `aggregate_id` (the session ID) and get an incrementing `seq` from `event_sequence`; projection functions registered via `bus.project(definition, projector)` run **inside the event-commit transaction**: if projection fails, the event rolls back with it, so a "half-projected" state cannot occur. The raw payload row `event(id, aggregate_id, seq, created, type, data)` is written only when the Bus is configured with `persist: true`: it is not retained by default on Node/CLI startup (`events.persist` is off), but is enabled in the workerd (Durable Object) runtime.
+
+```text
+Bus.publish(sessionEvent)
+  ├─ allocate aggregate seq (event_sequence +1; if persist is on, append payload row to event table)
+  ├─ run all projectors (synchronously write session_* tables)
+  └─ after commit, notify subscribers (client SSE, plugins, side effects)
+```
+
+## 2. Session tables after projection
+
+The tables in the database schema (`database/schema.gen.ts`) that are directly related to sessions:
+
+| Table | Primary key / key columns | Purpose |
+| --- | --- | --- |
+| `session_v2` | `id`, `project_id`, `parent_id`, `fork_session_id`, `directory`, `agent`, `model`, `revert`, `permission`, `time_*`, `cost`, `tokens_*` | Session header and cumulative usage; `parent_id` points to the parent session (subagent); `revert` stores the staged revert |
+| `session_message` | `id`, `session_id`, `type`, `seq`, `data` (JSON) | All message rows in model-visible history: `user` / `assistant` / `compaction` / `shell` / `synthetic`, etc.; `(session_id, seq)` is unique |
+| `session_part` | `(message_id, ordinal)`, `type`, `call_id`, `data` | Splits assistant content such as text / reasoning / tool into separate rows so streaming updates only modify the row that changed; on by default, falls back to rewriting the whole message when `experimental.part_rows: false` |
+| `session_inbox` | `id`, `session_id`, `type`, `payload`, `delivery`, `wake_on_restart`, `enqueued_seq` | Inputs, control items, and synthetic items that are enqueued but **not yet delivered**; on delivery the corresponding row is deleted and written into `session_message` |
+| `session_asset` | `id`, `session_id`, `message_id`, `seq`, `position`, `blob_id` | Session attachment/media index, pointing to `blob_v2` or external paths |
+| `instruction_state` / `instruction_entry` / `instruction_blob` associated with `session_v2` | — | Values, hashes, and epoch state of the instruction system (see [Instruction System](open:05-instructions)) |
+
+`session_message.data` stores only the **message body**; `session_part` and `session_asset` keep it small and stable. History reads are handled by `SessionHistory`, which rehydrates rows (media references, reassembling part rows, externalizing blobs, etc.; see [Message Projection and History Boundaries](open:03-message-projection) for details).
+
+## 3. Key projection branches
+
+`projectSession` is a `switch` that dispatches by event type; common branches:
+
+| Event | Projection action |
+| --- | --- |
+| `session.created` | Insert into `session_v2`; on conflict throw `SessionAlreadyProjected` (idempotency guard) |
+| `session.agent.selected` / `session.model.selected` | Update `session_v2.agent` / `model` |
+| `session.moved` | Update `directory`, `path`, `project_id`, `workspace_id` |
+| `session.inbox.enqueued` | Insert a `session_inbox` row (`payload` encoded by type) |
+| `session.inbox.delivered` | Within the **same transaction**, delete the inbox row and insert/update the `session_message` row |
+| `session.inbox.cancelled` / `session.inbox.delivery.changed` | Delete the inbox row (and release blob references) / update only `delivery` (without changing `wake_on_restart`) |
+| `session.message.*` / `session.part.*` | Insert or rewrite `session_message` and `session_part` (streaming updates use incremental row writes) |
+| `session.revert.staged` / `cleared` / `committed` | Write/clear `session_v2.revert`; `committed` deletes messages and inbox rows at and after the revert point |
+| `session.usage.recorded` | Accumulate `session_v2.cost` and `tokens_*` |
+| `session.forked` | Copy source session messages to the new session in batches of 500 (preserving `fork_session_id` / `fork_boundary`) |
+| `session.deleted` | Release the session's blob references and Code Mode REPL bindings, then delete `session_v2` (foreign keys `ON DELETE CASCADE` clear message, part, inbox, and asset rows) |
+
+```ts
+// Simplified projection pseudocode
+switch (event.type) {
+  case "session.created":
+    return db.insert(session_v2).values({ ... }).onConflictDoNothing()
+  case "session.inbox.delivered":
+    return tx.transaction(() => {
+      db.delete(session_inbox).where(eq(id, event.data.id))
+      upsertMessage(event.data.message)   // same transaction as inbox deletion
+    })
+  case "session.deleted":
+    await SessionBlob.releaseSession(db, sessionID)
+    await codeModeRepl.releaseSession(db, sessionID)
+    return db.delete(session_v2).where(eq(id, sessionID))
+}
+```
+
+> Foreign key chain: `session_message.session_id`, `session_inbox.session_id`, `session_part.session_id`, and `session_asset.session_id` all reference `session_v2(id) ON DELETE CASCADE`; `session_part.message_id` references `session_message(id)` with cascading deletes. So "deleting a session" only needs to release external resources in the projection and then delete the single session header row.
+
+## 4. Read path: `SessionStore`
+
+`packages/core/src/session/store.ts` is the read-only query layer:
+
+- `get(sessionID)` reads `session_v2` and decodes it into `Session.Info` (`fromRow` handles legacy `revert` versions, cwd, etc.).
+- `messages({ sessionID, limit, order, type, cursor })` pages through `session_message` by `seq` cursor and hydrates parts / media.
+- `lastAssistantAfter({ sessionID, afterSeq })` pages from newest to oldest to find the "most recent completed assistant without errors"; `turnFinalAssistantsAfter` finds the last completed assistant of each turn (separated by idle periods).
+- `lastModel(sessionID)` directly reads the model of the most recent assistant without loading the whole message.
+- `messagesWithRefs` returns messages that retain `media:` references for clients that fetch media themselves.
+
+The real-time view of session state (busy or not, recent errors, usage) is provided jointly by ephemeral events published during projection and `session_v2` columns; clients subscribe through the event stream (see [HTTP API, Event Stream, and SDK](open:server-01-http-api-events-sdk)).
+
+## 5. Why it is designed this way
+
+- **Single write entry point**: any state change must first become an event; plugins, HTTP, automation, and the UI all go through the same projection path, so "somewhere did a direct UPDATE and skipped projection" cannot happen.
+- **Transactional consistency**: `session.inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop in an intermediate state; after a restart the executor can recover using `wake_on_restart`.
+- **Replayability and auditability**: events are the sole write entry point, and projection tables such as `session_message` are materialized views optimized for reads; `fork` copies `session_message`, `stats` reads the message table and the `event` table (compaction usage), and `EventLogger` listens to the live bus events. When `events.persist` is enabled, the `event` table also retains full durable event payloads for historical log reads and replay.
+- **Clear cascades**: foreign keys plus explicit resource release (blob, REPL) make delete and fork behavior predictable.

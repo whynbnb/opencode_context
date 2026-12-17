@@ -17,17 +17,588 @@
     return String(v)
   }
 
-  const lvClass = (level) => (level === "入门" ? "beginner" : level === "深入" ? "deep" : "advanced")
+  const lvClass = (level, levelKey) =>
+    levelKey || (level === "入门" ? "beginner" : level === "深入" ? "deep" : "advanced")
 
-  let docData = { chapters: [], modules: [], continueLinks: {} }
+  const LANG_KEY = "opencode-context-doc-lang"
+
+  // ── UI strings (chrome + interactive widgets) per locale ─────────────────
+  const I18N = {
+    zh: {
+      htmlLang: "zh-CN",
+      langButton: { label: "EN", title: "Switch to English" },
+      chrome: {
+        "nav.label": "页面导航",
+        "nav.hub": "首页",
+        "nav.modules": "模块",
+        "nav.demo": "上下文演示",
+        "nav.meta": "维护指南",
+        "search.placeholder": "搜索章节 / 问题…",
+        "search.aria": "搜索",
+        "theme.toggleTitle": "切换浅色/深色主题",
+        "theme.toggleAria": "切换主题",
+        "theme.toDark": "切换为深色主题",
+        "theme.toLight": "切换为浅色主题",
+        "print.label": "打印",
+        "print.title": "打印 / 另存为 PDF",
+        "split.text": "并排阅读 · 左：上下文演示 / 右：上下文机制",
+        "split.exit": "退出并排",
+        "top.label": "回到顶部",
+      },
+      search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…" },
+      continue: { label: "继续看", title: (num, title) => `第 ${num} 章 · ${title}` },
+      copy: { done: "已复制", failed: "复制失败" },
+      pipeline: {
+        aria: "请求流水线阶段",
+        stage: (i, n) => `阶段 ${i} / ${n}`,
+        details: "细节与源码",
+        stages: [
+          {
+            key: "inbox",
+            label: "输入与投递",
+            tag: "Inbox",
+            title: "先入队，投递后才进入历史",
+            one: "输入与控制项先进 session_inbox；被投递的那一项才变成模型可见消息。",
+            points: [
+              "steer 默认在下一个安全边界按顺序投递；queue 在空闲边界投递。",
+              "投递是持久事件投影：消费 inbox 行并插入消息在同一事务完成。",
+              "新输入被提升会重置 step 配额；/compact 与移动控制项形成边界。",
+            ],
+            sources: "session/inbox.ts · session/session.ts",
+          },
+          {
+            key: "assemble",
+            label: "装配上下文",
+            tag: "Select + Load",
+            title: "每个 Step 都从数据库重新装配",
+            one: "系统提示、指令基线、工具快照与活跃历史都是每步现算的。",
+            points: [
+              "select 固定 agent、权限、工具与指令源；load 解析模型并读历史。",
+              "边界 = 最近一次 completed 压缩（摘要或模型匹配的原生 checkpoint）。",
+              "指令变化不修改前缀，而是作为 system 更新消息追加到末尾。",
+            ],
+            sources: "session/context.ts · session/history.ts · instructions/",
+          },
+          {
+            key: "measure",
+            label: "度量预算",
+            tag: "Measure",
+            title: "先估算大小，再决定能不能发",
+            one: "以最近一次 provider 返回的真实 token 为锚点，其后追加字符估算。",
+            points: [
+              "估算前先做与真实请求一致的媒体降级与预算裁剪。",
+              "触发点 = 输入窗口 − max(15% 窗口, 16k)，可用 compaction.buffer 覆盖。",
+              "maxTokens 按剩余空间拟合，输入 + 输出不超过窗口 99%。",
+            ],
+            sources: "session/compaction.ts · session/model-request.ts",
+          },
+          {
+            key: "compact",
+            label: "压缩决策",
+            tag: "Compact?",
+            title: "到期就压缩，优先换入后台摘要",
+            one: "估计值越过触发点就压缩；后台预备好的摘要几乎零等待换入。",
+            points: [
+              "距触发约 60k token 时后台写摘要，先扣住不换入，避免改写前缀缓存。",
+              "换入后生成 checkpoint（摘要 + recent-context），并推进指令纪元。",
+              "provider 报 overflow 时按 85% / 70% / 50% / 35% 逐级收缩。",
+            ],
+            sources: "session/compaction.ts · session/history.ts",
+          },
+          {
+            key: "call",
+            label: "调用与恢复",
+            tag: "Stream + Recover",
+            title: "一次 llm.stream，配一整套恢复分支",
+            one: "工具并发执行并统一截断；未产生输出前的失败尽量同 Step 恢复。",
+            points: [
+              "工具结果统一截断到 2000 行 / 50 KiB，完整内容落盘保留 7 天。",
+              "Overflow → 一次压缩后重建 Step；媒体超限 → 收紧预算重试。",
+              "通用错误最多重试 10 次（超时类 3 次）；输出超长最多续写 2 次。",
+            ],
+            sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
+          },
+        ],
+      },
+      budget: {
+        window: "模型窗口",
+        buffer: "预留比例",
+        output: "输出上限",
+        used: "当前已用",
+        occupancy: "窗口占用",
+        safe: "安全区",
+        warn: "接近上限",
+        danger: "该压缩了",
+        statCeiling: "触发点 ceiling",
+        statMaxTokens: "本次输出上限",
+        statRemaining: "距触发剩余",
+        statSummaryRoom: "摘要空间（估）",
+        details: "公式与 overflow 收缩",
+        markTrigger: "触发 ",
+        markPrecompute: "预计算 ~",
+        bufferVal: (pct, reserve) => `${pct}% · 留 ${reserve}`,
+        usedVal: (used, pct) => `${used} (${pct}%)`,
+        adviceDanger: (ceiling) => `已越过触发点 <strong>${ceiling}</strong>，下一步会压成 checkpoint。`,
+        adviceWarn: (ceiling) => `后台摘要可能已启动，到 <strong>${ceiling}</strong> 时直接换入。`,
+        adviceSafe: (remaining) => `距触发还有 <strong>${remaining}</strong> token，前缀缓存稳定。`,
+        formulaCeiling: (win, reserve, ceiling) =>
+          `触发点 = 窗口 − max(floor(窗口 × 15%), 窗口 ≥ 32k ? 16k : 0)，可用 buffer 覆盖：当前 = ${win} − ${reserve} = <strong>${ceiling}</strong>。`,
+        formulaMaxTokens: (maxTokens, summaryRoom) =>
+          `maxTokens = min(输出上限, max(1024, floor(窗口 × 99%) − 已用)) = <strong>${maxTokens}</strong>；摘要空间 ≈ 窗口 − min(16k, maxTokens) = <strong>${summaryRoom}</strong>。`,
+        overflow1:
+          '<strong>什么是「被 provider 拒绝 overflow」？</strong>本地估算（实测锚点 + 字符估算）认为这次请求放得下，但 provider 的真实 token 计数或窗口上限更严格：请求刚发出、还没产生任何回答或工具调用，就被直接以「上下文过长」拒绝（错误类型 <code>ContextOverflow</code>，有时是 <code>PayloadTooLarge</code>）。',
+        overflow2:
+          "OpenCode 收到这种拒绝后，会在同一个 Step 内立即触发一次 <strong>overflow 压缩</strong>（每个 Step 最多一次），并以这次被拒请求的估计大小为基准，把摘要目标先降到它的 85%；若仍被拒，就按 70% / 50% / 35% 继续缩小，同时逐级把旧对话转录成更短的纯文本：",
+        shrinkLabel: "摘要目标按当前估计逐级收缩：",
+        muted:
+          "教学简化：预计算线按 cycleStart = 0 估算（源码为 ceiling − min(60k, (ceiling − cycleStart) / 2)）；summaryRoom 按 16k 预留估算。",
+      },
+      compaction: {
+        send: "发送 +1 轮（+15k）",
+        manual: "手动 /compact",
+        overflow: "模拟 overflow",
+        reset: "重置",
+        helpSummary: "什么是「预备摘要」？",
+        helpP1: "<strong>预备摘要（held summary）</strong>是提前在后台写好、但先扣住不换入历史的压缩摘要。当估算值距离自动压缩触发点约 60k token 时，后台会先把当前对话的前缀（截止到最近一次响应之前）总结好——这段前缀刚被 provider 处理过，写摘要可以直接复用 prompt cache。",
+        helpP2: "摘要写好后<strong>不会立刻替换历史</strong>：现在换入会改写已发送的前缀，让之后每一步的缓存全部失效。它会作为 held 状态暂存，等估计值真正越过触发点（或手动 /compact、缓存已冷的恢复时刻）再一次性换入，生成 checkpoint，几乎零等待；若期间历史变了、尾部太长（超过 40%）或连续失败，就会被丢弃并改走前台摘要。即使最终没用上，后台生成它的 token 也已经计费。",
+        axis: "窗口 200k",
+        initLog: "初始：4 轮对话共 72k；窗口 200k，触发点 170k。",
+        heldNone: "预备摘要：无",
+        heldWriting: "后台摘要：写入中…",
+        heldReady: "预备摘要：已就绪（held）",
+        cacheHot: "缓存：热",
+        cacheCold: "缓存：前缀已重写",
+        occupancy: (used) => `占用 <b>${used}</b> / 200k`,
+        startAt: (label) => `起点：${label}`,
+        firstMessage: "第 1 条",
+        checkpointLabel: (n) => `S${n} 摘要`,
+        markTrigger: "触发 ",
+        markPrecompute: "预计算 ~",
+        logSwapped: (reason, n, used) => `压缩完成（${reason}）→ S${n} + recent，占用降到 ${used}。`,
+        logSwappedPrefix: "前缀被重写，缓存重新开始；之后追加消息前缀保持稳定。",
+        logPrecomputeStart: (line) => `到达预计算线 ${line}：后台开始写摘要…`,
+        logPrecomputeReady: "摘要就绪（held）：先不换入，避免改写前缀、丢掉热缓存。",
+        logAutoWriting: "到达触发点时后台还在写：等它写完…",
+        logAutoSwap: "到达触发点：直接换入后台摘要（swap）。",
+        logAutoSummarize: "到达触发点：没有预备摘要，前台生成摘要（summarize）。",
+        logTurn: (total) => `+1 轮对话 → ${total} token。`,
+        logTooLittle: "内容太少，Nothing to compact yet。",
+        logManualWriting: "手动 /compact：等后台摘要写完…",
+        logManualSwap: "手动 /compact：直接换入预备摘要。",
+        logManualSummarize: "手动 /compact：前台生成摘要。",
+        logOverflowTooLittle: "内容太少，压缩无意义。",
+        logOverflowReject: (rejected) => `provider 拒绝：ContextOverflow（≈ ${rejected}）。`,
+        logOverflowTarget: (rejected, target) =>
+          `目标 = min(170k, floor(${rejected} × 85%)) = ${target}；仍被拒再降 70% / 50% / 35%。`,
+      },
+      prefix: {
+        aria: "前缀与撤销",
+        tabPrefix: "前缀机制",
+        tabUndo: "Undo / Redo 的影响",
+        segSystem: ["system + 指令基线", "稳定"],
+        segTools: ["tools", "稳定"],
+        segHistory: ["历史前缀", "缓存复用"],
+        segRewritten: (n) => [`S${n} checkpoint`, "历史前缀被重写"],
+        segMessages: (n) => [`最新消息 +${n}`, "追加在末尾"],
+        segMessage: ["最新消息", "末尾增长"],
+        segInstruction: ["指令更新", "追加在末尾"],
+        statusInit:
+          "Provider 会缓存你已发送请求的<strong>开头一段完全相同的字节</strong>。前面绿色部分不变，缓存持续命中；变化只发生在末尾。",
+        statusAppend:
+          "追加消息只增长末尾的蓝色部分，前面所有字节不变 → <strong>前缀缓存继续命中</strong>，只有新内容需要重新计算。",
+        statusInstruction:
+          "改 AGENTS.md 不改 system 基线，而是追加一条「指令更新」消息 → <strong>前缀仍不变</strong>，下一个请求继续吃缓存。",
+        statusCompact:
+          "压缩落地：system + tools 仍可复用；从历史开始被新 checkpoint 重写（橙色），<strong>这一段缓存需要重新写入</strong>。",
+        cacheCold: "缓存：历史前缀失效",
+        cacheHot: "缓存：前缀命中",
+        actAppend: "追加一条消息",
+        actInstruction: "改 AGENTS.md",
+        actCompact: "压缩落地",
+        actReset: "重置",
+        legendStable: "可复用",
+        legendNew: "新增内容",
+        legendRewritten: "前缀被重写",
+        moreSummary: "什么会重写前缀？",
+        moreItems: [
+          "<strong>不会重写</strong>：新消息与工具结果、指令更新（追加为 system 消息）、输出续写、通用重试。",
+          "<strong>会重写</strong>：压缩落地（新 checkpoint）、媒体预算裁剪点移动、切换模型或凭据（原生状态不再重放）、revert commit 删到压缩 checkpoint 或指令纪元起点。",
+          "<strong>减少重写的手段</strong>：指令按共享度固定排序；后台摘要先扣住、到期才换入；媒体预算用 trigger/target 滞回；空闲摘要只在缓存已冷时换入。",
+        ],
+        moreSource: "session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts",
+        undoItems: [
+          "<strong>还没投递的输入</strong>：只从 inbox 取消并把文本放回输入框，历史不变。",
+          "<strong>已进历史的输入</strong>：中断并等待空闲 → 把助手改过的文件恢复到各步开始前 → 记录 staged 回退标记；<strong>消息暂不删除</strong>，界面隐藏之后的消息并把提示词放回输入框。",
+          "staged 期间<strong>历史和缓存前缀都没变</strong>，可以随时 Redo。",
+        ],
+        redoItems: [
+          "只在 Undo 仍处于 staged 状态时可用：恢复文件、收回输入框里被还原的提示词、清掉标记。",
+          "没有任何消息被删过，<strong>上下文与 prompt cache 都不受影响</strong>。",
+          "一旦发送新消息或执行 <code>/compact</code>，staged undo 会先被 commit，之后不能再 Redo。",
+        ],
+        undoMoreSummary: "继续发送后：commit 对上下文做了什么？",
+        undoMoreItems: [
+          "从回退消息起（含这条用户消息）之后的全部消息行被删除——包括其间的助手/工具消息和 <strong>compaction checkpoint</strong>；对应的 inbox 行一并删除。",
+          "释放仅被删消息引用的 blob 与 Code Mode REPL 绑定；<code>InstructionState.rewind</code> 回滚指令状态：能保留纪元基线则前缀只是变短、缓存仍可复用；若删掉纪元起点则清空并在下一步重建基线（前缀改变）。",
+          "若删掉了压缩 checkpoint，历史会退回到更早的 checkpoint 或原始 transcript，<strong>上下文可能重新变大</strong>；随后才把新输入入队并唤醒执行。",
+          "Undo 要求会话不活跃（忙碌时返回 BusyError）；TUI 会先中断并等待空闲。",
+        ],
+        undoMoreSource:
+          "session/revert.ts · session/projector.ts（RevertEvent.Committed）· session/instruction-state.ts（rewind）· tui/src/routes/session/index.tsx",
+      },
+      subagent: {
+        initLog: "还没有子代理。点「派生子代理」，看父子两个会话如何各自维护上下文。",
+        chipParentHistory: "主对话历史",
+        chipCall: "subagent 调用 → sessionID",
+        chipCheckpoint: "S1 checkpoint + &lt;subagents&gt; 列表",
+        chipReport: (i) => `子代理报告 #${i}`,
+        childEmpty: "尚未创建",
+        childParentId: "parentID = 父会话",
+        childFresh: "全新历史（不继承父历史）",
+        childIndependent: "独立工具 / 指令 / 压缩",
+        childTurn: (i) => `E${i} · Step`,
+        childIdle: "空闲，待回报",
+        childReported: "已回报",
+        spawn: "派生子代理",
+        turn: "子代理做一轮工作",
+        report: "子代理空闲回报",
+        compact: "父会话压缩",
+        reset: "重置",
+        note: "父 → 子：一次工具调用；子 → 父：一条合成报告（只含结果文本）。",
+        parentTag: "父会话",
+        childTag: "子会话",
+        tokens: (n) => `~${n} tokens（示意）`,
+        logLaunch: "父调用 subagent：立即返回 sessionID。子会话继承 Location / 权限，但历史从零开始。",
+        logTurn: (parent) => `子会话独立跑完一轮 Step（+15k）→ 父会话上下文不变（仍 ~${parent}）。`,
+        logReport: (covered) =>
+          `子代理空闲：父会话收到 synthetic <background-result kind="subagent">（累计 ${covered} 轮，仅结果文本，约 +0.7k）。`,
+        logCompactOn:
+          "父会话压缩落地：历史重写为 checkpoint，但 <subagents> 块保留子代理 ID 与状态，之后仍可续聊。",
+        logCompactOff: "父会话压缩落地：没有子代理时 checkpoint 不会包含 <subagents> 块。",
+        moreSummary: "细节：权限、模型、深度、缓存与压缩列表",
+        moreItems: [
+          "<strong>不是 fork</strong>：子会话不复制父消息，只继承 Location / 权限 / metadata；系统提示、工具、指令都按子代理 agent 独立装配。模型优先级：显式 <code>model</code> &gt; agent 配置 &gt; 父会话模型（OpenAI 的 <code>persistent</code> 推理变体会降级为普通变体）。",
+          "<strong>可选 agent</strong>：不能是 primary，且需父会话策略允许；工具描述末尾自动附上 <code>Available subagents</code> 清单。",
+          "<strong>深度</strong>：<code>experimental.subagent_depth</code> 默认 2（最多两代）；到上限后父会话工具列表直接隐藏 <code>subagent</code>，强行调用也会报错。",
+          "<strong>缓存亲和</strong>：<code>SessionAffinity = parentID</code>，子会话请求与父会话走同一缓存路由；但两者前缀内容各自独立。子会话不做空闲压缩（<code>idleAnchor</code> 跳过带 <code>parentID</code> 的会话），自己的压缩与指令纪元照常运行。",
+          "<strong>多次回报</strong>：子代理还有未完成后台工作（shell / codemode / 孙代理等）时报告带 <code>state=\"running\"</code> 和等待列表，真正空闲后再报一次；<code>subagent_join</code> flag 可关闭这一行为。报告合成消息的 <code>metadata.source = \"subagent\"</code>，在上下文用量里归入 <code>agents</code> 桶。",
+          "<strong>父会话压缩列表</strong>：<code>compaction_jobs</code> flag 开启时，checkpoint 附加 <code>&lt;subagents&gt;</code> 块——运行中的直接子会话全部列出，再加最多 10 个最近空闲，总计最多 20 个，格式 <code>- &lt;sessionID&gt; (&lt;agent&gt;, running|idle): &lt;title&gt;</code>；排除 automation 与 Code Mode <code>agent()</code> 子会话（除非正被 <code>subagent</code> 追踪）。",
+        ],
+        moreSource:
+          "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
+      },
+      scenarios: {
+        note: (n) => `点击在当前页面打开对应章节 · 共 ${n} 个问题`,
+        more: (n) => `查看全部 ${n} 个问题 ↓`,
+        less: "收起部分问题 ↑",
+      },
+    },
+    en: {
+      htmlLang: "en",
+      langButton: { label: "中文", title: "切换到中文" },
+      chrome: {
+        "nav.label": "Page navigation",
+        "nav.hub": "Home",
+        "nav.modules": "Modules",
+        "nav.demo": "Context demo",
+        "nav.meta": "Maintenance",
+        "search.placeholder": "Search chapters / questions…",
+        "search.aria": "Search",
+        "theme.toggleTitle": "Toggle light/dark theme",
+        "theme.toggleAria": "Toggle theme",
+        "theme.toDark": "Switch to dark theme",
+        "theme.toLight": "Switch to light theme",
+        "print.label": "Print",
+        "print.title": "Print / Save as PDF",
+        "split.text": "Side-by-side · Left: context demo / Right: Context Management",
+        "split.exit": "Exit side-by-side",
+        "top.label": "Back to top",
+      },
+      search: { split: "Side-by-side reading…", hub: "Search modules / chapters…", module: "Search chapters / questions…" },
+      continue: { label: "Continue reading", title: (num, title) => `Ch. ${num} · ${title}` },
+      copy: { done: "Copied", failed: "Copy failed" },
+      pipeline: {
+        aria: "Request pipeline stages",
+        stage: (i, n) => `Stage ${i} / ${n}`,
+        details: "Details & source",
+        stages: [
+          {
+            key: "inbox",
+            label: "Input & Delivery",
+            tag: "Inbox",
+            title: "Enqueue first; only delivered items enter history",
+            one: "Input and control items first enter session_inbox; only the item that gets delivered becomes a model-visible message.",
+            points: [
+              "steer delivers in order at the next safe boundary by default; queue delivers at the idle boundary.",
+              "Delivery is a durable event projection: consuming the inbox row and inserting the message happen in the same transaction.",
+              "Promoting new input resets the step quota; /compact and move control items form boundaries.",
+            ],
+            sources: "session/inbox.ts · session/session.ts",
+          },
+          {
+            key: "assemble",
+            label: "Assemble Context",
+            tag: "Select + Load",
+            title: "Every Step re-assembles from the database",
+            one: "The system prompt, instruction baseline, tool snapshot and active history are all computed fresh on every step.",
+            points: [
+              "select fixes the agent, permissions, tools and instruction sources; load resolves the model and reads history.",
+              "Boundary = the most recent completed compaction (summary or model-matching native checkpoint).",
+              "Instruction changes do not modify the prefix; they are appended at the end as system update messages.",
+            ],
+            sources: "session/context.ts · session/history.ts · instructions/",
+          },
+          {
+            key: "measure",
+            label: "Measure Budget",
+            tag: "Measure",
+            title: "Estimate the size first, then decide whether it can be sent",
+            one: "Anchor on the last real token count returned by the provider; estimate appended content by characters after that.",
+            points: [
+              "Before estimating, apply the same media downgrades and budget trimming as the real request.",
+              "Trigger point = input window − max(15% of window, 16k); can be overridden with compaction.buffer.",
+              "maxTokens is fitted to the remaining room; input + output does not exceed 99% of the window.",
+            ],
+            sources: "session/compaction.ts · session/model-request.ts",
+          },
+          {
+            key: "compact",
+            label: "Compaction Decision",
+            tag: "Compact?",
+            title: "Compact when due, preferring to swap in a background summary",
+            one: "Compaction triggers once the estimate crosses the trigger point; a background prepared summary swaps in with almost zero wait.",
+            points: [
+              "About 60k tokens before the trigger, the summary is written in the background but held back from swapping in, to avoid rewriting the cached prefix.",
+              "Swapping in produces a checkpoint (summary + recent-context) and advances the instruction epoch.",
+              "When the provider reports overflow, shrink step by step through 85% / 70% / 50% / 35%.",
+            ],
+            sources: "session/compaction.ts · session/history.ts",
+          },
+          {
+            key: "call",
+            label: "Call & Recovery",
+            tag: "Stream + Recover",
+            title: "One llm.stream with a full set of recovery branches",
+            one: "Tools run concurrently and are uniformly truncated; failures before any output are recovered within the same Step where possible.",
+            points: [
+              "Tool results are uniformly truncated to 2000 lines / 50 KiB; full content lands on disk and is kept for 7 days.",
+              "Overflow → compact once then rebuild the Step; media oversized → tighten the budget and retry.",
+              "Generic errors retry up to 10 times (timeout class 3 times); overlong output continues up to 2 times.",
+            ],
+            sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
+          },
+        ],
+      },
+      budget: {
+        window: "Model window",
+        buffer: "Reserve ratio",
+        output: "Output limit",
+        used: "Currently used",
+        occupancy: "Window occupancy",
+        safe: "Safe zone",
+        warn: "Near the limit",
+        danger: "Time to compact",
+        statCeiling: "Trigger point ceiling",
+        statMaxTokens: "Output limit (this call)",
+        statRemaining: "Room before trigger",
+        statSummaryRoom: "Summary room (est.)",
+        details: "Formula & overflow shrinking",
+        markTrigger: "Trigger ",
+        markPrecompute: "Precompute ~",
+        bufferVal: (pct, reserve) => `${pct}% · reserve ${reserve}`,
+        usedVal: (used, pct) => `${used} (${pct}%)`,
+        adviceDanger: (ceiling) => `Already past the trigger point <strong>${ceiling}</strong>; the next step will compact into a checkpoint.`,
+        adviceWarn: (ceiling) => `The background summary may have started; it swaps in directly at <strong>${ceiling}</strong>.`,
+        adviceSafe: (remaining) => `<strong>${remaining}</strong> tokens left before the trigger; the prefix cache stays stable.`,
+        formulaCeiling: (win, reserve, ceiling) =>
+          `Trigger point = window − max(floor(window × 15%), window ≥ 32k ? 16k : 0), overridable via buffer: current = ${win} − ${reserve} = <strong>${ceiling}</strong>.`,
+        formulaMaxTokens: (maxTokens, summaryRoom) =>
+          `maxTokens = min(output limit, max(1024, floor(window × 99%) − used)) = <strong>${maxTokens}</strong>; summary room ≈ window − min(16k, maxTokens) = <strong>${summaryRoom}</strong>.`,
+        overflow1:
+          '<strong>What does “rejected as overflow by the provider” mean?</strong> The local estimate (measured anchor + character estimate) thinks the request fits, but the provider\'s real token count or window cap is stricter: right after sending, before any answer or tool call is produced, the request is rejected outright as “context too long” (error type <code>ContextOverflow</code>, sometimes <code>PayloadTooLarge</code>).',
+        overflow2:
+          "When OpenCode receives such a rejection, it immediately triggers one <strong>overflow compaction</strong> inside the same Step (at most once per Step) and, based on the estimated size of the rejected request, first lowers the summary target to 85% of it; if still rejected, it keeps shrinking through 70% / 50% / 35%, while progressively transcribing the old conversation into shorter plain text:",
+        shrinkLabel: "Summary target shrinks step by step from the current estimate: ",
+        muted:
+          "Teaching simplification: the precompute line is estimated with cycleStart = 0 (the source uses ceiling − min(60k, (ceiling − cycleStart) / 2)); summaryRoom is estimated with a 16k reservation.",
+      },
+      compaction: {
+        send: "Send +1 turn (+15k)",
+        manual: "Manual /compact",
+        overflow: "Simulate overflow",
+        reset: "Reset",
+        helpSummary: "What is a “held summary”?",
+        helpP1: "<strong>A held summary</strong> is a compaction summary written ahead of time in the background but held back from swapping into history. When the estimate is about 60k tokens away from the auto-compaction trigger point, the background job summarizes the current conversation prefix (up to just before the latest response) — that prefix was just processed by the provider, so writing the summary can reuse the prompt cache directly.",
+        helpP2: "Once written, the summary <strong>does not replace history immediately</strong>: swapping it in now would rewrite the already-sent prefix and invalidate the cache for every following step. It is parked as held, and swapped in all at once when the estimate truly crosses the trigger point (or on manual /compact, or a cold-cache resume), producing a checkpoint with almost zero wait. If history changes in the meantime, the tail is too long (over 40%), or it fails repeatedly, it is discarded and foreground summarization takes over. Even if it is never used, the tokens spent generating it in the background are already billed.",
+        axis: "Window 200k",
+        initLog: "Initial: 4 turns totaling 72k; window 200k, trigger point 170k.",
+        heldNone: "Held summary: none",
+        heldWriting: "Background summary: writing…",
+        heldReady: "Held summary: ready (held)",
+        cacheHot: "Cache: hot",
+        cacheCold: "Cache: prefix rewritten",
+        occupancy: (used) => `Used <b>${used}</b> / 200k`,
+        startAt: (label) => `Start: ${label}`,
+        firstMessage: "message 1",
+        checkpointLabel: (n) => `S${n} summary`,
+        markTrigger: "Trigger ",
+        markPrecompute: "Precompute ~",
+        logSwapped: (reason, n, used) => `Compaction complete (${reason}) → S${n} + recent; usage drops to ${used}.`,
+        logSwappedPrefix: "The prefix is rewritten and the cache restarts; messages appended afterwards keep the prefix stable.",
+        logPrecomputeStart: (line) => `Reached the precompute line ${line}: background summary starts writing…`,
+        logPrecomputeReady: "Summary ready (held): do not swap in yet — avoid rewriting the prefix and losing the hot cache.",
+        logAutoWriting: "At the trigger point the background job is still writing: wait for it…",
+        logAutoSwap: "At the trigger point: swap in the background summary directly (swap).",
+        logAutoSummarize: "At the trigger point: no held summary — generate it in the foreground (summarize).",
+        logTurn: (total) => `+1 turn → ${total} tokens.`,
+        logTooLittle: "Too little content — nothing to compact yet.",
+        logManualWriting: "Manual /compact: waiting for the background summary to finish…",
+        logManualSwap: "Manual /compact: swap in the held summary directly.",
+        logManualSummarize: "Manual /compact: generate the summary in the foreground.",
+        logOverflowTooLittle: "Too little content; compaction is pointless.",
+        logOverflowReject: (rejected) => `Provider rejects: ContextOverflow (≈ ${rejected}).`,
+        logOverflowTarget: (rejected, target) =>
+          `Target = min(170k, floor(${rejected} × 85%)) = ${target}; if still rejected, drop to 70% / 50% / 35%.`,
+      },
+      prefix: {
+        aria: "Prefix and undo",
+        tabPrefix: "Prefix mechanics",
+        tabUndo: "Undo / Redo impact",
+        segSystem: ["system + instruction baseline", "stable"],
+        segTools: ["tools", "stable"],
+        segHistory: ["history prefix", "cache reuse"],
+        segRewritten: (n) => [`S${n} checkpoint`, "history prefix rewritten"],
+        segMessages: (n) => [`latest messages +${n}`, "appended at end"],
+        segMessage: ["latest messages", "grows at end"],
+        segInstruction: ["instruction update", "appended at end"],
+        statusInit:
+          "The provider caches the <strong>identical leading bytes</strong> of requests you have already sent. The green part in front stays unchanged so the cache keeps hitting; changes happen only at the end.",
+        statusAppend:
+          "Appending a message only grows the blue part at the end; every earlier byte is unchanged → <strong>the prefix cache keeps hitting</strong>, and only the new content needs recomputation.",
+        statusInstruction:
+          "Editing AGENTS.md does not change the system baseline; it appends an “instruction update” message → <strong>the prefix is still unchanged</strong>, and the next request keeps hitting the cache.",
+        statusCompact:
+          "Compaction lands: system + tools are still reusable; starting from history, the new checkpoint rewrites the prefix (orange), so <strong>this cache segment must be rewritten</strong>.",
+        cacheCold: "Cache: history prefix invalid",
+        cacheHot: "Cache: prefix hit",
+        actAppend: "Append a message",
+        actInstruction: "Edit AGENTS.md",
+        actCompact: "Land compaction",
+        actReset: "Reset",
+        legendStable: "Reusable",
+        legendNew: "New content",
+        legendRewritten: "Prefix rewritten",
+        moreSummary: "What rewrites the prefix?",
+        moreItems: [
+          "<strong>Does not rewrite</strong>: new messages and tool results, instruction updates (appended as system messages), output continuation, generic retries.",
+          "<strong>Does rewrite</strong>: compaction landing (new checkpoint), a moved media budget trimming point, switching model or credential (native state no longer replays), revert commit deleting back to a compaction checkpoint or the instruction epoch start.",
+          "<strong>Ways to reduce rewrites</strong>: instructions are ordered stably by sharedness; background summaries are held and swapped in only when due; the media budget uses trigger/target hysteresis; idle summaries swap in only when the cache is already cold.",
+        ],
+        moreSource: "session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts",
+        undoItems: [
+          "<strong>Input not yet delivered</strong>: only cancel it from the inbox and put the text back in the composer; history is unchanged.",
+          "<strong>Input already in history</strong>: interrupt and wait for idle → restore files the assistant changed to their state before each step → record a staged revert marker; <strong>messages are not deleted yet</strong> — the UI hides later messages and puts the prompt back in the composer.",
+          "While staged, <strong>neither history nor the cached prefix changes</strong>, so you can Redo at any time.",
+        ],
+        redoItems: [
+          "Only available while Undo is still staged: restore files, take back the restored prompt from the composer, clear the marker.",
+          "No message was ever deleted, so <strong>neither context nor the prompt cache is affected</strong>.",
+          "Once a new message is sent or <code>/compact</code> runs, the staged undo is committed first and can no longer be redone.",
+        ],
+        undoMoreSummary: "After sending again: what does commit do to context?",
+        undoMoreItems: [
+          "Every message row from the reverted message onward (including this user message) is deleted — along with any assistant/tool messages and <strong>compaction checkpoints</strong> in between; the matching inbox rows are deleted too.",
+          "Blobs referenced only by deleted messages and Code Mode REPL bindings are released; <code>InstructionState.rewind</code> rolls back instruction state: if the epoch baseline can be kept, the prefix merely gets shorter and the cache is still reusable; if the epoch start is deleted, state is cleared and the baseline is rebuilt on the next step (the prefix changes).",
+          "If a compaction checkpoint was deleted, history falls back to an earlier checkpoint or the raw transcript, so <strong>context may grow large again</strong>; only then is the new input enqueued and execution woken.",
+          "Undo requires the session to be inactive (returns BusyError while busy); the TUI interrupts first and waits for idle.",
+        ],
+        undoMoreSource:
+          "session/revert.ts · session/projector.ts (RevertEvent.Committed) · session/instruction-state.ts (rewind) · tui/src/routes/session/index.tsx",
+      },
+      subagent: {
+        initLog: "No subagent yet. Click “Spawn subagent” to watch the parent and child sessions maintain their own contexts.",
+        chipParentHistory: "Main conversation history",
+        chipCall: "subagent call → sessionID",
+        chipCheckpoint: "S1 checkpoint + &lt;subagents&gt; list",
+        chipReport: (i) => `Subagent report #${i}`,
+        childEmpty: "Not created yet",
+        childParentId: "parentID = parent session",
+        childFresh: "Fresh history (does not inherit parent history)",
+        childIndependent: "Independent tools / instructions / compaction",
+        childTurn: (i) => `E${i} · Step`,
+        childIdle: "Idle, awaiting report",
+        childReported: "Reported",
+        spawn: "Spawn subagent",
+        turn: "Subagent does one turn",
+        report: "Subagent reports while idle",
+        compact: "Compact parent session",
+        reset: "Reset",
+        note: "Parent → child: one tool call; child → parent: one synthetic report (result text only).",
+        parentTag: "Parent session",
+        childTag: "Child session",
+        tokens: (n) => `~${n} tokens (illustrative)`,
+        logLaunch: "Parent calls subagent: returns a sessionID immediately. The child inherits Location / permissions, but its history starts from zero.",
+        logTurn: (parent) => `Child session completes one Step on its own (+15k) → parent context is unchanged (still ~${parent}).`,
+        logReport: (covered) =>
+          `Subagent idle: parent receives a synthetic <background-result kind="subagent"> (${covered} turns covered in total, result text only, ~+0.7k).`,
+        logCompactOn:
+          "Parent compaction lands: history is rewritten into a checkpoint, but the <subagents> block keeps subagent IDs and state, so the conversation can continue.",
+        logCompactOff: "Parent compaction lands: with no subagents, the checkpoint contains no <subagents> block.",
+        moreSummary: "Details: permissions, model, depth, cache and compaction list",
+        moreItems: [
+          "<strong>Not a fork</strong>: the child session does not copy parent messages; it inherits only Location / permissions / metadata. System prompt, tools and instructions are assembled independently for the subagent's agent. Model precedence: explicit <code>model</code> &gt; agent config &gt; parent session model (OpenAI's <code>persistent</code> reasoning variant downgrades to the plain variant).",
+          "<strong>Eligible agents</strong>: cannot be primary and must be allowed by the parent session policy; the end of the tool description automatically appends the <code>Available subagents</code> list.",
+          "<strong>Depth</strong>: <code>experimental.subagent_depth</code> defaults to 2 (at most two generations); at the limit the parent tool list hides <code>subagent</code> outright, and forcing a call errors too.",
+          "<strong>Cache affinity</strong>: <code>SessionAffinity = parentID</code>, so child requests follow the same cache route as the parent; their prefix contents are still independent. Child sessions skip idle compaction (<code>idleAnchor</code> skips sessions with <code>parentID</code>), while their own compaction and instruction epochs run as usual.",
+          "<strong>Multiple reports</strong>: while the subagent still has unfinished background work (shell / codemode / grandchild agents, etc.), the report carries <code>state=\"running\"</code> and a wait list, and reports again once truly idle; the <code>subagent_join</code> flag disables this behavior. The synthetic report message has <code>metadata.source = \"subagent\"</code> and falls into the <code>agents</code> bucket in context usage.",
+          "<strong>Parent compaction list</strong>: when the <code>compaction_jobs</code> flag is on, the checkpoint appends a <code>&lt;subagents&gt;</code> block — all running direct child sessions are listed, plus up to 10 most recent idle ones, truncated to 20 in total, in the format <code>- &lt;sessionID&gt; (&lt;agent&gt;, running|idle): &lt;title&gt;</code>; automation and Code Mode <code>agent()</code> child sessions are excluded (unless currently tracked by <code>subagent</code>).",
+        ],
+        moreSource:
+          "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
+      },
+      scenarios: {
+        note: (n) => `Click to open the matching chapter in this page · ${n} questions total`,
+        more: (n) => `Show all ${n} questions ↓`,
+        less: "Collapse questions ↑",
+      },
+    },
+  }
+
+
+  const EMPTY_LOCALE = { chapters: [], modules: [], continueLinks: {}, title: "", description: "" }
+  let docDataAll = { defaultLocale: "zh", locales: {} }
   const dataEl = doc.getElementById("doc-data")
   if (dataEl) {
     try {
-      docData = JSON.parse(dataEl.textContent || "{}")
+      const parsed = JSON.parse(dataEl.textContent || "{}")
+      if (parsed && parsed.locales) docDataAll = parsed
+      else if (parsed) docDataAll = { defaultLocale: "zh", locales: { zh: parsed } }
     } catch {
-      docData = { chapters: [], modules: [], continueLinks: {} }
+      docDataAll = { defaultLocale: "zh", locales: {} }
     }
   }
+  const DEFAULT_LANG = docDataAll.locales?.[docDataAll.defaultLocale]
+    ? docDataAll.defaultLocale
+    : Object.keys(docDataAll.locales || {})[0] || "zh"
+  const localeDataOf = (code) => docDataAll.locales?.[code] || docDataAll.locales?.[DEFAULT_LANG] || EMPTY_LOCALE
+  const readStoredLang = () => {
+    try {
+      const saved = localStorage.getItem(LANG_KEY)
+      if (saved && I18N[saved]) return saved
+    } catch {
+      /* ignore */
+    }
+    return DEFAULT_LANG
+  }
+  let lang = readStoredLang()
+  let docData = localeDataOf(lang)
+  let chapterBySlug = new Map()
+  let moduleById = new Map()
+  const rebuildDataIndex = () => {
+    chapterBySlug = new Map((docData.chapters ?? []).map((chapter) => [chapter.slug, chapter]))
+    moduleById = new Map((docData.modules ?? []).map((item) => [item.id, item]))
+  }
+  rebuildDataIndex()
 
   // ── SPA router state + per-view scroll position memory ───────────────────
   const views = $$(".spa-view")
@@ -109,10 +680,11 @@
   const continueHtml = (sourceId) => {
     const entry = docData.continueLinks?.[sourceId]
     if (!entry || !entry.links?.length) return ""
+    const t = I18N[lang].continue
     const chips = entry.links
       .map(
         (link) =>
-          `<a class="continue-link" href="${esc(link.href)}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
+          `<a class="continue-link" href="${esc(link.href)}" title="${esc(t.title(link.chapterNum, link.chapterTitle))}">` +
           `<span class="cl-num">${esc(link.chapterNum)}</span>` +
           `<span class="cl-text">${esc(link.label)}</span>` +
           `<span class="cl-arrow" aria-hidden="true">→</span>` +
@@ -121,7 +693,7 @@
       .join("")
     return (
       `<div class="continue" data-continue="${esc(sourceId)}">` +
-      `<span class="continue-label">继续看</span>` +
+      `<span class="continue-label">${esc(t.label)}</span>` +
       `<div class="continue-links">${chips}</div>` +
       `</div>`
     )
@@ -146,8 +718,10 @@
   const syncThemeBtn = () => {
     if (!themeBtn) return
     const dark = html.getAttribute("data-theme") === "dark"
+    const t = I18N[lang].chrome
     themeBtn.textContent = dark ? "☀" : "◐"
-    themeBtn.setAttribute("aria-label", dark ? "切换为浅色主题" : "切换为深色主题")
+    themeBtn.setAttribute("aria-label", dark ? t["theme.toLight"] : t["theme.toDark"])
+    themeBtn.setAttribute("title", t["theme.toggleTitle"])
   }
   syncThemeBtn()
   themeBtn?.addEventListener("click", () => {
@@ -197,7 +771,7 @@
     if (!code) return
     const original = button.textContent
     const ok = await copyText(code.textContent ?? "")
-    button.textContent = ok ? "已复制" : "复制失败"
+    button.textContent = ok ? I18N[lang].copy.done : I18N[lang].copy.failed
     button.classList.toggle("copied", ok)
     window.setTimeout(() => {
       button.textContent = original
@@ -206,9 +780,7 @@
   })
 
   // ── search / filter state (scoped to the active view) ────────────────────
-  const chapterBySlug = new Map((docData.chapters ?? []).map((chapter) => [chapter.slug, chapter]))
-  const moduleById = new Map((docData.modules ?? []).map((item) => [item.id, item]))
-  const levelButtons = $$("[data-level-filter]")
+  let levelButtons = $$("[data-level-filter]")
   const topnavLinks = $$(".topnav a[data-nav]")
   let activeLevel = "all"
   let searchQuery = ""
@@ -265,14 +837,14 @@
       button.classList.toggle("active", button.dataset.levelFilter === level)
     }
   }
-  for (const button of levelButtons) {
-    button.addEventListener("click", () => {
-      const view = button.closest(".spa-view")
-      if (!view || view !== activeView || pageKind === "split") return
-      setLevelFilter(button.dataset.levelFilter || "all", view)
-      applyFilters()
-    })
-  }
+  doc.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-level-filter]")
+    if (!button) return
+    const view = button.closest(".spa-view")
+    if (!view || view !== activeView || pageKind === "split") return
+    setLevelFilter(button.dataset.levelFilter || "all", view)
+    applyFilters()
+  })
 
   const resetFilters = () => {
     if (searchInput) searchInput.value = ""
@@ -412,9 +984,10 @@
       else link.removeAttribute("aria-current")
     }
     if (searchInput) {
+      const searchText = I18N[lang].search
       searchInput.disabled = pageKind === "split"
       searchInput.placeholder =
-        pageKind === "split" ? "并排阅读中…" : pageKind === "hub" ? "搜索模块 / 章节…" : "搜索章节 / 问题…"
+        pageKind === "split" ? searchText.split : pageKind === "hub" ? searchText.hub : searchText.module
       if (pageKind === "split") searchInput.blur()
     }
     if (splitBar) splitBar.setAttribute("aria-hidden", pageKind === "split" ? "false" : "true")
@@ -635,12 +1208,13 @@
     }
   })
 
-  // ── split reading controls ───────────────────────────────────────────────
-  doc.getElementById("side-by-side-btn")?.addEventListener("click", () => {
-    navigateHref(ROUTE_SPLIT, { push: true })
-  })
-  doc.getElementById("exit-split-btn")?.addEventListener("click", () => {
-    navigateHref("#/demo", { push: true })
+  // ── split reading controls (delegated: views are re-rendered on language switch)
+  doc.addEventListener("click", (event) => {
+    if (event.target.closest?.("#side-by-side-btn, #split-from-context")) {
+      navigateHref(ROUTE_SPLIT, { push: true })
+      return
+    }
+    if (event.target.closest?.("#exit-split-btn")) navigateHref("#/demo", { push: true })
   })
 
   // ── print: open every <details> first ────────────────────────────────────
@@ -659,82 +1233,16 @@
   // ════════════════════════════════════════════════════════════════════════
   //  Widget: pipeline
   // ════════════════════════════════════════════════════════════════════════
-  const PIPELINE = [
-    {
-      key: "inbox",
-      label: "输入与投递",
-      tag: "Inbox",
-      title: "先入队，投递后才进入历史",
-      one: "输入与控制项先进 session_inbox；被投递的那一项才变成模型可见消息。",
-      points: [
-        "steer 默认在下一个安全边界按顺序投递；queue 在空闲边界投递。",
-        "投递是持久事件投影：消费 inbox 行并插入消息在同一事务完成。",
-        "新输入被提升会重置 step 配额；/compact 与移动控制项形成边界。",
-      ],
-      sources: "session/inbox.ts · session/session.ts",
-    },
-    {
-      key: "assemble",
-      label: "装配上下文",
-      tag: "Select + Load",
-      title: "每个 Step 都从数据库重新装配",
-      one: "系统提示、指令基线、工具快照与活跃历史都是每步现算的。",
-      points: [
-        "select 固定 agent、权限、工具与指令源；load 解析模型并读历史。",
-        "边界 = 最近一次 completed 压缩（摘要或模型匹配的原生 checkpoint）。",
-        "指令变化不修改前缀，而是作为 system 更新消息追加到末尾。",
-      ],
-      sources: "session/context.ts · session/history.ts · instructions/",
-    },
-    {
-      key: "measure",
-      label: "度量预算",
-      tag: "Measure",
-      title: "先估算大小，再决定能不能发",
-      one: "以最近一次 provider 返回的真实 token 为锚点，其后追加字符估算。",
-      points: [
-        "估算前先做与真实请求一致的媒体降级与预算裁剪。",
-        "触发点 = 输入窗口 − max(15% 窗口, 16k)，可用 compaction.buffer 覆盖。",
-        "maxTokens 按剩余空间拟合，输入 + 输出不超过窗口 99%。",
-      ],
-      sources: "session/compaction.ts · session/model-request.ts",
-    },
-    {
-      key: "compact",
-      label: "压缩决策",
-      tag: "Compact?",
-      title: "到期就压缩，优先换入后台摘要",
-      one: "估计值越过触发点就压缩；后台预备好的摘要几乎零等待换入。",
-      points: [
-        "距触发约 60k token 时后台写摘要，先扣住不换入，避免改写前缀缓存。",
-        "换入后生成 checkpoint（摘要 + recent-context），并推进指令纪元。",
-        "provider 报 overflow 时按 85% / 70% / 50% / 35% 逐级收缩。",
-      ],
-      sources: "session/compaction.ts · session/history.ts",
-    },
-    {
-      key: "call",
-      label: "调用与恢复",
-      tag: "Stream + Recover",
-      title: "一次 llm.stream，配一整套恢复分支",
-      one: "工具并发执行并统一截断；未产生输出前的失败尽量同 Step 恢复。",
-      points: [
-        "工具结果统一截断到 2000 行 / 50 KiB，完整内容落盘保留 7 天。",
-        "Overflow → 一次压缩后重建 Step；媒体超限 → 收紧预算重试。",
-        "通用错误最多重试 10 次（超时类 3 次）；输出超长最多续写 2 次。",
-      ],
-      sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
-    },
-  ]
-
   const initPipeline = () => {
     const container = $('[data-widget="pipeline"]')
     if (!container) return
+    const T = I18N[lang].pipeline
+    const PIPELINE = T.stages
     let active = 0
     const render = () => {
       const stage = PIPELINE[active]
       container.innerHTML =
-        `<div class="pipeline-steps" role="tablist" aria-label="请求流水线阶段">` +
+        `<div class="pipeline-steps" role="tablist" aria-label="${esc(T.aria)}">` +
         PIPELINE.map(
           (item, index) =>
             `<button class="pipe-step${index === active ? " active" : ""}" type="button" role="tab" aria-selected="${index === active}" data-stage="${index}">` +
@@ -745,11 +1253,11 @@
         ).join("") +
         `</div>` +
         `<div class="pipeline-detail" role="tabpanel">` +
-        `<div class="pd-kicker">阶段 ${active + 1} / ${PIPELINE.length}</div>` +
+        `<div class="pd-kicker">${esc(T.stage(active + 1, PIPELINE.length))}</div>` +
         `<h3 class="pd-title">${esc(stage.title)}</h3>` +
         `<p class="pd-one">${esc(stage.one)}</p>` +
         continueHtml("pipeline." + stage.key) +
-        `<details class="pd-more"><summary>细节与源码</summary><ul class="pd-points">${stage.points.map((point) => `<li>${esc(point)}</li>`).join("")}</ul><div class="pd-source">${esc(stage.sources)}</div></details>` +
+        `<details class="pd-more"><summary>${esc(T.details)}</summary><ul class="pd-points">${stage.points.map((point) => `<li>${esc(point)}</li>`).join("")}</ul><div class="pd-source">${esc(stage.sources)}</div></details>` +
         `</div>`
       for (const button of $$("[data-stage]", container)) {
         button.addEventListener("click", () => {
@@ -767,21 +1275,22 @@
   const initBudget = () => {
     const container = $('[data-widget="budget"]')
     if (!container) return
+    const T = I18N[lang].budget
     container.innerHTML =
       `<div class="calc-grid">` +
       `<div class="calc-controls">` +
-      `<label class="field"><span class="field-row"><span>模型窗口</span><span class="field-val" id="calc-window-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>${esc(T.window)}</span><span class="field-val" id="calc-window-val"></span></span>` +
       `<input id="calc-window" type="range" min="64000" max="1048576" step="8000" value="200000"></label>` +
-      `<label class="field"><span class="field-row"><span>预留比例</span><span class="field-val" id="calc-buffer-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>${esc(T.buffer)}</span><span class="field-val" id="calc-buffer-val"></span></span>` +
       `<select id="calc-buffer"><option value="10">10%</option><option value="15" selected>15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></label>` +
-      `<label class="field"><span class="field-row"><span>输出上限</span><span class="field-val" id="calc-output-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>${esc(T.output)}</span><span class="field-val" id="calc-output-val"></span></span>` +
       `<input id="calc-output" type="range" min="8000" max="128000" step="4000" value="32000"></label>` +
-      `<label class="field"><span class="field-row"><span>当前已用</span><span class="field-val" id="calc-used-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>${esc(T.used)}</span><span class="field-val" id="calc-used-val"></span></span>` +
       `<input id="calc-used" type="range" min="0" max="200000" step="2000" value="96000"></label>` +
       `</div>` +
       `<div class="calc-results">` +
       `<div class="bar-wrap">` +
-      `<div class="bar-title-row"><span class="bar-title">窗口占用</span><span class="status-pill safe" id="calc-status">安全区</span></div>` +
+      `<div class="bar-title-row"><span class="bar-title">${esc(T.occupancy)}</span><span class="status-pill safe" id="calc-status">${esc(T.safe)}</span></div>` +
       `<div class="budget-bar" id="calc-bar">` +
       `<div class="budget-fill" id="calc-fill"></div>` +
       `<div class="budget-mark precompute" id="calc-mark-precompute"><span class="mark-label" id="calc-mark-precompute-label"></span></div>` +
@@ -790,14 +1299,14 @@
       `<div class="bar-axis"><span>0</span><span id="calc-axis-mid"></span><span id="calc-axis-max"></span></div>` +
       `</div>` +
       `<div class="calc-stats">` +
-      `<div class="stat"><span class="stat-label">触发点 ceiling</span><span class="stat-value" id="calc-ceiling"></span></div>` +
-      `<div class="stat"><span class="stat-label">本次输出上限</span><span class="stat-value" id="calc-maxtokens"></span></div>` +
-      `<div class="stat"><span class="stat-label">距触发剩余</span><span class="stat-value" id="calc-remaining"></span></div>` +
-      `<div class="stat"><span class="stat-label">摘要空间（估）</span><span class="stat-value" id="calc-summaryroom"></span></div>` +
+      `<div class="stat"><span class="stat-label">${esc(T.statCeiling)}</span><span class="stat-value" id="calc-ceiling"></span></div>` +
+      `<div class="stat"><span class="stat-label">${esc(T.statMaxTokens)}</span><span class="stat-value" id="calc-maxtokens"></span></div>` +
+      `<div class="stat"><span class="stat-label">${esc(T.statRemaining)}</span><span class="stat-value" id="calc-remaining"></span></div>` +
+      `<div class="stat"><span class="stat-label">${esc(T.statSummaryRoom)}</span><span class="stat-value" id="calc-summaryroom"></span></div>` +
       `</div>` +
       `<div class="calc-explain" id="calc-explain"></div>` +
       continueHtml("budget.main") +
-      `<details class="calc-more"><summary>公式与 overflow 收缩</summary><div id="calc-details"></div>` +
+      `<details class="calc-more"><summary>${esc(T.details)}</summary><div id="calc-details"></div>` +
       continueHtml("budget.details") +
       `</details>` +
       `</div>` +
@@ -835,14 +1344,14 @@
       const reached = used >= ceiling
       fill.classList.toggle("over", reached)
       text("calc-mark-ceiling").style.left = pctOf(ceiling).toFixed(2) + "%"
-      text("calc-mark-ceiling-label").textContent = "触发 " + fmtK(ceiling)
+      text("calc-mark-ceiling-label").textContent = T.markTrigger + fmtK(ceiling)
       text("calc-mark-precompute").style.left = pctOf(precomputeLine).toFixed(2) + "%"
-      text("calc-mark-precompute-label").textContent = "预计算 ~" + fmtK(precomputeLine)
+      text("calc-mark-precompute-label").textContent = T.markPrecompute + fmtK(precomputeLine)
 
       text("calc-window-val").textContent = fmtK(win)
-      text("calc-buffer-val").textContent = pct + "% · 留 " + fmtK(reserve)
+      text("calc-buffer-val").textContent = T.bufferVal(pct, fmtK(reserve))
       text("calc-output-val").textContent = fmtK(output)
-      text("calc-used-val").textContent = fmtK(used) + " (" + Math.round((used / win) * 100) + "%)"
+      text("calc-used-val").textContent = T.usedVal(fmtK(used), Math.round((used / win) * 100))
       text("calc-axis-mid").textContent = fmtK(win / 2)
       text("calc-axis-max").textContent = fmtK(win)
       text("calc-ceiling").innerHTML = fmt(ceiling) + " <small>tokens</small>"
@@ -855,30 +1364,30 @@
       let advice = ""
       if (used >= ceiling) {
         status.classList.add("danger")
-        status.textContent = "该压缩了"
-        advice = `已越过触发点 <strong>${fmt(ceiling)}</strong>，下一步会压成 checkpoint。`
+        status.textContent = T.danger
+        advice = T.adviceDanger(fmt(ceiling))
       } else if (used >= precomputeLine) {
         status.classList.add("warn")
-        status.textContent = "接近上限"
-        advice = `后台摘要可能已启动，到 <strong>${fmt(ceiling)}</strong> 时直接换入。`
+        status.textContent = T.warn
+        advice = T.adviceWarn(fmt(ceiling))
       } else {
         status.classList.add("safe")
-        status.textContent = "安全区"
-        advice = `距触发还有 <strong>${fmt(ceiling - used)}</strong> token，前缀缓存稳定。`
+        status.textContent = T.safe
+        advice = T.adviceSafe(fmt(ceiling - used))
       }
       text("calc-explain").innerHTML = advice
 
       text("calc-details").innerHTML =
-        `<div class="formula-line">触发点 = 窗口 − max(floor(窗口 × 15%), 窗口 ≥ 32k ? 16k : 0)，可用 buffer 覆盖：当前 = ${fmt(win)} − ${fmt(reserve)} = <strong>${fmt(ceiling)}</strong>。</div>` +
-        `<div class="formula-line">maxTokens = min(输出上限, max(1024, floor(窗口 × 99%) − 已用)) = <strong>${fmt(maxTokens)}</strong>；摘要空间 ≈ 窗口 − min(16k, maxTokens) = <strong>${fmt(summaryRoom)}</strong>。</div>` +
-        `<div class="formula-line overflow-explain"><strong>什么是「被 provider 拒绝 overflow」？</strong>本地估算（实测锚点 + 字符估算）认为这次请求放得下，但 provider 的真实 token 计数或窗口上限更严格：请求刚发出、还没产生任何回答或工具调用，就被直接以「上下文过长」拒绝（错误类型 <code>ContextOverflow</code>，有时是 <code>PayloadTooLarge</code>）。</div>` +
-        `<div class="formula-line overflow-explain">OpenCode 收到这种拒绝后，会在同一个 Step 内立即触发一次 <strong>overflow 压缩</strong>（每个 Step 最多一次），并以这次被拒请求的估计大小为基准，把摘要目标先降到它的 85%；若仍被拒，就按 70% / 50% / 35% 继续缩小，同时逐级把旧对话转录成更短的纯文本：</div>` +
-        `<div class="formula-line">摘要目标按当前估计逐级收缩：` +
+        `<div class="formula-line">${T.formulaCeiling(fmt(win), fmt(reserve), fmt(ceiling))}</div>` +
+        `<div class="formula-line">${T.formulaMaxTokens(fmt(maxTokens), fmt(summaryRoom))}</div>` +
+        `<div class="formula-line overflow-explain">${T.overflow1}</div>` +
+        `<div class="formula-line overflow-explain">${T.overflow2}</div>` +
+        `<div class="formula-line">${esc(T.shrinkLabel)}` +
         `<span class="step-pill hit">85% → ${fmtK(Math.min(ceiling, Math.floor(used * 0.85)))}</span> ` +
         `<span class="step-pill">70% → ${fmtK(Math.floor(used * 0.7))}</span> ` +
         `<span class="step-pill">50% → ${fmtK(Math.floor(used * 0.5))}</span> ` +
         `<span class="step-pill">35% → ${fmtK(Math.floor(used * 0.35))}</span></div>` +
-        `<div class="formula-line muted">教学简化：预计算线按 cycleStart = 0 估算（源码为 ceiling − min(60k, (ceiling − cycleStart) / 2)）；summaryRoom 按 16k 预留估算。</div>`
+        `<div class="formula-line muted">${esc(T.muted)}</div>`
     }
 
     for (const input of [windowInput, bufferSelect, outputInput, usedInput]) {
@@ -894,6 +1403,7 @@
   const initCompaction = () => {
     const container = $('[data-widget="compaction"]')
     if (!container) return
+    const T = I18N[lang].compaction
     const WINDOW = 200000
     const CEILING = 170000 // 15% reserve
     const TURN_COST = 15000
@@ -915,7 +1425,7 @@
         totalTurns: 4,
         compactionCount: 0,
         cache: "hot",
-        logs: [{ kind: "info", text: "初始：4 轮对话共 72k；窗口 200k，触发点 170k。" }],
+        logs: [{ kind: "info", text: T.initLog }],
       }
     }
     let sim = makeInitial()
@@ -929,15 +1439,15 @@
 
     container.innerHTML =
       `<div class="sim-controls">` +
-      `<button class="btn btn-primary btn-small" type="button" data-sim="send">发送 +1 轮（+15k）</button>` +
-      `<button class="btn btn-small" type="button" data-sim="manual">手动 /compact</button>` +
-      `<button class="btn btn-small" type="button" data-sim="overflow">模拟 overflow</button>` +
-      `<button class="btn btn-small btn-ghost" type="button" data-sim="reset">重置</button>` +
+      `<button class="btn btn-primary btn-small" type="button" data-sim="send">${esc(T.send)}</button>` +
+      `<button class="btn btn-small" type="button" data-sim="manual">${esc(T.manual)}</button>` +
+      `<button class="btn btn-small" type="button" data-sim="overflow">${esc(T.overflow)}</button>` +
+      `<button class="btn btn-small btn-ghost" type="button" data-sim="reset">${esc(T.reset)}</button>` +
       `</div>` +
       `<div class="sim-status" id="sim-status"></div>` +
-      `<details class="sim-help"><summary>什么是「预备摘要」？</summary><div class="sim-help-body">` +
-      `<p><strong>预备摘要（held summary）</strong>是提前在后台写好、但先扣住不换入历史的压缩摘要。当估算值距离自动压缩触发点约 60k token 时，后台会先把当前对话的前缀（截止到最近一次响应之前）总结好——这段前缀刚被 provider 处理过，写摘要可以直接复用 prompt cache。</p>` +
-      `<p>摘要写好后<strong>不会立刻替换历史</strong>：现在换入会改写已发送的前缀，让之后每一步的缓存全部失效。它会作为 held 状态暂存，等估计值真正越过触发点（或手动 /compact、缓存已冷的恢复时刻）再一次性换入，生成 checkpoint，几乎零等待；若期间历史变了、尾部太长（超过 40%）或连续失败，就会被丢弃并改走前台摘要。即使最终没用上，后台生成它的 token 也已经计费。</p>` +
+      `<details class="sim-help"><summary>${esc(T.helpSummary)}</summary><div class="sim-help-body">` +
+      `<p>${T.helpP1}</p>` +
+      `<p>${T.helpP2}</p>` +
       `</div>` + continueHtml("compaction.help") + `</details>` +
       `<div class="sim-bar-wrap">` +
       `<div class="sim-history" id="sim-history"></div>` +
@@ -946,7 +1456,7 @@
       `<div class="budget-mark precompute" id="sim-mark-pre"><span class="mark-label" id="sim-mark-pre-label"></span></div>` +
       `<div class="budget-mark ceiling" id="sim-mark-ceil"><span class="mark-label" id="sim-mark-ceil-label"></span></div>` +
       `</div>` +
-      `<div class="bar-axis"><span>0</span><span>窗口 200k</span></div>` +
+      `<div class="bar-axis"><span>0</span><span>${esc(T.axis)}</span></div>` +
       `</div>` +
       `<div class="sim-log" id="sim-log" aria-live="polite"></div>` +
       continueHtml("compaction.main")
@@ -956,17 +1466,17 @@
     const render = () => {
       const heldText =
         sim.held === "none"
-          ? '<span class="sim-chip">预备摘要：无</span>'
+          ? `<span class="sim-chip">${esc(T.heldNone)}</span>`
           : sim.held === "writing"
-            ? '<span class="sim-chip held">后台摘要：写入中…</span>'
-            : '<span class="sim-chip held">预备摘要：已就绪（held）</span>'
+            ? `<span class="sim-chip held">${esc(T.heldWriting)}</span>`
+            : `<span class="sim-chip held">${esc(T.heldReady)}</span>`
       const cacheText =
         sim.cache === "hot"
-          ? '<span class="sim-chip hot">缓存：热</span>'
-          : '<span class="sim-chip cold">缓存：前缀已重写</span>'
+          ? `<span class="sim-chip hot">${esc(T.cacheHot)}</span>`
+          : `<span class="sim-chip cold">${esc(T.cacheCold)}</span>`
       el("sim-status").innerHTML =
-        `<span class="sim-chip">占用 <b>${fmt(sim.tokens)}</b> / 200k</span>` +
-        `<span class="sim-chip">起点：${sim.checkpoint ? `S${sim.compactionCount}` : "第 1 条"}</span>` +
+        `<span class="sim-chip">${T.occupancy(fmt(sim.tokens))}</span>` +
+        `<span class="sim-chip">${esc(T.startAt(sim.checkpoint ? `S${sim.compactionCount}` : T.firstMessage))}</span>` +
         heldText +
         cacheText
 
@@ -975,9 +1485,9 @@
       fill.style.width = Math.max(0, Math.min(100, (sim.tokens / WINDOW) * 100)).toFixed(2) + "%"
       fill.classList.toggle("over", sim.tokens >= CEILING)
       el("sim-mark-ceil").style.left = ((CEILING / WINDOW) * 100).toFixed(2) + "%"
-      el("sim-mark-ceil-label").textContent = "触发 " + fmtK(CEILING)
+      el("sim-mark-ceil-label").textContent = T.markTrigger + fmtK(CEILING)
       el("sim-mark-pre").style.left = ((pre / WINDOW) * 100).toFixed(2) + "%"
-      el("sim-mark-pre-label").textContent = "预计算 ~" + fmtK(pre)
+      el("sim-mark-pre-label").textContent = T.markPrecompute + fmtK(pre)
 
       const chips = []
       for (const item of sim.history) {
@@ -1011,27 +1521,27 @@
       sim.held = "none"
       const nextTokens = 4000 + 5000
       sim.history = [
-        { type: "checkpoint", label: "S" + sim.compactionCount + " 摘要", tokens: 4000 },
+        { type: "checkpoint", label: T.checkpointLabel(sim.compactionCount), tokens: 4000 },
         { type: "recent", label: "recent", tokens: 5000 },
       ]
       sim.tokens = nextTokens
       sim.cycleStart = nextTokens
       sim.checkpoint = true
       sim.cache = "rewritten"
-      log(`压缩完成（${reason}）→ S${sim.compactionCount} + recent，占用降到 ${fmt(nextTokens)}。`, "good")
-      log("前缀被重写，缓存重新开始；之后追加消息前缀保持稳定。", "info")
+      log(T.logSwapped(reason, sim.compactionCount, fmt(nextTokens)), "good")
+      log(T.logSwappedPrefix, "info")
       render()
     }
 
     const startBackground = () => {
       sim.held = "writing"
-      log(`到达预计算线 ${fmt(precomputeThreshold())}：后台开始写摘要…`, "info")
+      log(T.logPrecomputeStart(fmt(precomputeThreshold())), "info")
       render()
       sim.timer = setTimeout(() => {
         sim.timer = null
         if (sim.held !== "writing") return
         sim.held = "ready"
-        log("摘要就绪（held）：先不换入，避免改写前缀、丢掉热缓存。", "good")
+        log(T.logPrecomputeReady, "good")
         render()
       }, 1500)
     }
@@ -1040,13 +1550,13 @@
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
-        log("到达触发点时后台还在写：等它写完…", "warn")
+        log(T.logAutoWriting, "warn")
       }
       if (sim.held === "ready") {
-        log("到达触发点：直接换入后台摘要（swap）。", "good")
+        log(T.logAutoSwap, "good")
         swapCompact("auto · swap")
       } else {
-        log("到达触发点：没有预备摘要，前台生成摘要（summarize）。", "warn")
+        log(T.logAutoSummarize, "warn")
         swapCompact("auto · summarize")
       }
     }
@@ -1056,7 +1566,7 @@
       sim.tokens += TURN_COST
       sim.history.push({ type: "turn", label: "E" + sim.totalTurns, tokens: TURN_COST })
       if (sim.cache === "rewritten") sim.cache = "hot"
-      log(`+1 轮对话 → ${fmt(sim.tokens)} token。`, "info")
+      log(T.logTurn(fmt(sim.tokens)), "info")
       if (sim.tokens >= CEILING) {
         autoCompact()
         return
@@ -1070,36 +1580,33 @@
 
     const manualCompact = () => {
       if (sim.tokens <= 10000) {
-        log("内容太少，Nothing to compact yet。", "warn")
+        log(T.logTooLittle, "warn")
         render()
         return
       }
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
-        log("手动 /compact：等后台摘要写完…", "info")
+        log(T.logManualWriting, "info")
       }
       if (sim.held === "ready") {
-        log("手动 /compact：直接换入预备摘要。", "good")
+        log(T.logManualSwap, "good")
         swapCompact("manual · swap")
       } else {
-        log("手动 /compact：前台生成摘要。", "info")
+        log(T.logManualSummarize, "info")
         swapCompact("manual · summarize")
       }
     }
 
     const simulateOverflow = () => {
       if (sim.tokens <= 10000) {
-        log("内容太少，压缩无意义。", "warn")
+        log(T.logOverflowTooLittle, "warn")
         render()
         return
       }
       const rejected = sim.tokens
-      log(`provider 拒绝：ContextOverflow（≈ ${fmt(rejected)}）。`, "bad")
-      log(
-        `目标 = min(170k, floor(${fmt(rejected)} × 85%)) = ${fmt(Math.min(CEILING, Math.floor(rejected * 0.85)))}；仍被拒再降 70% / 50% / 35%。`,
-        "warn",
-      )
+      log(T.logOverflowReject(fmt(rejected)), "bad")
+      log(T.logOverflowTarget(fmt(rejected), fmt(Math.min(CEILING, Math.floor(rejected * 0.85)))), "warn")
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
@@ -1140,9 +1647,10 @@
       container.remove()
       return
     }
+    const T = I18N[lang].scenarios
     const visible = 6
     container.innerHTML =
-      `<div class="widget-note">点击在当前页面打开对应章节 · 共 ${items.length} 个问题</div>` +
+      `<div class="widget-note">${esc(T.note(items.length))}</div>` +
       `<div class="scenario-grid">` +
       items
         .map(
@@ -1150,14 +1658,14 @@
             `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="${esc(item.chapter.route || "#/m/" + (item.chapter.module || "context") + "/ch-" + item.chapter.slug)}">` +
             `<span class="scenario-q">${esc(item.question)}</span>` +
             `<span class="scenario-ch"><span class="card-num">${esc(item.chapter.num)}</span>` +
-            `<span class="level-badge lv-${lvClass(item.chapter.level)}">${esc(item.chapter.level)}</span>` +
+            `<span class="level-badge lv-${lvClass(item.chapter.level, item.chapter.levelKey)}">${esc(item.chapter.level)}</span>` +
             `<span>${esc(item.chapter.title)}</span></span>` +
             `</a>`,
         )
         .join("") +
       `</div>` +
       (items.length > visible
-        ? `<div class="scenario-more"><button class="link-btn" type="button" data-show-scenarios>查看全部 ${items.length} 个问题 ↓</button></div>`
+        ? `<div class="scenario-more"><button class="link-btn" type="button" data-show-scenarios>${esc(T.more(items.length))}</button></div>`
         : "")
     const moreButton = $("[data-show-scenarios]", container)
     moreButton?.addEventListener("click", () => {
@@ -1165,7 +1673,7 @@
       for (const button of $$(".scenario.hidden-more", container)) {
         button.classList.toggle("hidden-more", !expanded)
       }
-      moreButton.textContent = expanded ? "收起部分问题 ↑" : `查看全部 ${items.length} 个问题 ↓`
+      moreButton.textContent = expanded ? T.less : T.more(items.length)
     })
   }
 
@@ -1175,6 +1683,7 @@
   const initPrefix = () => {
     const container = $('[data-widget="prefix"]')
     if (!container) return
+    const T = I18N[lang].prefix
     let tab = "prefix"
     let moreOpen = false
     let undoMoreOpen = false
@@ -1185,44 +1694,46 @@
 
     const prefixPanel = () => {
       let bar = ""
-      bar += seg("stable", 1.9, "system + 指令基线", "稳定")
-      bar += seg("stable", 0.9, "tools", "稳定")
-      if (state.compacted > 0) bar += seg("rewritten", 1.8, `S${state.compacted} checkpoint`, "历史前缀被重写")
-      else bar += seg("stable", 1.8, "历史前缀", "缓存复用")
+      bar += seg("stable", 1.9, T.segSystem[0], T.segSystem[1])
+      bar += seg("stable", 0.9, T.segTools[0], T.segTools[1])
+      if (state.compacted > 0) {
+        const rewritten = T.segRewritten(state.compacted)
+        bar += seg("rewritten", 1.8, rewritten[0], rewritten[1])
+      } else bar += seg("stable", 1.8, T.segHistory[0], T.segHistory[1])
       for (const item of state.seq) {
-        if (item === "msg") bar += seg("new", 1.3, `最新消息 +${state.msgCount}`, "追加在末尾")
-        else bar += seg("new", 1.1, "指令更新", "追加在末尾")
+        if (item === "msg") {
+          const latest = T.segMessages(state.msgCount)
+          bar += seg("new", 1.3, latest[0], latest[1])
+        } else bar += seg("new", 1.1, T.segInstruction[0], T.segInstruction[1])
       }
-      if (state.seq.length === 0 && state.compacted === 0) bar += seg("new", 1.3, "最新消息", "末尾增长")
+      if (state.seq.length === 0 && state.compacted === 0) bar += seg("new", 1.3, T.segMessage[0], T.segMessage[1])
       const status = {
-        init: "Provider 会缓存你已发送请求的<strong>开头一段完全相同的字节</strong>。前面绿色部分不变，缓存持续命中；变化只发生在末尾。",
-        append: "追加消息只增长末尾的蓝色部分，前面所有字节不变 → <strong>前缀缓存继续命中</strong>，只有新内容需要重新计算。",
-        instruction: "改 AGENTS.md 不改 system 基线，而是追加一条「指令更新」消息 → <strong>前缀仍不变</strong>，下一个请求继续吃缓存。",
-        compact: "压缩落地：system + tools 仍可复用；从历史开始被新 checkpoint 重写（橙色），<strong>这一段缓存需要重新写入</strong>。",
+        init: T.statusInit,
+        append: T.statusAppend,
+        instruction: T.statusInstruction,
+        compact: T.statusCompact,
       }[state.last]
       const cacheChip =
         state.last === "compact"
-          ? '<span class="sim-chip cold">缓存：历史前缀失效</span>'
-          : '<span class="sim-chip hot">缓存：前缀命中</span>'
+          ? `<span class="sim-chip cold">${esc(T.cacheCold)}</span>`
+          : `<span class="sim-chip hot">${esc(T.cacheHot)}</span>`
 
       return (
-        `<div class="prefix-bar" aria-label="请求前缀示意">${bar}</div>` +
+        `<div class="prefix-bar" aria-label="${esc(T.aria)}">${bar}</div>` +
         `<div class="prefix-actions">` +
-        `<button class="btn btn-small btn-primary" type="button" data-prefix-act="append">追加一条消息</button>` +
-        `<button class="btn btn-small" type="button" data-prefix-act="instruction">改 AGENTS.md</button>` +
-        `<button class="btn btn-small" type="button" data-prefix-act="compact">压缩落地</button>` +
-        `<button class="btn btn-small btn-ghost" type="button" data-prefix-act="reset">重置</button>` +
+        `<button class="btn btn-small btn-primary" type="button" data-prefix-act="append">${esc(T.actAppend)}</button>` +
+        `<button class="btn btn-small" type="button" data-prefix-act="instruction">${esc(T.actInstruction)}</button>` +
+        `<button class="btn btn-small" type="button" data-prefix-act="compact">${esc(T.actCompact)}</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-prefix-act="reset">${esc(T.actReset)}</button>` +
         `<span class="pf-cache">${cacheChip}</span>` +
         `</div>` +
         `<div class="prefix-status" id="prefix-status">${status}</div>` +
-        `<div class="pf-legend"><span class="lg stable">可复用</span><span class="lg new">新增内容</span><span class="lg rewritten">前缀被重写</span></div>` +
+        `<div class="pf-legend"><span class="lg stable">${esc(T.legendStable)}</span><span class="lg new">${esc(T.legendNew)}</span><span class="lg rewritten">${esc(T.legendRewritten)}</span></div>` +
         continueHtml("prefix.prefix") +
-        `<details class="prefix-more"${moreOpen ? " open" : ""}><summary>什么会重写前缀？</summary>` +
+        `<details class="prefix-more"${moreOpen ? " open" : ""}><summary>${esc(T.moreSummary)}</summary>` +
         `<ul>` +
-        `<li><strong>不会重写</strong>：新消息与工具结果、指令更新（追加为 system 消息）、输出续写、通用重试。</li>` +
-        `<li><strong>会重写</strong>：压缩落地（新 checkpoint）、媒体预算裁剪点移动、切换模型或凭据（原生状态不再重放）、revert commit 删到压缩 checkpoint 或指令纪元起点。</li>` +
-        `<li><strong>减少重写的手段</strong>：指令按共享度固定排序；后台摘要先扣住、到期才换入；媒体预算用 trigger/target 滞回；空闲摘要只在缓存已冷时换入。</li>` +
-        `</ul><div class="pd-source">session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts</div>` +
+        T.moreItems.map((item) => `<li>${item}</li>`).join("") +
+        `</ul><div class="pd-source">${esc(T.moreSource)}</div>` +
         continueHtml("prefix.rewrite") +
         `</details>`
       )
@@ -1232,23 +1743,16 @@
       return (
         `<div class="undo-grid">` +
         `<div class="undo-card"><div class="undo-card-head"><span class="undo-tag">Undo</span><span class="undo-sub">/undo</span></div><ul>` +
-        `<li><strong>还没投递的输入</strong>：只从 inbox 取消并把文本放回输入框，历史不变。</li>` +
-        `<li><strong>已进历史的输入</strong>：中断并等待空闲 → 把助手改过的文件恢复到各步开始前 → 记录 staged 回退标记；<strong>消息暂不删除</strong>，界面隐藏之后的消息并把提示词放回输入框。</li>` +
-        `<li>staged 期间<strong>历史和缓存前缀都没变</strong>，可以随时 Redo。</li>` +
+        T.undoItems.map((item) => `<li>${item}</li>`).join("") +
         `</ul></div>` +
         `<div class="undo-card"><div class="undo-card-head"><span class="undo-tag redo">Redo</span><span class="undo-sub">/redo</span></div><ul>` +
-        `<li>只在 Undo 仍处于 staged 状态时可用：恢复文件、收回输入框里被还原的提示词、清掉标记。</li>` +
-        `<li>没有任何消息被删过，<strong>上下文与 prompt cache 都不受影响</strong>。</li>` +
-        `<li>一旦发送新消息或执行 <code>/compact</code>，staged undo 会先被 commit，之后不能再 Redo。</li>` +
+        T.redoItems.map((item) => `<li>${item}</li>`).join("") +
         `</ul></div>` +
         `</div>` +
         continueHtml("prefix.undo") +
-        `<details class="undo-more"${undoMoreOpen ? " open" : ""}><summary>继续发送后：commit 对上下文做了什么？</summary><ul>` +
-        `<li>从回退消息起（含这条用户消息）之后的全部消息行被删除——包括其间的助手/工具消息和 <strong>compaction checkpoint</strong>；对应的 inbox 行一并删除。</li>` +
-        `<li>释放仅被删消息引用的 blob 与 Code Mode REPL 绑定；<code>InstructionState.rewind</code> 回滚指令状态：能保留纪元基线则前缀只是变短、缓存仍可复用；若删掉纪元起点则清空并在下一步重建基线（前缀改变）。</li>` +
-        `<li>若删掉了压缩 checkpoint，历史会退回到更早的 checkpoint 或原始 transcript，<strong>上下文可能重新变大</strong>；随后才把新输入入队并唤醒执行。</li>` +
-        `<li>Undo 要求会话不活跃（忙碌时返回 BusyError）；TUI 会先中断并等待空闲。</li>` +
-        `</ul><div class="pd-source">session/revert.ts · session/projector.ts（RevertEvent.Committed）· session/instruction-state.ts（rewind）· tui/src/routes/session/index.tsx</div>` +
+        `<details class="undo-more"${undoMoreOpen ? " open" : ""}><summary>${esc(T.undoMoreSummary)}</summary><ul>` +
+        T.undoMoreItems.map((item) => `<li>${item}</li>`).join("") +
+        `</ul><div class="pd-source">${esc(T.undoMoreSource)}</div>` +
         continueHtml("prefix.undo-more") +
         `</details>`
       )
@@ -1256,9 +1760,9 @@
 
     const render = () => {
       container.innerHTML =
-        `<div class="pf-tabs" role="tablist" aria-label="前缀与撤销">` +
-        `<button class="pf-tab${tab === "prefix" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "prefix"}" data-prefix-tab="prefix">前缀机制</button>` +
-        `<button class="pf-tab${tab === "undo" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "undo"}" data-prefix-tab="undo">Undo / Redo 的影响</button>` +
+        `<div class="pf-tabs" role="tablist" aria-label="${esc(T.aria)}">` +
+        `<button class="pf-tab${tab === "prefix" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "prefix"}" data-prefix-tab="prefix">${esc(T.tabPrefix)}</button>` +
+        `<button class="pf-tab${tab === "undo" ? " active" : ""}" type="button" role="tab" aria-selected="${tab === "undo"}" data-prefix-tab="undo">${esc(T.tabUndo)}</button>` +
         `</div>` +
         `<div class="pf-panel"${tab === "prefix" ? "" : " hidden"}>${tab === "prefix" ? prefixPanel() : ""}</div>` +
         `<div class="pf-panel"${tab === "undo" ? "" : " hidden"}>${tab === "undo" ? undoPanel() : ""}</div>`
@@ -1311,6 +1815,7 @@
   const initSubagent = () => {
     const container = $('[data-widget="subagent"]')
     if (!container) return
+    const T = I18N[lang].subagent
     let moreOpen = false
     const makeInitial = () => ({
       launched: false,
@@ -1320,7 +1825,7 @@
       parentCompacted: false,
       parentTokens: 72000,
       childTokens: 0,
-      logs: [{ kind: "info", text: "还没有子代理。点「派生子代理」，看父子两个会话如何各自维护上下文。" }],
+      logs: [{ kind: "info", text: T.initLog }],
     })
     let state = makeInitial()
     const log = (text, kind = "info") => {
@@ -1329,35 +1834,38 @@
     }
 
     const render = () => {
-      const parentChips = ['<span class="hist-item turn">主对话历史</span>']
-      if (state.launched) parentChips.push('<span class="hist-item">subagent 调用 → sessionID</span>')
-      if (state.parentCompacted) parentChips.push('<span class="hist-item checkpoint">S1 checkpoint + &lt;subagents&gt; 列表</span>')
-      for (let i = 1; i <= state.reportCount; i++) parentChips.push(`<span class="hist-item checkpoint">子代理报告 #${i}</span>`)
+      const parentChips = [`<span class="hist-item turn">${esc(T.chipParentHistory)}</span>`]
+      if (state.launched) parentChips.push(`<span class="hist-item">${esc(T.chipCall)}</span>`)
+      if (state.parentCompacted) parentChips.push(`<span class="hist-item checkpoint">${esc(T.chipCheckpoint)}</span>`)
+      for (let i = 1; i <= state.reportCount; i++)
+        parentChips.push(`<span class="hist-item checkpoint">${esc(T.chipReport(i))}</span>`)
 
       const childChips = []
-      if (!state.launched) childChips.push('<span class="sub-empty">尚未创建</span>')
+      if (!state.launched) childChips.push(`<span class="sub-empty">${esc(T.childEmpty)}</span>`)
       else {
-        childChips.push('<span class="hist-item checkpoint">parentID = 父会话</span>')
-        childChips.push('<span class="hist-item turn">全新历史（不继承父历史）</span>')
-        childChips.push('<span class="hist-item">独立工具 / 指令 / 压缩</span>')
-        for (let i = 1; i <= state.childTurns; i++) childChips.push(`<span class="hist-item turn">E${i} · Step</span>`)
-        if (state.childTurns > state.reportedTurns) childChips.push('<span class="hist-item checkpoint">空闲，待回报</span>')
-        else if (state.childTurns > 0) childChips.push('<span class="hist-item">已回报</span>')
+        childChips.push(`<span class="hist-item checkpoint">${esc(T.childParentId)}</span>`)
+        childChips.push(`<span class="hist-item turn">${esc(T.childFresh)}</span>`)
+        childChips.push(`<span class="hist-item">${esc(T.childIndependent)}</span>`)
+        for (let i = 1; i <= state.childTurns; i++)
+          childChips.push(`<span class="hist-item turn">${esc(T.childTurn(i))}</span>`)
+        if (state.childTurns > state.reportedTurns)
+          childChips.push(`<span class="hist-item checkpoint">${esc(T.childIdle)}</span>`)
+        else if (state.childTurns > 0) childChips.push(`<span class="hist-item">${esc(T.childReported)}</span>`)
       }
 
       const disabled = (cond) => (cond ? " disabled" : "")
       container.innerHTML =
         `<div class="sim-controls">` +
-        `<button class="btn btn-primary btn-small" type="button" data-sub="launch"${disabled(state.launched)}>派生子代理</button>` +
-        `<button class="btn btn-small" type="button" data-sub="turn"${disabled(!state.launched)}>子代理做一轮工作</button>` +
-        `<button class="btn btn-small" type="button" data-sub="report"${disabled(!state.launched || state.childTurns <= state.reportedTurns)}>子代理空闲回报</button>` +
-        `<button class="btn btn-small" type="button" data-sub="compact">父会话压缩</button>` +
-        `<button class="btn btn-small btn-ghost" type="button" data-sub="reset">重置</button>` +
+        `<button class="btn btn-primary btn-small" type="button" data-sub="launch"${disabled(state.launched)}>${esc(T.spawn)}</button>` +
+        `<button class="btn btn-small" type="button" data-sub="turn"${disabled(!state.launched)}>${esc(T.turn)}</button>` +
+        `<button class="btn btn-small" type="button" data-sub="report"${disabled(!state.launched || state.childTurns <= state.reportedTurns)}>${esc(T.report)}</button>` +
+        `<button class="btn btn-small" type="button" data-sub="compact">${esc(T.compact)}</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-sub="reset">${esc(T.reset)}</button>` +
         `</div>` +
-        `<div class="sub-note">父 → 子：一次工具调用；子 → 父：一条合成报告（只含结果文本）。</div>` +
+        `<div class="sub-note">${esc(T.note)}</div>` +
         `<div class="sub-split">` +
-        `<div class="sub-pane parent"><div class="sub-pane-head"><span class="sub-tag parent">父会话</span><span class="sub-tokens">~${fmt(state.parentTokens)} tokens（示意）</span></div><div class="sub-chips">${parentChips.join("")}</div></div>` +
-        `<div class="sub-pane child"><div class="sub-pane-head"><span class="sub-tag child">子会话</span><span class="sub-tokens">~${fmt(state.childTokens)} tokens（示意）</span></div><div class="sub-chips">${childChips.join("")}</div></div>` +
+        `<div class="sub-pane parent"><div class="sub-pane-head"><span class="sub-tag parent">${esc(T.parentTag)}</span><span class="sub-tokens">${esc(T.tokens(fmt(state.parentTokens)))}</span></div><div class="sub-chips">${parentChips.join("")}</div></div>` +
+        `<div class="sub-pane child"><div class="sub-pane-head"><span class="sub-tag child">${esc(T.childTag)}</span><span class="sub-tokens">${esc(T.tokens(fmt(state.childTokens)))}</span></div><div class="sub-chips">${childChips.join("")}</div></div>` +
         `</div>` +
         `<div class="sim-log" id="sub-log" aria-live="polite">${state.logs
           .map(
@@ -1368,15 +1876,10 @@
           )
           .join("")}</div>` +
         continueHtml("subagent.main") +
-        `<details class="sub-more"${moreOpen ? " open" : ""}><summary>细节：权限、模型、深度、缓存与压缩列表</summary><ul>` +
-        `<li><strong>不是 fork</strong>：子会话不复制父消息，只继承 Location / 权限 / metadata；系统提示、工具、指令都按子代理 agent 独立装配。模型优先级：显式 <code>model</code> &gt; agent 配置 &gt; 父会话模型（OpenAI 的 <code>persistent</code> 推理变体会降级为普通变体）。</li>` +
-        `<li><strong>可选 agent</strong>：不能是 primary，且需父会话策略允许；工具描述末尾自动附上 <code>Available subagents</code> 清单。</li>` +
-        `<li><strong>深度</strong>：<code>experimental.subagent_depth</code> 默认 2（最多两代）；到上限后父会话工具列表直接隐藏 <code>subagent</code>，强行调用也会报错。</li>` +
-        `<li><strong>缓存亲和</strong>：<code>SessionAffinity = parentID</code>，子会话请求与父会话走同一缓存路由；但两者前缀内容各自独立。子会话不做空闲压缩（<code>idleAnchor</code> 跳过带 <code>parentID</code> 的会话），自己的压缩与指令纪元照常运行。</li>` +
-        `<li><strong>多次回报</strong>：子代理还有未完成后台工作（shell / codemode / 孙代理等）时报告带 <code>state="running"</code> 和等待列表，真正空闲后再报一次；<code>subagent_join</code> flag 可关闭这一行为。报告合成消息的 <code>metadata.source = "subagent"</code>，在上下文用量里归入 <code>agents</code> 桶。</li>` +
-        `<li><strong>父会话压缩列表</strong>：<code>compaction_jobs</code> flag 开启时，checkpoint 附加 <code>&lt;subagents&gt;</code> 块——运行中的直接子会话全部列出，再加最多 10 个最近空闲，总计最多 20 个，格式 <code>- &lt;sessionID&gt; (&lt;agent&gt;, running|idle): &lt;title&gt;</code>；排除 automation 与 Code Mode <code>agent()</code> 子会话（除非正被 <code>subagent</code> 追踪）。</li>` +
+        `<details class="sub-more"${moreOpen ? " open" : ""}><summary>${esc(T.moreSummary)}</summary><ul>` +
+        T.moreItems.map((item) => `<li>${item}</li>`).join("") +
         `</ul>` + continueHtml("subagent.details") +
-        `<div class="pd-source">tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts</div></details>`
+        `<div class="pd-source">${esc(T.moreSource)}</div></details>`
 
       for (const button of $$("[data-sub]", container)) {
         button.addEventListener("click", () => {
@@ -1386,29 +1889,21 @@
             state.launched = true
             state.childTokens = 3000
             state.parentTokens += 900
-            log("父调用 subagent：立即返回 sessionID。子会话继承 Location / 权限，但历史从零开始。", "good")
+            log(T.logLaunch, "good")
           } else if (action === "turn") {
             state.childTurns++
             state.childTokens += 15000
-            log(`子会话独立跑完一轮 Step（+15k）→ 父会话上下文不变（仍 ~${fmt(state.parentTokens)}）。`, "info")
+            log(T.logTurn(fmt(state.parentTokens)), "info")
           } else if (action === "report") {
             const covered = state.childTurns - state.reportedTurns
             state.reportedTurns = state.childTurns
             state.reportCount++
             state.parentTokens += 700
-            log(
-              `子代理空闲：父会话收到 synthetic <background-result kind="subagent">（累计 ${covered} 轮，仅结果文本，约 +0.7k）。`,
-              "good",
-            )
+            log(T.logReport(covered), "good")
           } else if (action === "compact") {
             state.parentCompacted = true
             state.parentTokens = 10000
-            log(
-              state.launched
-                ? "父会话压缩落地：历史重写为 checkpoint，但 <subagents> 块保留子代理 ID 与状态，之后仍可续聊。"
-                : "父会话压缩落地：没有子代理时 checkpoint 不会包含 <subagents> 块。",
-              "warn",
-            )
+            log(state.launched ? T.logCompactOn : T.logCompactOff, "warn")
           } else if (action === "reset") {
             state = makeInitial()
           }
@@ -1423,13 +1918,125 @@
     render()
   }
 
+  // ── language switching (in-place view re-render + i18n) ──────────────────
+  const langBtn = doc.getElementById("lang-toggle")
+  const metaDesc = doc.getElementById("meta-description")
+  const viewCache = new Map()
+  const templateCache = new Map()
+  for (const view of views) viewCache.set(view.dataset.scroll || view.dataset.view, view.innerHTML)
+  for (const tpl of $$("template[data-lang][data-view-key]")) {
+    templateCache.set(tpl.dataset.lang + ":" + tpl.dataset.viewKey, tpl.innerHTML)
+  }
+  let renderedLang = DEFAULT_LANG
+
+  const initWidgets = () => {
+    initPipeline()
+    initBudget()
+    initCompaction()
+    initPrefix()
+    initSubagent()
+    initScenarios()
+  }
+  const refreshViewBindings = () => {
+    levelButtons = $$("[data-level-filter]")
+  }
+
+  const applyChrome = () => {
+    const t = I18N[lang]
+    html.lang = t.htmlLang
+    html.setAttribute("data-lang", lang)
+    if (docData?.title) doc.title = docData.title
+    if (metaDesc && docData?.description) metaDesc.setAttribute("content", docData.description)
+    for (const el of $$("[data-i18n]")) {
+      const value = t.chrome[el.dataset.i18n]
+      if (value !== undefined) el.textContent = value
+    }
+    for (const el of $$("[data-i18n-placeholder]")) {
+      const value = t.chrome[el.dataset.i18nPlaceholder]
+      if (value !== undefined) el.setAttribute("placeholder", value)
+    }
+    for (const el of $$("[data-i18n-aria]")) {
+      const value = t.chrome[el.dataset.i18nAria]
+      if (value !== undefined) el.setAttribute("aria-label", value)
+    }
+    for (const el of $$("[data-i18n-title]")) {
+      const value = t.chrome[el.dataset.i18nTitle]
+      if (value !== undefined) el.setAttribute("title", value)
+    }
+    if (langBtn) {
+      langBtn.textContent = t.langButton.label
+      langBtn.setAttribute("title", t.langButton.title)
+      langBtn.setAttribute("aria-label", t.langButton.title)
+    }
+    syncThemeBtn()
+    updateViewChrome()
+  }
+
+  const swapViewsForLanguage = (nextLang) => {
+    if (nextLang === renderedLang) return
+    for (const view of views) {
+      const key = view.dataset.scroll || view.dataset.view
+      const nextHtml =
+        nextLang === DEFAULT_LANG
+          ? viewCache.get(key)
+          : templateCache.get(nextLang + ":" + key) ?? viewCache.get(key)
+      if (typeof nextHtml === "string") view.innerHTML = nextHtml
+    }
+    renderedLang = nextLang
+    refreshViewBindings()
+    initWidgets()
+  }
+
+  const setLanguage = (nextLang) => {
+    if (!I18N[nextLang]) nextLang = DEFAULT_LANG
+    if (nextLang === lang) return
+    const inSplit = pageKind === "split"
+    const paneScrolls = inSplit ? visibleViews().map((view) => [view, view.scrollTop]) : null
+    const y = inSplit ? 0 : Math.round(window.scrollY || html.scrollTop || 0)
+    const anchor = currentRoute.anchor
+    lang = nextLang
+    docData = localeDataOf(lang)
+    rebuildDataIndex()
+    try {
+      localStorage.setItem(LANG_KEY, lang)
+    } catch {
+      /* ignore */
+    }
+    swapViewsForLanguage(lang)
+    resetFilters()
+    applyChrome()
+    if (inSplit) {
+      for (const [view, top] of paneScrolls) view.scrollTop = top
+      window.requestAnimationFrame(() => {
+        for (const [view, top] of paneScrolls) view.scrollTop = top
+        syncActiveToc()
+      })
+    } else if (anchor) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+      window.requestAnimationFrame(() => revealId(anchor, false))
+    } else {
+      window.scrollTo({ top: y, left: 0, behavior: "instant" })
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: y, left: 0, behavior: "instant" })
+        updateScrollChrome()
+        syncActiveToc()
+      })
+    }
+  }
+
+  langBtn?.addEventListener("click", () => {
+    setLanguage(lang === "en" ? "zh" : "en")
+  })
+
   // ── boot widgets + initial route ─────────────────────────────────────────
-  initPipeline()
-  initBudget()
-  initCompaction()
-  initPrefix()
-  initSubagent()
-  initScenarios()
+  if (lang !== renderedLang) {
+    swapViewsForLanguage(lang)
+  } else {
+    refreshViewBindings()
+    initWidgets()
+  }
+  applyChrome()
+  html.classList.remove("lang-pending")
   const initialRaw = window.location.hash
   const initialRoute = parseRoute(initialRaw)
   const initialCanonical = routeHref(initialRoute)

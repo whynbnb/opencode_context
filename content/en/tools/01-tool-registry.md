@@ -1,0 +1,102 @@
+---
+level: advanced
+minutes: 7
+summary: How tools are registered, validated, and executed, plus snapshots and the Code Mode catalog.
+tags: [Tools, Tool Registry, Code Mode, Hooks]
+questions:
+  - How are tools registered and updated? Which built-in tools are there?
+  - What is the validation, hook, and error normalization pipeline for one tool call?
+  - How is each Step's tool snapshot trimmed?
+---
+# Tool Registration, Execution, and Snapshots
+
+> Corresponding source: `packages/schema/src/tool.ts`, `packages/core/src/tool.ts`, `tool/runtime.ts`, `tool/model-policy.ts`, `tool/plugin/*`, `codemode/tool.ts`, `session/context.ts`, `session/runner/step.ts`
+
+Tools are the only channel through which the model interacts with the outside world. OpenCode 2.x unifies tool definitions into a Schema-carrying `Tool.Info`, maintained by `Tool.Service` as a transformable registry; at each request step, it snapshots "the tools usable in this round" according to permissions, agent, and model policy.
+
+## 1. Tool Definition: `Tool.Info`
+
+```ts
+type Tool.Info = {
+  name: string                       // call name exposed to the model
+  input: ValueSchema                 // Effect Schema / Standard Schema / JSON Schema
+  output?: ValueSchema
+  description: string
+  freeform?: Freeform                // some models use plain text/regex/grammar instead of JSON calls
+  execute: (input, context) => Effect<Result, Tool.Error>
+  options?: {
+    namespace?: string
+    permission?: string              // permission action name (defaults to name)
+    codemode?: boolean | { pinned?: boolean; description?: string; input?; output?; idempotent?: boolean }
+  }
+}
+```
+
+- `execute` has three forms: a plain function, `Tool.idempotent(fn)` (can be safely re-run with the same key after Code Mode suspends), and `Tool.durable({ start, wait, cancel })` (staged durable execution that saves JSON state on suspension, resumes from `wait` on recovery, and calls `cancel` only on a real cancellation). When called directly, `durable` runs `start` then `wait` within the same process, and automatically calls `cancel` on failure/interruption.
+- `Tool.Context` carries `sessionID`, `agent`, `messageID`, the call `id` (`CallID`), `progress(update)` for reporting progress, an optional `cancel` signal, a `codemode` flag, an `automation` flag, and `tool.call(name, input)` for invoking another registered tool from inside a tool (likewise going through input validation, hooks, and permissions).
+- Plugins add, update, and remove tools via `ctx.tool.transform(editor => editor.add/update/remove/namespace(...))`; change notifications from `State` cause `Tool.Service` to rebuild its internal definition cache (each tool's JSON Schema is converted only once, until re-registered).
+
+## 2. Built-in Tools at a Glance
+
+Built-in tools live in `packages/core/src/tool/plugin/*.ts` and are registered at startup by built-in plugins:
+
+| Tool name | Purpose | Notes |
+| --- | --- | --- |
+| `read` | Read files/directories | Up to 2000 lines/entries by default; when a file is missing, performs canonical-equivalent-name (NFC, spaces, curly quotes) recovery and wrong-root path relocation in the same directory; near names (`similar`) are only offered as "Did you mean" suggestions in the error |
+| `write` / `edit` | Write files / exact replacement | Writes and edits go through `FileWrite` / `FileMutation` (permissions, formatting, BOM/lock, etc.; snapshots and undo are not yet implemented, only TODO in the source); `edit` requires `newString !== oldString` |
+| `patch` | Apply patch text | Mutually exclusive with `edit/write`: GPT-5+ exposes `patch`, other models expose `edit/write` (`modelTools`) |
+| `shell` | Execute shell commands | Waits in foreground with a default timeout, can be backgrounded, oversized output handed to `ToolOutput` for truncation |
+| `glob` / `grep` | Path and content search | Based on ripgrep and filesystem search; hidden from the model under `full_codemode` |
+| `webfetch` / `websearch` | Fetch URLs / web search | `websearch` is hidden from the model when not enabled; `webfetch` is hidden under `full_codemode` |
+| `todowrite` | Maintain a todo list | Controlled by the `todo` flag (opt-in) |
+| `question` | Ask the user and wait for an answer | Returns to the session via interaction settlement (`form` / `question`); disabled for the `general` subagent |
+| `subagent` | Spawn a subagent | See [Commands, Skills, and Subagent Orchestration](open:agent-02-commands-skills-subagent) |
+| `skill` | Load the skill body | Returns `<skill_content>` (see the agent module) |
+| `wait` / `cancel` | Wait for or cancel a background Job | `wait` requires `full_codemode` + `codemode_wait` and `subagent_join` not enabled; `cancel` also requires `full_codemode` |
+| `cd` / `machine` | Switch working directory / remote machine port forwarding | Controlled by the `machines` flag |
+| `search` / `interrupt` (session) | Search historical sessions, interrupt other sessions | Depends on the full-text index or cross-session capability |
+| `artifact_*` / `automation` / `classify` / `generate_image` / `generate_video` / `request_secret` / MCP tools, etc. | Optional capabilities | Enabled by the corresponding flag / config; MCP tools are registered under the server namespace |
+
+## 3. Execution Flow of a Single Call
+
+`Tool.Service` runs every call (direct calls or calls inside Code Mode) through the same pipeline:
+
+```text
+Input JSON
+  → decode (validate against tool.input or codemode.input; failures become Tool.Error with field-level hints)
+  → hooks.trigger("tool", "execute.before", event)    // plugins can modify tool/input or throw Tool.Error to reject
+  → permission check (tool implementation calls Permission.assert / FileAccess / ShellPermissions internally, see next chapter in the tools module)
+  → tool.execute(input, context)
+        ├─ success: hooks.trigger("tool", "execute.after", { status: "completed", result })
+        └─ failure: error normalized to Tool.Error → execute.after({ status: "error", error })
+  → settle / content normalization (text / file content blocks, optional output validation)
+  → returned to Step (result is truncated by the runner and written to the message, see the context module)
+```
+
+- **Error normalization**: `settleError` converts any thrown value into `Tool.Error`, but preserves the original cause and user feedback text of permission errors (`BlockedError` / `CorrectedError`); `execute.before` is the only phase where a hook is allowed to fail (returning a `Tool.Error` rejects the call).
+- **Content normalization**: `normalizeContent` guarantees result content is an array of `text` / `file` content blocks; tools that declare an `output` Schema must return `output`, otherwise it is reported as a tool bug error.
+- **Nested call visibility**: a tool called inside one `execute` in Code Mode has its own `CallID`, but permission requests are attributed via `Permission.nested(call, parent)` to the outer call row for display; the outcome of `execute.before` is reused directly after suspension and resume, and is not triggered again.
+- **Code Mode tool catalog**: `options.codemode` determines the tool's signature in the `execute` sandbox (use `pinned: true` to keep it in the catalog, or customize `description/input/output` to shorten the signature); `snapshot()` produces `codeModeCatalog`, which `CodeModeTool` turns into a `tools.<path>(...)` catalog. Tools without a `codemode` option also enter the catalog by default, but those with `codemode: false` (such as `subagent`) do not.
+
+## 4. Tool Snapshot: What the Model Can See at This Step
+
+Every request step generates a lightweight snapshot via `Tool.Service.snapshot(policy, options)` (`session/context.ts`):
+
+```ts
+snapshot(policy, { mode, services, api, agents, tools })
+  ├─ all registered tools in list()
+  ├─ filter by effective permission policy policy: tools that are denied are removed entirely; per-tool permission retention is asserted by the tool itself
+  ├─ trim further with policy.hidden / policy.direct (e.g. model policy, subagent depth, items already hidden by Code Mode)
+  ├─ build definitions: JSON Schema + description + freeform flag
+  ├─ when the `execute` permission is not denied by the policy (`codeModeAvailable(policy)`), provide the `execute` tool and codeModeCatalog;
+  │    when `full_codemode` is enabled, enter full mode and hide `glob/grep/webfetch`
+  └─ the result is stored in the request's `tools` field, shared by runner execution and model calls
+```
+
+`modelTools()` (`tool/model-policy.ts`) decides hidden items based on the model: the GPT-5 family (non-OSS, non-GPT-4) hides `edit/write` and keeps `patch`, while the rest hide `patch`; under `full_codemode` it hides `glob/grep/webfetch`; when `websearch` is off it hides `websearch`. When the subagent depth reaches its limit, the `subagent` tool is hidden as well.
+
+## 5. Connection to the Context Module
+
+- Before tool results enter history they go through unified truncation (2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:06-limits-media-tools).
+- Tool definitions sit as part of the stable prefix after system / instructions, so changes to the tool list rewrite the prefix; therefore snapshot order and content should stay deterministic, see [Request Anatomy](open:02-request-assembly) and [Caching and Provider Adaptation](open:10-caching-providers).
+- For the types and replay rules of tool calls/results in message projection, see [Message Projection and History Boundaries](open:03-message-projection).

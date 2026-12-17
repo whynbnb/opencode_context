@@ -1,0 +1,234 @@
+---
+level: advanced
+minutes: 6
+summary: Tool output truncation, media degradation, inline budget, and learned caps.
+tags: [tool output, media, truncation, budget]
+questions:
+  - What does the model see when tool output is too large?
+  - What if there are too many images or the model does not support images?
+  - Why don't screenshots blow up the history every time?
+---
+# Tool Output and Media: Truncation, Degradation, and Adaptive Budgets
+
+> Corresponding source: `packages/core/src/tool-output.ts`, `session/model-request.ts` (`unsupportedParts` / `boundMedia`), `session/media-limit.ts`, `session/prompt.ts`, `tool/read-filesystem.ts`, `session/runner/step.ts`, `schema/config/compaction.ts`, `schema/config/media.ts`, `schema/config/flag.ts`
+
+The common cause of an overstuffed model context is not conversation text, but **tool output** and **inline media**. OpenCode controls their size at three layers: tool-side pagination → unified output truncation → request-level media budget with learning from per-provider feedback.
+
+## 1. Tool Output Truncation `ToolOutput`
+
+Every tool execution result (including the error text of `Tool.Error`) passes through `ToolOutput.truncate` before entering the `publisher` and becoming history (see `runner/step.ts`):
+
+```ts
+const MAX_LINES = 2_000
+const MAX_BYTES = 50 * 1024        // 50 KiB
+const RETENTION = 7 days           // retention period of files written to disk
+const DIRECTORY = "tool-output"    // located under the global data directory
+
+truncate(result):
+  if result.metadata?.truncated != undefined: return result   // idempotent: already processed
+  text = join all text blocks with newlines (do not add an extra one if the previous block already ends with a newline)
+  limits = state.get()               // can be overridden by config tool_output.max_lines / max_bytes
+  totalLines = countLines(text)
+  if totalLines <= limits.maxLines && utf8Bytes(text) <= limits.maxBytes:
+      return { ...result, metadata: { ...metadata, truncated: false } }
+
+  // cut only once: take whichever is reached earlier, the line limit or the byte limit
+  end   = min(afterLines(text, limits.maxLines), byteBoundary(text, limits.maxBytes))
+  shown = text[0..end] with trailing newline removed (at most 2 chars of \r\n)
+  file  = <global.data>/tool-output/tool_<id>        // Identifier.create: 12-hex-digit timestamp + 14 base62 chars
+  write the full text to file (failure is only logged, does not block the tool)
+  // generate the notice marker: how many lines are shown, whether the cut is mid-line, where the full output is saved
+  marker = "[showing lines 1-N of M (last line cut); full output saved to <file>]"
+  bounded = trim the original content block structure to the length of shown, and insert a marker text block at the cut point
+  return { ...result, content: bounded,
+           metadata: { ...metadata, truncated: true, outputPath?: file } }
+```
+
+Key points:
+
+- **Byte boundaries fall back by character (grapheme)**: `byteBoundary` uses `TextEncoder.encodeInto` to avoid cutting in the middle of a UTF-8 code point; when non-ASCII is encountered it uses `Intl.Segmenter` to back up to the start of the grapheme, so flag emoji and long emoji sequences are not cut; `\r\n` is not split in half either.
+- **Line counting does not split**: `countLines` scans `\n` directly; the empty string is 0 lines, and a trailing newline does not count as an extra line.
+- **Non-text blocks (such as file references) are kept as-is**; only text blocks participate in trimming, and the `marker` is inserted only once.
+- **Full output written to disk**: located at `<global data>/tool-output/`, named `tool_<id>`; the background sweeper runs once at startup, and afterwards, only while files remain, cleans up files older than 7 days every hour (`FileRetention.cleanup`).
+- **Idempotent marker**: if the tool itself already set `metadata.truncated` (for example `read` pagination, `grep` truncation), unified truncation lets it pass through.
+- When tool output is too large, what the model sees is a readable preview plus a file path (`metadata.outputPath`); when needed it can read it in pages with `read` again or explore with a shell.
+
+### 1.1 Tool-Side Pagination
+
+The `read` tool itself paginates at **`MAX_READ_LINES = 2_000` lines / `MAX_READ_BYTES = 50 KiB`** (`tool/read-filesystem.ts`); when exceeded it returns a `next` cursor and appends `[Output truncated. Continue reading with offset: N]` to the end of the text; when a single line exceeds 50 KiB it only gives an explanation and shows an excerpt of the first 2,000 characters of that line (when read by a Code Mode script it instead errors directly, because scripts require exact file text). `grep` also truncates when the result exceeds `ToolOutput.MAX_BYTES` and appends a "narrow your search" hint. These are the first gate, and `ToolOutput.truncate` is the second.
+
+## 2. Attachment Ingestion: Size Limits and Image Normalization
+
+`SessionPrompt.materializeAttachment` (`session/prompt.ts`):
+
+- Single attachment limit `MAX_ATTACHMENT_BYTES = 20 MiB` (data URLs, files, and directory listings are all subject to it).
+- When reading a `file:` URI, if the target is a directory it returns a sorted entry list (directories first, in `name/` form), with mime recorded as `application/x-directory`.
+- Text files may carry `start`/`end` query parameters to take only the specified line range (1-based, inclusive) before base64 encoding.
+- **Image normalization**: mimes that can be decoded by the scaler (`image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/bmp`) are compressed/resized via `Image.Service.normalize` (controlled by `config/media`'s `auto_resize`, `max_width`, `max_height`, `max_base64_bytes`); HEIC / AVIF and the like are passed through directly. When the scaler is unavailable, the original content is kept.
+- `media:` references (stored references read by the client when `media_blob` is enabled) are read back from the blob table as original bytes and re-ingested, without normalizing again.
+- Image validation: during request assembly, `unsupportedMedia` checks whether the base64 is valid and whether the actually sniffed format is still an image; otherwise it is replaced with explicit `ERROR: Cannot read ...` text to tell the model and the user.
+
+## 3. Model Capability Degradation: `unsupportedParts`
+
+Before the request is sent, `SessionModelRequest.prepare` calls `unsupportedParts(messages, capabilities, provider, api)`, using `replaceMedia` to traverse all `media` parts and file items in tool results:
+
+```ts
+unsupportedMedia(media, capabilities, provider, api):
+  declared = essence(media.mime)          // strip case/parameter differences
+  modality = image | audio | video | pdf  // determined by mime prefix, otherwise returns undefined (not handled)
+  label    = media.name ? `"name"` : modality
+
+  // inline image data validation
+  if modality == "image" && inline:
+      if data is empty or invalid base64 → "ERROR: Cannot read <label> (the image data is empty or not valid base64). Inform the user."
+      detected = sniff the actual type
+      if detected is not an image       → "ERROR: Cannot read <label> (unsupported image format: …). Inform the user."
+      if detected exists                → mime = detected
+
+  // capability check
+  unsupported =
+      capabilities.input does not include this modality
+      || (audio && api not in {generate-content, interactions, responses})
+      || (video && api not in {generate-content, interactions})
+      || (provider == "xai" && image && mime not in {png, jpeg, webp})   // xAI rejects GIF etc.
+
+  if unsupported:
+      return `ERROR: Cannot read <label> (this model does not support <modality> input). Inform the user.`
+
+  // PDF encryption check
+  if modality == "pdf" && Pdf.needsPassword(bytes):
+      return `ERROR: Cannot read "…" (the PDF is password protected). Inform the user and ask for a copy without a password.`
+
+  if mime != declared: return { mime }      // fix the MIME type
+```
+
+When a string is returned, the media part is replaced with a plain `TextPart` error notice; when `{ mime }` is returned, the MIME is corrected (for inline `data:` URIs, rewrite the MIME in the `data:` prefix; for file items without a data URI, also rewrite `item.mime`). `replaceMedia` achieves **structural sharing** through `mapChanged`: arrays/messages with no changes keep their original object references.
+
+> Design intent: do not let "some model does not support some media" become **permanent history poison** — the original media stored in the database stays unchanged, but every request to a different model immediately degrades it into text the model can understand, avoiding failure on every subsequent round.
+
+## 4. Media Budget `boundMedia` (Default Threshold + Hysteresis)
+
+After `unsupportedParts`, `model-request.ts` calls `boundMedia(messages, mediaLimits?.bounds(sessionID, model))`:
+
+```ts
+const IMAGE_BYTES_TRIGGER = 25 MiB     // start trimming when exceeded
+const IMAGE_BYTES_TARGET  = 15 MiB     // trim down to no more than this
+const AUDIO_VIDEO_TRIGGER = { bytes: 60 MiB, count: 4 }
+const AUDIO_VIDEO_TARGET  = { bytes: 30 MiB, count: 2 }
+```
+
+Core algorithm `bound(messages, matches, trigger, target)` (scans in message order, oldest to newest):
+
+```ts
+sizes = inline base64 byte sizes of all matching media (string length is the size)
+if sizes is empty: return messages
+
+cut = 0; kept = 0
+for index in 0..sizes.length-1:
+    kept += sizes[index]
+    if kept <= trigger.bytes && (index + 1 - cut) <= trigger.count ?? ∞:
+        continue
+    while kept > target.bytes || (index + 1 - cut) > target.count ?? ∞:
+        kept -= sizes[cut++]
+
+if cut == 0: return messages
+
+// replace the first cut trimmed matching media with "removal notice" text
+replaceMedia(messages, media => position < cut ? removedNote(media) : pass)
+```
+
+**The meaning of hysteresis**: trimming only starts when the retained amount exceeds `trigger`, and then trims down to `target` in one go, so as new media arrives the "cut point" moves only once every `trigger - target`, instead of shifting one slot on every request. The replacement strings are part of a stable prefix — **as long as the cut point does not move, the provider's prompt cache prefix does not move**. This is exactly the cache-friendly design applied to media.
+
+Removal notices (`removedNote`):
+
+- Image: `[This image was removed to reduce the request size and is no longer visible. Do not make claims about its contents from memory. If needed, retrieve it again with an available tool or ask the user to attach it again.]`
+- PDF / audio-video / others: `[This PDF was removed ... Do not make claims about its contents from memory. If needed, read <name> again or ask the user to attach it again.]`
+
+Note: media referenced remotely/by the platform (whose `source.type` is not `base64`/`bytes`) count as 0 bytes and do not occupy the inline budget; when `trigger.count` is unset, they are kept even if in the trimmed prefix (trimming them would not help solve the byte problem).
+
+## 5. Learned Media Limits `MediaLimit`
+
+The fixed 25 MiB / 60 MiB budgets do not necessarily match a given provider/model's actual limits (such as "at most 5 images", "payload too large"). The `MediaLimit` service **learns online** stricter caps from provider rejection results:
+
+```ts
+routeKey(resolved) = `${providerID}/${modelID}/${baseURL}`
+
+// Two scopes:
+//   - route-level (shared across sessions): count limits explicitly given by the provider that are not "per turn/message"
+//   - session-level: fallback halving, per-turn/per-message limits, payload byte limits
+
+recordCountFailure(sessionID, resolved, message, sentCounts):
+  parsed = parseMediaCountLimit(message)
+      // determine the kinds from pdf/video/audio/image keywords in the error text (if none match, all 4 kinds)
+      // use several regexes to extract numbers from "max 5 images", "at most 2 pdfs", "N > 3", etc.
+  for kind in parsed.kinds (and sentCounts[kind] > 0):
+      prev = min(routeCap, sessionCap)   // take whichever existing cap is stricter
+      if prev < sent and (max == undefined or max >= prev):
+          cap reuses prev (no halving)        // another session has already lowered the cap below this sent amount
+      else if explicit limit max and max < sent and max < prev:  cap = max
+      else if sent count <= 1:               cap = (max == 0 && prev > 0 ? 0 : undefined)
+      else:                                  cap = max(1, floor(min(sent, prev) / 2))   // halve
+      if cap is not stricter: unchanged
+      if the error message contains "per turn|per message" or has no explicit max → record at session-level; otherwise at route-level
+  return whether any cap was tightened (true → caller may retry)
+
+// turn the count cap into a window: trigger = cap; target = cap <= 1 ? cap : max(1, floor(cap * 0.75))
+// keep ~25% headroom so that subsequent rounds keep the prompt cache as stable as possible
+
+recordPayloadFailure(sessionID, resolved, sentBytes):
+  if sentBytes <= 0: return false
+  prevTrigger = the session's existing totalBytes.trigger
+  trigger = prevTrigger == undefined ? sentBytes - 1 : min(prevTrigger - 1, sentBytes - 1)
+  if trigger < 0: return false
+  session.totalBytes = { trigger, target: floor(trigger / 2) }
+  return true
+
+clearSession(sessionID)   // clears the session-level learned values for this session after compaction completes (TrimMedia only decrements the retry count, does not clear learned values)
+```
+
+When **no durable output has been produced yet**, `Step.attempt` catches a `MediaLimit` or `PayloadTooLarge` error:
+
+1. Compute the current request's media statistics `measureMedia(request.messages)` (count of each type and total inline bytes);
+2. `recoverMedia`: `MediaLimit` goes to `recordCountFailure`, `PayloadTooLarge` goes to `recordPayloadFailure`;
+3. Returns `true` → `Outcome.TrimMedia` → `mediaRecoveries--` in `runStep` (initially `MAX_MEDIA_RECOVERIES = 4`) and reassembles the request to retry; the new budget will trim more old media in `boundMedia`.
+
+This learned state is **in-process memory state** (a Map from `Layer.sync`), not persisted; route-level count caps are shared across multiple sessions, while session-level caps are only cleared after compaction completes (`mediaLimits.clearSession`: on successful manual/automatic compaction, on swapping in a held summary, and in the `Outcome.Compacted` branch); `TrimMedia` only decrements the retry count and does not clear learned caps.
+
+## 6. Cooperation with Compaction
+
+Media budgeting and compaction interact at several points:
+
+- After `compaction.compact` succeeds (manual or automatic), `runner/llm.ts` calls `mediaLimits.clearSession(sessionID)`, because after history is compacted the old "sent too much" limit may be overly strict.
+- The `Outcome.Compacted` branch likewise clears learned limits.
+- The summary compaction request itself also passes through `prepare` → `boundMedia` and `unsupportedParts` (using `context.model`), so old media will not overstuff the compaction request; when `deliver` encounters `PayloadTooLarge`/`MediaLimit`, it further degrades the whole conversation into a plain-text transcript and retries (see the "Summary Compaction" chapter).
+- During compaction, `serializeToolContent` of the retained-suffix serialization `recent-text.ts` only keeps text and `[Attached mime: name]` placeholders, without media bytes; in `flattenMessage`, media is rendered as `[<mediaType> omitted]`.
+
+## 7. Constants Quick Reference
+
+| Constant | Value | Purpose |
+| --- | --- | --- |
+| `ToolOutput.MAX_LINES` | 2 000 | Maximum lines per tool result |
+| `ToolOutput.MAX_BYTES` | 50 KiB | Maximum UTF-8 bytes per tool result |
+| `ToolOutput.RETENTION` | 7 days | Retention period of full-output files written to disk |
+| `ReadTool MAX_READ_LINES` | 2 000 | Maximum lines per `read` page |
+| `ReadTool MAX_READ_BYTES` | 50 KiB | Maximum bytes per `read` page |
+| `MAX_ATTACHMENT_BYTES` | 20 MiB | Single attachment limit |
+| `IMAGE_BYTES_TRIGGER / TARGET` | 25 MiB → 15 MiB | Inline image budget |
+| `AUDIO_VIDEO_TRIGGER` | 60 MiB / 4 | Inline audio/video budget trigger |
+| `AUDIO_VIDEO_TARGET` | 30 MiB / 2 | Inline audio/video budget target |
+| `MAX_MEDIA_RECOVERIES` | 4 | Maximum media trimming retries within a single Step |
+| `TOOL_OUTPUT_MAX_CHARS` (recent text) | 1 250 | Character limit per tool output in `recent-context` |
+
+## 8. Source Index for This Chapter
+
+| Content | Location |
+| --- | --- |
+| Unified tool output truncation and disk write | `packages/core/src/tool-output.ts` |
+| Attachment ingestion and image normalization | `packages/core/src/session/prompt.ts` |
+| `unsupportedParts` / `replaceMedia` | `packages/core/src/session/model-request.ts` L148–325 |
+| `boundMedia` / `bound` / `measureMedia` | `packages/core/src/session/model-request.ts` L327–434 |
+| Learned media limits | `packages/core/src/session/media-limit.ts` |
+| Media statistics constants | `packages/core/src/session/compaction.ts` L178–184 (estimation side) |
+| Media recovery wiring | `packages/core/src/session/runner/llm.ts` L433–444, `runner/step.ts` L252–297 |
+| Tool-side pagination | `packages/core/src/tool/read-filesystem.ts`, `tool/plugin/read.ts`, `tool/plugin/grep.ts` |
+| Config | `packages/schema/src/config/media.ts`, `config/tool_output` (see `config/plugin/observers.ts`) |

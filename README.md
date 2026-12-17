@@ -2,6 +2,8 @@
 
 长期迭代的静态文档项目：用**单页交互式 HTML**（由 Markdown 源生成）按模块说明 **OpenCode 2.0+** 的架构。上下文机制只是其中一个模块，其余方面各自成视图、相互链接；所有切换都在同一个页面内完成，不跳转新文档/新标签。
 
+- **中英双语**：顶栏 `EN` / `中文` 按钮在中文与英文之间就地切换（同一份 HTML，不重新加载、不改变 hash）；英文内容在 `content/en/` 镜像维护，详见[阅读方式](#阅读方式单页路由)第 9 条与[长期维护](#长期维护)。
+
 - 唯一入口：**[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - 只覆盖 **2.0+ 架构**；1.0 及更早版本不在范围内。
 - 当前对照源码：`opencode v2.6.0`（提交 `853d4fed00`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。
@@ -31,6 +33,7 @@
 6. **路由与深链**：`#/m/context/h-…`、`#/m/context/ch-…`、`#/demo/widget-…`、`#/hub/modules` 可收藏/刷新；旧的纯锚点 `#ch-…`、`#h-…`、`#widget-…` 会自动映射到对应视图并规范化为 `#/…` 路由。
 7. **继续看**：演示组件里的「继续看」按 `continue-links.json` 多对多映射直达 `#/m/context/…` 小节，被引用小节末尾有「演示里提到」可切回 `#/demo/widget-…`。
 8. **打印**：模块视图整页打印（全部已展开）；演示视图打印前自动展开组件内折叠细节。
+9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化 6 个互动组件——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
 
 ## 构建
 
@@ -41,7 +44,9 @@ node build.mjs           # 重新生成单页 docs/index.html（全部视图 + #
 node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ```
 
-`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/`、`doc.config.json`、`site/style.css`、`site/app.js`、`continue-links.json` 后请重新构建并提交 `docs/index.html`。
+`npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/`（中文源）、`content/en/`（英文镜像）、`doc.config.json`、`site/style.css`、`site/app.js`、`continue-links.json` 后请重新构建并提交 `docs/index.html`。
+
+双语构建校验：`content/en/` 必须镜像中文的根文件与每章文件名；英文每篇的标题层级序列（`##`/`###`/`####` 的数量与顺序）必须与中文完全一致，否则构建失败；`doc.config.json` 的 `en` 必须补齐全部模块文案与 relations；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`。
 
 ## 目录结构
 
@@ -50,7 +55,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── .gitignore            # 忽略 sample/、.DS_Store、node_modules
 ├── README.md
 ├── CHANGELOG.md          # 文档自身变更记录
-├── doc.config.json       # 站点元数据 + 模块清单（id / title / tagline / relations / demo / kind）
+├── doc.config.json       # 站点元数据 + 模块清单（id / title / tagline / relations / demo / kind）+ en 英文覆盖
 ├── continue-links.json   # 演示 ↔ 上下文小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json
 ├── build.mjs             # 零依赖生成器：front matter、单页全部视图、校验
@@ -62,7 +67,8 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
 │   ├── context/          # 01-overview.md … 12-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ server/   # 各 2 章
-│   └── meta/01-maintenance.md
+│   ├── meta/01-maintenance.md
+│   └── en/               # 英文镜像：00-start.md、00-demo.md 与 8 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```
@@ -70,8 +76,9 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ## 长期维护
 
 - **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——查看 `sample/opencode` 从 `doc.config.json` 记录的 `commit` 到新版本的差异，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
-- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`）；构建器校验编号连续。
-- **新增模块**：在 `content/<id>/` 写 `01-*.md…`，并把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用）。
-- **新增互动组件**：在 `content/00-demo.md` 写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现，并在 `continue-links.json` 登记「继续看」来源。
+- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`）；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续与双语标题结构一致。
+- **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
+- **新增互动组件**：在 `content/00-demo.md` 与 `content/en/00-demo.md` 的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
+- **双语同步**：英文源与中文源在文件名、标题层级、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。
 - **Markdown 子集**：标题、段落、列表、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<slug>|<小节片段>` 深链；不支持原始 HTML。
 - **可复现构建**：生成产物不写入当前时间，`--check` 可在 CI 中防止忘记重建页面。

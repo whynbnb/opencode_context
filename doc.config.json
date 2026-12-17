@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.0.2",
+  "docVersion": "4.1.0",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",
@@ -258,5 +258,155 @@
         }
       ]
     }
-  ]
+  ],
+  "en": {
+    "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
+    "shortTitle": "OpenCode 2.x",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, server and clients — each its own view, all linked, with every switch happening inside the same page.",
+    "modules": {
+      "context": {
+        "title": "Context Management",
+        "eyebrow": "Module 01 · Context",
+        "tagline": "Re-assembling context at every step: request, projection, budget, compaction and cache.",
+        "description": "How LLM context is re-assembled from persisted history: request anatomy, message projection, step lifecycle, incremental instructions, tool output and media, measurement and budget, summary compaction, background and native compaction, cache affinity and provider adaptation. Includes 6 hands-on interactive demos.",
+        "tags": [
+          "Request assembly",
+          "Compaction",
+          "Caching",
+          "Projection"
+        ],
+        "relations": {
+          "session": "History boundaries and compaction checkpoints land in session_message; delivery and instruction epochs are persisted through event projection",
+          "tools": "Tool output is uniformly truncated before entering history; tool calls and results take part in message projection",
+          "model": "Context window caps, pricing and cache prices come from the model catalog; native compaction depends on the provider route",
+          "agent": "The Agent decides the system prompt, instructions and tool snapshot; subagents own an independent context",
+          "extend": "MCP instructions and the skill catalog are context instruction sources; plugin hooks can rewrite requests and compaction",
+          "server": "The event stream pushes usage and compaction progress; HTTP endpoints trigger manual compaction and expose usage analysis"
+        }
+      },
+      "session": {
+        "title": "Sessions & Storage",
+        "eyebrow": "Module 02 · Session & Storage",
+        "tagline": "Event sourcing, in-transaction projection, revert snapshots, background jobs and data retention.",
+        "description": "How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, background Jobs, Undo/Redo staged / clear / commit, content-addressed Blobs and KV.",
+        "tags": [
+          "Event sourcing",
+          "SQLite",
+          "Revert",
+          "Blob"
+        ],
+        "relations": {
+          "context": "Inbox delivery, revert commit and compaction landing all write tables through event projection",
+          "tools": "Tool execution emits events; truncated full output lands on disk and is retained for 7 days",
+          "server": "Server restarts recover from the job table and wake_on_restart; automation delivers prompts by session ID",
+          "extend": "The KV plugin namespace backs plugin storage; config hot reload is driven by the watcher"
+        }
+      },
+      "agent": {
+        "title": "Agents & Skills",
+        "eyebrow": "Module 03 · Agents & Skills",
+        "tagline": "Agent fields and loading, slash-command templates, SKILL.md skills and subagent orchestration.",
+        "description": "Session behavior is defined by the Agent: fields, built-in roles such as build / general / explore, default selection, config and Markdown loading; Command turns templates into input, Skill loads instructions on demand, Subagent opens an independent session and reports back asynchronously.",
+        "tags": [
+          "Agent",
+          "Commands",
+          "Skills",
+          "Subagent"
+        ],
+        "relations": {
+          "context": "The agent's system / instructions / permissions / model take effect at request assembly; subagent context is independent",
+          "tools": "agent.permissions is the base layer of the permission policy; the tool snapshot is filtered per agent",
+          "model": "agent.model is only a Model.Ref; the model resolver validates availability and authentication",
+          "extend": "agents / commands / skills config and Markdown files are hot-loaded by the config system; plugins can transform registries"
+        }
+      },
+      "tools": {
+        "title": "Tools & Permissions",
+        "eyebrow": "Module 04 · Tools & Permissions",
+        "tagline": "Tool registration and snapshots, shell parsing, permission rules, approval flow and secret protection.",
+        "description": "What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing, rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies.",
+        "tags": [
+          "Tools",
+          "Shell",
+          "Permissions",
+          "Security"
+        ],
+        "relations": {
+          "context": "Tool results are the bulk of history; they enter the request only after uniform truncation and the media budget",
+          "agent": "The permission policy layers agent and session rules; subagent and skill are tools too",
+          "extend": "Managed/config policies constrain tools and plugins; Formatter runs after file writes",
+          "model": "Model policy decides whether to expose patch or edit/write, and affects the Code Mode tool catalog"
+        }
+      },
+      "model": {
+        "title": "Models & Providers",
+        "eyebrow": "Module 05 · Models & Providers",
+        "tagline": "Provider packages, the models.dev catalog, credential sign-in, model variants and the AI request channel.",
+        "description": "From Model.Ref to a real model call: Provider packages and built-in plugins, merging the models.dev model catalog, credentials/OAuth/identity, variant overlays, @opencode/ai protocol adaptation, error classification and retry strategy.",
+        "tags": [
+          "Provider",
+          "Model catalog",
+          "Credentials",
+          "Retry"
+        ],
+        "relations": {
+          "context": "limit.context and prices are inputs to window budget and billing; cache policy affects prefix reuse",
+          "extend": "providers config and built-in provider plugins together make up the model catalog",
+          "agent": "agent.model and request overrides are merged into the request at resolution time",
+          "server": "Model and Provider lists are exposed through the HTTP API; credentials live in the credential table"
+        }
+      },
+      "extend": {
+        "title": "Config & Extensions",
+        "eyebrow": "Module 06 · Config & Extensions",
+        "tagline": "Layered config and hot reload, flags, plugin hook domains and the MCP connection lifecycle.",
+        "description": "How OpenCode is configured and extended: config discovery and override order, JSONC variable substitution, normalization and migration, hot reload, experimental flags; plugin sources and hook domains, built-in plugins; MCP local/remote, protocol negotiation, shared connection pool, state machine and tool/instruction injection.",
+        "tags": [
+          "Config",
+          "Flags",
+          "Plugins",
+          "MCP"
+        ],
+        "relations": {
+          "context": "MCP instructions and the skill catalog enter context as instruction sources; plugin hooks can rewrite requests and compaction",
+          "tools": "MCP tools register into the tool table; policies constrain tools, MCP, skills and plugins",
+          "agent": "Markdown agent / command / skill files are discovered from config directories and hot-loaded",
+          "server": "Config and plugin hot updates reach clients through the HTTP API and event stream"
+        }
+      },
+      "server": {
+        "title": "Server & Clients",
+        "eyebrow": "Module 07 · Server & Clients",
+        "tagline": "HTTP API, OpenAPI generation, SSE event stream, CLI/TUI/Desktop and automation.",
+        "description": "The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; CLI, TUI, Rust/Rune Desktop, remote machines, persistent terminals, worktrees and automation.",
+        "tags": [
+          "Server",
+          "SSE",
+          "SDK",
+          "Automation",
+          "Desktop"
+        ],
+        "relations": {
+          "context": "Sessions and compaction are triggered through the HTTP API; the event stream pushes usage and status",
+          "session": "The server graph owns the database, Jobs and restart-recovery services",
+          "tools": "Remote machines and persistent terminals extend the environments tools can operate on",
+          "model": "Provider lists, the model catalog and credential endpoints are served by the server"
+        }
+      },
+      "meta": {
+        "title": "Docs Maintenance",
+        "eyebrow": "Meta · Maintenance",
+        "tagline": "Repository layout, generator validation, adding modules/chapters/widgets and keeping in sync with the source.",
+        "description": "This documentation's own maintenance manual: multi-module repository layout, single-page routing, build validation, content model, cross-module open: links, Continue-reading mappings, interactive widget conventions and the source upgrade sync checklist.",
+        "tags": [
+          "Maintenance",
+          "Build",
+          "Contributing"
+        ],
+        "relations": {
+          "context": "Interactive demos, Continue-reading mappings and single-page routing rules are explained centrally in the maintenance guide"
+        }
+      }
+    }
+  }
 }
