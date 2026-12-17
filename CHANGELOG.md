@@ -4,6 +4,16 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.0.0] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **changed**:
+  - 整体改为**单页面应用**：全部视图（hub、上下文演示、8 个模块）与 `#doc-data` 都生成进唯一的 `docs/index.html`，不再产出 `demo.html` / `<module>.html`，也不再用命名窗口或 `target` 打开新标签/新文档。
+  - 新增 hash 路由：`#/hub`、`#/demo`、`#/m/<module>`、`#/split`，锚点写作 `#/m/context/ch-…` / `h-…`、`#/demo/widget-…` 等；旧的纯锚点（`#ch-…`、`#h-…`、`#widget-…` 等）自动映射到所在视图并规范化为新路由。
+  - 「并排阅读」改为同页 `#/split` 左右分栏：左栏上下文演示、右栏上下文机制章节，各自独立滚动并可分别记忆位置；点「继续看」/「演示里提到」只在对应分栏内定位；窄屏自动改为上下分栏。
+  - 滚动位置记忆按视图保存在 `sessionStorage`（hub / demo / module-<id>；并排时为 demo 与 module-context 两个滚动容器）；搜索与难度筛选只作用于当前视图，并排时禁用搜索。
+  - 生成器的 `open:` 链接、演示卡片、继续看与反向链接全部输出单页路由；`build.mjs --check` 只校验 `docs/index.html`；维护指南、README、首页/演示文案同步更新；文档版本升至 4.0.0。
+
 ## [3.0.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

@@ -7,7 +7,7 @@ questions:
   - 如何更新这份文档？
   - 如何新增一个模块、章节或交互组件？
   - 源码升级后要核对哪些符号与常量？
-  - 跨模块链接、窗口复用与滚动记忆是怎么实现的？
+  - 跨模块链接、单页路由与滚动记忆是怎么实现的？
 ---
 # 文档维护指南（长期迭代）
 
@@ -23,10 +23,10 @@ questions:
 ├── doc.config.json           # 站点元数据 + 模块清单（title / tagline / relations / kind / demo …）
 ├── continue-links.json       # 演示 ↔ 上下文小节的多对多「继续看」映射（构建期解析校验）
 ├── package.json              # scripts: build / check
-├── build.mjs                 # 零依赖生成器（Markdown → docs/*.html）
+├── build.mjs                 # 零依赖生成器（Markdown → 单页 docs/index.html）
 ├── site/
-│   ├── style.css             # 浅色/深色主题、首页、模块页、演示页、6 个互动组件、打印
-│   └── app.js                # 页面级逻辑（命名窗口 / 位置记忆 / 搜索筛选 / 深链）+ 6 个互动组件
+│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、6 个互动组件、打印
+│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 + 6 个互动组件
 ├── content/
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示页（layout: demo，含 :::widget 指令）
@@ -39,32 +39,35 @@ questions:
 │   ├── server/               # 模块：服务与客户端
 │   └── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
 └── docs/
-    ├── index.html            # 模块首页（所有页面共用样式/脚本与 #doc-data）
-    ├── demo.html             # 上下文机制互动演示页
-    ├── context.html … server.html   # 7 个技术模块页（章节全部展开）
-    └── meta.html             # 文档维护页
+    └── index.html            # 单页应用：全部视图（hub / demo / 8 个模块）与 #doc-data 都在这一份 HTML 里
 ```
 
-## 2. 页面模型与阅读流
+## 2. 单页模型与路由
 
-1. **首页 `docs/index.html`**：模块卡片网格（技术模块 + meta 维护入口）、模块关系表、上下文演示入口；搜索框过滤模块卡片。
-2. **模块页 `docs/<module>.html`**：左侧粘性章节目录（`[data-toc-chapter]` 随滚动高亮）、右侧全部章节**直接展开**（章节头 → 导语 → 本章回答 → `##` 小节 →「演示里提到」反向链接），带难度筛选与搜索。
-3. **演示页 `docs/demo.html`**（属于 `context` 模块）：4 句要点、6 个互动组件、按问题入口（只取 context 模块章节的问题）与 context 章节卡片目录。
-4. **命名窗口**：每个页面有稳定的 `window.name`，跨页链接带同一个 `target`，因此重复点击复用同一个标签/窗口：
-   - `index.html` → `opencode-doc-hub`
-   - `demo.html` → `opencode-doc-demo`
-   - `<module>.html` → `opencode-doc-module-<module>`
-   跨页链接**不能加 `rel="noopener"`**（会切断命名窗口查找并导致每次新开标签）。
-5. **滚动位置记忆**：`app.js` 按 `body[data-page]` 与 `body[data-module]` 生成 `sessionStorage["opencode-context-doc-scroll:<hub|demo|module-id>"]`，滚动时写入、无 hash 启动时在组件初始化后即时恢复；带 hash 的深链优先定位。
-6. 顶部固定栏（品牌、导航、搜索 `/` 聚焦、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开 `<details>`（演示页组件内部仍可能有折叠细节）。
+整个站点只有一个 HTML 文档，所有视图静态渲染在 `docs/index.html` 的 `<section class="spa-view">` 中，由 `site/app.js` 按 hash 路由切换显示，**不打开新标签/新文档**：
+
+| hash 路由 | 视图 | 说明 |
+| --- | --- | --- |
+| `#/hub`（或空 hash） | `hub` | 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
+| `#/demo` | `demo` | 上下文互动演示：4 句要点、6 个互动组件、按问题入口、context 章节卡片目录 |
+| `#/m/<module>` | `module` | 左侧粘性目录 + 全部章节直接展开；带难度筛选与搜索 |
+| `#/split` | `split` | 同页左右并排阅读：左 `demo`、右 `module-context`，各自独立滚动 |
+
+- 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/hub/modules`。
+- **旧式纯锚点兼容**：`#ch-…`、`#h-…`、`#widget-…`、`#chapters`、`#modules` 等不带 `/` 的 hash 会按"元素属于哪个 `.spa-view`"映射到对应视图与锚点，并 `replaceState` 成规范路由。
+- **导航**：全局点击拦截 `a[href^="#"]` → `history.pushState` + `applyRoute()`；`popstate` / `hashchange` 处理浏览器前进后退与手动改 hash。同视图切换锚点平滑滚动（距离超过 2.5 个视口高度时改为即时定位），切换视图/深链一律即时定位。
+- **视图状态**：`body[data-page]` 取 `hub` / `demo` / `module` / `split`，模块视图带 `body[data-module]`；只有当前视图的 `.spa-view` 不带 `hidden`。
+- **滚动位置记忆**：`sessionStorage["opencode-context-doc-scroll:<key>"]`，key 为 `hub`、`demo`、`module-<id>`（并排时是 `demo` 与 `module-context` 两个滚动容器）；离开视图前保存，回到无锚点的视图时恢复；并排的两栏刷新后各自恢复 `scrollTop`。
+- **并排阅读**：演示页 `#side-by-side-btn` 与上下文模块页的「并排阅读」链接都导航到 `#/split`；`body[data-page="split"]` 时 `.spa-main` 变成两列 grid，两个 `.spa-view` 成为独立滚动容器；在并排中点左侧「继续看」只在右栏定位，点右栏「演示里提到」只在左栏定位，不改变路由；`#exit-split-btn` 回到 `#/demo`。窄屏（≤820px）自动改为上下两行。
+- 顶部固定栏（品牌、导航高亮、搜索 `/` 聚焦、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下搜索框禁用、进度条/回到顶部/难度筛选隐藏。
 
 ## 3. 构建与预览
 
 ```bash
-# 重新生成全部页面（零依赖，需要 Node 18+）
+# 重新生成单页 docs/index.html（零依赖，需要 Node 18+）
 node build.mjs          # 或 npm run build
 
-# 校验所有生成产物是否与内容同步（CI 可用）
+# 校验 docs/index.html 是否与内容同步（CI 可用）
 node build.mjs --check
 ```
 
@@ -72,6 +75,7 @@ node build.mjs --check
 
 - 根目录只允许 `00-start.md`（`layout: landing`，恰有一个）与 `00-demo.md`（`layout: demo`，恰有一个）；其他内容必须放在 `doc.config.json` 的 `modules[].id` 对应目录中；
 - 每个模块目录至少一章，文件匹配 `NN-name.md` 且编号从 `01` 连续；章节 slug 全局唯一（`context` 模块保留 `<NN-name>` 旧 slug 以兼容既有锚点，其余模块为 `<module>-<NN-name>`）；
+- 全部视图（hub、demo、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `demo`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
 - `:::widget <name>` 只能出现在 `layout: demo` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
@@ -97,7 +101,7 @@ node build.mjs --check
       ]
     }
     // … meta 模块加 "kind": "meta"
-    // context 模块加 "demo": "demo.html"
+    // context 模块加 "demo": "demo.html"（仅作为"有演示视图"的标记）
   ]
 }
 ```
@@ -134,21 +138,21 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 ### 4.5 链接、深链与 `open:` 语法
 
-- **同页锚点**：点击 `#ch-…` / `#h-…` / `#widget-…` 由全局逻辑接管——若目标被筛选隐藏先清空筛选，逐层打开祖先 `<details>`，再滚动；点击平滑滚动，首屏 / 跨页深链即时定位（`behavior: "instant"`）；
-- **跨页链接**：Markdown 里直接写相对路径即可（`demo.html`、`session.html#ch-…`、`index.html#modules`），`inline()` 会按目标页自动加 `target`；`open:` 语法由构建期解析并跨模块定位：
+- **视图内锚点**：`revealId()` 处理 `#ch-…` / `#h-…` / `#widget-…`——若目标被筛选隐藏先清空筛选，逐层打开祖先 `<details>`，再滚动；点击平滑滚动（超长距离即时），切换视图与深链即时定位（`behavior: "instant"`）；
+- **路由链接**：生成器用 `routeHub(anchor)` / `routeDemo(anchor)` / `routeModule(module, anchor)` 输出 `#/hub/…`、`#/demo/…`、`#/m/<module>/…`；所有内部链接都没有 `target`，由 SPA 点击拦截在当前页切换。Markdown 正文不需要手写路由，`open:` 语法由构建期解析并跨模块定位：
 
 ```markdown
-[看看触发条件](open:08-compaction-summary|触发与总控)        # 同模块 → 同页 #h-…
-[查看会话表](open:session-01-event-store|投影后的会话表)     # 跨模块 → session.html#h-…
-[工具有哪些](open:tools-01-tool-registry)                 # 整章 → tools.html#ch-tools-01-tool-registry
+[看看触发条件](open:08-compaction-summary|触发与总控)        # → #/m/context/h-…
+[查看会话表](open:session-01-event-store|投影后的会话表)     # → #/m/session/h-…
+[工具有哪些](open:tools-01-tool-registry)                 # → #/m/tools/ch-tools-01-tool-registry
 ```
 
-  `open:<slug>` 解析为 `ch-<slug>`；`open:<slug>|<小节标题片段>` 在该章 `toc` 中按包含匹配找锚点（找不到构建失败）。同模块解析为 `#…`，跨模块解析为 `<module>.html#…`；首页 landing 中的 `open:` 一律解析为模块页 URL。
+  `open:<slug>` 解析为 `ch-<slug>`；`open:<slug>|<小节标题片段>` 在该章 `toc` 中按包含匹配找锚点（找不到构建失败）；无论同模块还是跨模块都解析为 `#/m/<module>/<anchor>`，由 SPA 路由切换/滚动。
 
 ### 4.6 「继续看」与反向链接（`continue-links.json`）
 
-- 演示页组件里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为 context 章节 + 可选小节片段；构建器解析成 `context.html#…` + `target="opencode-doc-module-context"`，写入 `#doc-data.continueLinks`；
-- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（「演示里提到」），链接到 `demo.html#widget-<widget>` + `target="opencode-doc-demo"`；
+- 演示组件里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为 context 章节 + 可选小节片段；构建器解析成 `#/m/context/<anchor>`，写入 `#doc-data.continueLinks`；
+- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（「演示里提到」），链接到 `#/demo/widget-<widget>`；
 - 新增演示细节时：在 `continue-links.json` 增加来源/目标，组件里调用 `continueHtml("<widget>.<name>")`；
 - 校验：未知章节/小节、空 `targets`、重复目标、非法来源 id 均导致构建失败。
 
@@ -179,19 +183,19 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 6. 组件数值/公式若是对源码的**教学简化**，必须与正文常量一致并在界面标注；
 7. 在 `continue-links.json` 注册需要的来源，组件中用 `continueHtml("<widget>.<name>")` 插入。
 
-页面级逻辑（`site/app.js` 顶部，所有页面共用）：
+页面级逻辑（`site/app.js` 顶部，所有视图共用）：
 
-- 通过 `body[data-page]`（`hub` / `demo` / `module`）与 `body[data-module]` 区分页面；启动时把 `window.name` 设为对应命名窗口（见 §2）；
-- 搜索与筛选：首页按 `docData.modules[].searchText` 过滤模块卡片；演示页过滤 context 章节卡片；模块页过滤章节文章与目录项；`/` 聚焦搜索，回车打开/定位第一个结果；
-- 深链：`revealId()` 处理 `#top` / `#…-top` / 任意元素 id；点击跨页链接不拦截（由浏览器按 `target` 打开/复用窗口），同页锚点走 `pushState` + 平滑滚动；
-- 滚动位置记忆：无 hash 启动时在组件初始化后恢复，并做一次 90ms 后的二次校正；
-- 演示页 `#side-by-side-btn` 读取 `#doc-data.page.sideBySide`（`{ href: "context.html", target: "opencode-doc-module-context" }`）用 `window.open(..., "popup=yes,width=…,left=…")` 在屏幕右侧打开上下文模块页。
+- 单页路由 `parseRoute(hash)` → `applyRoute(route)`：切换 `.spa-view` 的 `hidden`、`body[data-page]` 与顶部导航高亮，更新搜索框占位符（并排时禁用）；
+- 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
+- 深链：`revealId()` 处理视图内任意元素 id；切换视图/深链即时定位，同视图锚点平滑滚动（超长距离即时）；
+- 滚动位置记忆：离开视图前保存 `window.scrollY`（并排时为各 `.spa-view` 的 `scrollTop`）；进入无锚点视图时恢复并做一次 rAF 二次校正；
+- 并排：`#side-by-side-btn` / `#split-from-context` 导航到 `#/split`；`#exit-split-btn` 回到 `#/demo`；并排中的左侧/右侧锚点点击由 `revealInSplitPane()` 在对应栏内定位，不切换视图。
 
 ## 6. 新增模块 / 章节
 
 1. 在 `content/` 下创建目录（目录名 = 模块 id），写 `01-xxx.md`、`02-xxx.md`…（每章带 front matter 与 `# 标题`）；
 2. 在 `doc.config.json` 的 `modules` 中加入该模块（并考虑在其它模块的 `relations` 里互相引用）；
-3. 运行 `node build.mjs`，生成 `docs/<id>.html`；更新 `README.md`、`CHANGELOG.md` 并提升 `docVersion`；
+3. 运行 `node build.mjs`，在单页 `docs/index.html` 中生成该模块的视图；更新 `README.md`、`CHANGELOG.md` 并提升 `docVersion`；
 4. 若新模块需要互动演示，先在生成器里支持更多 `layout`/widget 约定，不要直接把组件塞进章节页。
 
 ## 7. 源码更新后的同步流程
@@ -225,4 +229,4 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 - **伪代码**：用 ` ```ts ` / ` ```text ` 围栏块；重在控制流与不变量，变量名尽量与源码一致。
 - **引用源码**：写仓库相对路径（如 `packages/core/src/session/compaction.ts`），必要时附函数名；行号会随版本漂移，优先保证路径与符号正确。
 - **常量、错误文案、事件名、标签名**用行内代码精确引用；设计意图引用源码注释时说明是注释观点。
-- **不要**在正文里堆与上一节重复的背景；演示与章节的互链统一走 `continue-links.json`（演示→小节）与 `open:`（正文内联）。
+- **不要**在正文里堆与上一节重复的背景；演示与章节的互链统一走 `continue-links.json`（演示→小节）与 `open:`（正文内联）；所有链接都在单页内跳转，不写 `target` 或相对页面路径。

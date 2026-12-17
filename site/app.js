@@ -1,8 +1,10 @@
-/* OpenCode 2.x context documentation — progressive-disclosure UI + interactive widgets. No dependencies. */
+/* OpenCode 2.x architecture docs — single-page app router, per-view scroll memory + interactive widgets. No dependencies. */
 ;(() => {
   const doc = document
   const html = doc.documentElement
   const THEME_KEY = "opencode-context-doc-theme"
+  const SCROLL_PREFIX = "opencode-context-doc-scroll:"
+  const ROUTE_SPLIT = "#/split"
   const $ = (sel, root = doc) => root.querySelector(sel)
   const $$ = (sel, root = doc) => Array.from(root.querySelectorAll(sel))
   const esc = (value) =>
@@ -14,49 +16,92 @@
     if (v >= 1000) return (v / 1000).toFixed(v % 1000 === 0 ? 0 : 1) + "k"
     return String(v)
   }
+
   const lvClass = (level) => (level === "入门" ? "beginner" : level === "深入" ? "deep" : "advanced")
 
-  let docData = { chapters: [], modules: [], page: {} }
+  let docData = { chapters: [], modules: [], continueLinks: {} }
   const dataEl = doc.getElementById("doc-data")
   if (dataEl) {
     try {
       docData = JSON.parse(dataEl.textContent || "{}")
     } catch {
-      docData = { chapters: [], modules: [], page: {} }
+      docData = { chapters: [], modules: [], continueLinks: {} }
     }
   }
 
-  // ── page identity + scroll position memory ───────────────────────────────
-  const DATA_PAGES = ["hub", "demo", "module"]
-  const pageKind = DATA_PAGES.includes(doc.body?.dataset.page) ? doc.body.dataset.page : "hub"
-  const moduleId = doc.body?.dataset.module || docData.page?.module || ""
-  const scrollKind = pageKind === "module" ? moduleId || "module" : pageKind
-  const pageWindowName =
-    pageKind === "hub" ? "opencode-doc-hub" : pageKind === "demo" ? "opencode-doc-demo" : "opencode-doc-module-" + moduleId
+  // ── SPA router state + per-view scroll position memory ───────────────────
+  const views = $$(".spa-view")
+  const viewBy = (kind, module) =>
+    views.find((view) => view.dataset.view === kind && (kind !== "module" || view.dataset.module === module))
+  const visibleViews = () => views.filter((view) => !view.hidden)
+  const splitBar = doc.getElementById("split-bar")
+  const progress = doc.getElementById("reading-progress")
+  const backToTop = doc.getElementById("back-to-top")
+  const searchInput = doc.getElementById("chapter-search")
+  let pageKind = "hub"
+  let moduleId = ""
+  let activeView = null
+  let currentRoute = { view: null, moduleId: "", anchor: "" }
+  let lastAppliedHash = null
+  let lastSavedScroll = -1
   try {
-    window.name = pageWindowName
-  } catch {
-    /* ignore */
-  }
-  const SCROLL_KEY = "opencode-context-doc-scroll:" + scrollKind
-  let savedScroll = 0
-  try {
-    savedScroll = Number(sessionStorage.getItem(SCROLL_KEY) || 0)
     if ("scrollRestoration" in history) history.scrollRestoration = "manual"
   } catch {
     /* ignore */
   }
-  let syncActiveToc = () => {}
-  let lastSavedScroll = -1
-  const saveScrollPosition = () => {
-    const y = Math.round(window.scrollY || html.scrollTop || 0)
-    if (y === lastSavedScroll) return
-    lastSavedScroll = y
+  const scrollKeyOf = (view) => SCROLL_PREFIX + (view?.dataset.scroll || "hub")
+  const readScroll = (view) => {
+    if (!view) return 0
     try {
-      sessionStorage.setItem(SCROLL_KEY, String(y))
+      return Number(sessionStorage.getItem(scrollKeyOf(view)) || 0)
+    } catch {
+      return 0
+    }
+  }
+  const writeScroll = (view, y) => {
+    if (!view) return
+    try {
+      sessionStorage.setItem(scrollKeyOf(view), String(Math.round(y)))
     } catch {
       /* ignore */
     }
+  }
+
+  const routeHref = (route) => {
+    const anchor = route.anchor ? "/" + route.anchor : ""
+    if (route.view === "split") return ROUTE_SPLIT
+    if (route.view === "demo") return "#/demo" + anchor
+    if (route.view === "module") return "#/m/" + route.moduleId + anchor
+    return "#/hub" + anchor
+  }
+
+  const parseRoute = (hash) => {
+    let raw = (hash || "").replace(/^#/, "")
+    try {
+      raw = decodeURIComponent(raw)
+    } catch {
+      /* ignore */
+    }
+    if (!raw || raw === "/" || raw === "hub") return { view: "hub", moduleId: "", anchor: "" }
+    if (raw.startsWith("/")) {
+      const parts = raw.slice(1).split("/")
+      if (parts[0] === "split") return { view: "split", moduleId: "", anchor: "" }
+      if (parts[0] === "hub") return { view: "hub", moduleId: "", anchor: parts.slice(1).join("/") || "" }
+      if (parts[0] === "demo") return { view: "demo", moduleId: "", anchor: parts.slice(1).join("/") || "" }
+      if (parts[0] === "m" && parts[1])
+        return { view: "module", moduleId: parts[1], anchor: parts.slice(2).join("/") || "" }
+      return { view: "hub", moduleId: "", anchor: "" }
+    }
+    // Legacy plain anchors (#ch-…, #h-…, #widget-…, #modules, #chapters …) map to the view that owns the element.
+    if (raw === "top" || raw === "module-top" || raw === "chapters-top") return { view: "hub", moduleId: "", anchor: "" }
+    const el = doc.getElementById(raw)
+    const owner = el?.closest?.(".spa-view")
+    if (owner) {
+      if (owner.dataset.view === "module")
+        return { view: "module", moduleId: owner.dataset.module || "", anchor: raw }
+      return { view: owner.dataset.view, moduleId: "", anchor: raw }
+    }
+    return { view: "hub", moduleId: "", anchor: "" }
   }
 
   // ── "继续看" links (many-to-many, resolved by build.mjs) ──────────────────
@@ -66,7 +111,7 @@
     const chips = entry.links
       .map(
         (link) =>
-          `<a class="continue-link" href="${esc(link.href)}" target="${esc(link.target || "opencode-doc-module-context")}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
+          `<a class="continue-link" href="${esc(link.href)}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
           `<span class="cl-num">${esc(link.chapterNum)}</span>` +
           `<span class="cl-text">${esc(link.label)}</span>` +
           `<span class="cl-arrow" aria-hidden="true">→</span>` +
@@ -159,37 +204,11 @@
     }, 1600)
   })
 
-  // ── scroll progress + back to top + scroll memory ────────────────────────
-  const progress = doc.getElementById("reading-progress")
-  const backToTop = doc.getElementById("back-to-top")
-  let scrollTicking = false
-  const onScroll = () => {
-    if (scrollTicking) return
-    scrollTicking = true
-    window.requestAnimationFrame(() => {
-      scrollTicking = false
-      const scrollTop = window.scrollY || html.scrollTop
-      const max = html.scrollHeight - window.innerHeight
-      const ratio = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
-      if (progress) progress.style.width = (ratio * 100).toFixed(2) + "%"
-      backToTop?.classList.toggle("visible", scrollTop > 640)
-      saveScrollPosition()
-      syncActiveToc()
-    })
-  }
-  window.addEventListener("scroll", onScroll, { passive: true })
-  backToTop?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }))
-  onScroll()
-
-  // ── module cards / chapter cards / module chapter filters ────────────────
-  const cards = $$("[data-card]")
-  const chapterDocs = $$("[data-chapter-doc]")
-  const tocLinks = $$("[data-toc-chapter]")
+  // ── search / filter state (scoped to the active view) ────────────────────
   const chapterBySlug = new Map((docData.chapters ?? []).map((chapter) => [chapter.slug, chapter]))
   const moduleById = new Map((docData.modules ?? []).map((item) => [item.id, item]))
-  const searchInput = doc.getElementById("chapter-search")
-  const searchEmpty = doc.getElementById("search-empty")
   const levelButtons = $$("[data-level-filter]")
+  const topnavLinks = $$(".topnav a[data-nav]")
   let activeLevel = "all"
   let searchQuery = ""
   let searchScrolled = false
@@ -213,50 +232,71 @@
   const moduleSearchText = (id) => moduleById.get(id)?.searchText ?? id
 
   const applyFilters = () => {
+    if (!activeView || pageKind === "split") return 0
     let visible = 0
-    const items = pageKind === "module" ? chapterDocs : cards
+    const isModule = pageKind === "module"
+    const isHub = pageKind === "hub"
+    const items = isModule ? $$("[data-chapter-doc]", activeView) : $$("[data-card]", activeView)
     for (const el of items) {
-      const key = pageKind === "module" ? el.dataset.chapterDoc : el.dataset.card
+      const key = isModule ? el.dataset.chapterDoc : el.dataset.card
       const levelOk = activeLevel === "all" || !el.dataset.level || el.dataset.level === activeLevel
       const queryOk =
-        !searchQuery || (pageKind === "hub" ? moduleSearchText(key) : chapterSearchText(key)).includes(searchQuery)
+        !searchQuery || (isHub ? moduleSearchText(key) : chapterSearchText(key)).includes(searchQuery)
       const show = levelOk && queryOk
       el.classList.toggle("hidden-by-filter", !show)
       if (show) visible++
     }
-    for (const link of tocLinks) {
+    const localToc = $$("[data-toc-chapter]", activeView)
+    for (const link of localToc) {
       const levelOk = activeLevel === "all" || link.dataset.level === activeLevel
       const queryOk = !searchQuery || chapterSearchText(link.dataset.tocChapter).includes(searchQuery)
       link.classList.toggle("hidden-by-filter", !(levelOk && queryOk))
     }
-    if (searchEmpty) searchEmpty.hidden = visible > 0
+    const empty = $(".search-empty", activeView)
+    if (empty) empty.hidden = visible > 0
     return visible
   }
 
-  const setLevelFilter = (level) => {
+  const setLevelFilter = (level, view = activeView) => {
     activeLevel = level
-    for (const button of levelButtons) {
+    if (!view) return
+    for (const button of $$("[data-level-filter]", view)) {
       button.classList.toggle("active", button.dataset.levelFilter === level)
     }
   }
   for (const button of levelButtons) {
     button.addEventListener("click", () => {
-      setLevelFilter(button.dataset.levelFilter || "all")
+      const view = button.closest(".spa-view")
+      if (!view || view !== activeView || pageKind === "split") return
+      setLevelFilter(button.dataset.levelFilter || "all", view)
       applyFilters()
     })
   }
 
-  const clearFilters = () => {
+  const resetFilters = () => {
     if (searchInput) searchInput.value = ""
     searchQuery = ""
-    setLevelFilter("all")
+    searchScrolled = false
+    activeLevel = "all"
+    for (const el of $$(".hidden-by-filter")) el.classList.remove("hidden-by-filter")
+    for (const button of levelButtons) button.classList.toggle("active", button.dataset.levelFilter === "all")
+    for (const empty of $$(".search-empty")) empty.hidden = true
+  }
+  const clearFilters = () => {
+    resetFilters()
     applyFilters()
   }
 
+  let syncActiveToc = () => {}
   syncActiveToc = () => {
-    if (pageKind !== "module" || chapterDocs.length === 0) return
+    if (pageKind !== "module" && pageKind !== "split") return
+    const view = pageKind === "split" ? viewBy("module", "context") : activeView
+    if (!view) return
+    const docs = $$("[data-chapter-doc]", view)
+    const links = $$("[data-toc-chapter]", view)
+    if (docs.length === 0) return
     let current = null
-    for (const chapter of chapterDocs) {
+    for (const chapter of docs) {
       if (chapter.classList.contains("hidden-by-filter")) continue
       if (chapter.getBoundingClientRect().top <= 200) current = chapter
       else {
@@ -264,44 +304,260 @@
         break
       }
     }
-    for (const link of tocLinks) {
+    for (const link of links) {
       link.classList.toggle("active", Boolean(current) && link.dataset.tocChapter === current?.dataset.chapterDoc)
     }
   }
 
-  doc.getElementById("side-by-side-btn")?.addEventListener("click", () => {
-    const side = docData.page?.sideBySide || {
-      href: "context.html",
-      target: "opencode-doc-module-context",
+  const revealId = (id, smooth) => {
+    if (!id || id === "top" || id.endsWith("-top")) {
+      if (pageKind === "split") {
+        viewBy("module", "context")?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      } else {
+        window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      }
+      return true
     }
-    const screenW = window.screen?.availWidth || 1440
-    const screenH = window.screen?.availHeight || 900
-    const width = Math.min(920, Math.max(460, Math.round(screenW * 0.48)))
-    const height = Math.max(560, screenH)
-    const left = Math.max(0, screenW - width)
-    const features = `popup=yes,width=${width},height=${height},left=${left},top=0`
-    const opened = window.open(side.href, side.target, features)
-    if (opened) opened.focus()
-    else window.open(side.href, side.target)
+    const target = doc.getElementById(id)
+    if (!target) return false
+    if (target.closest?.(".hidden-by-filter")) clearFilters()
+    let node = target
+    while (node && node !== doc.body) {
+      if (node.tagName === "DETAILS") node.open = true
+      node = node.parentElement
+    }
+    window.requestAnimationFrame(() => {
+      // Long jumps are instant: smooth scrolling across tens of thousands of pixels is slow and can be interrupted.
+      const distance = Math.abs(target.getBoundingClientRect().top)
+      const behavior = smooth && distance <= window.innerHeight * 2.5 ? "smooth" : "instant"
+      target.scrollIntoView({ behavior, block: "start" })
+    })
+    return true
+  }
+
+  const revealInSplitPane = (scrollKey, anchor, smooth) => {
+    const view = views.find((item) => item.dataset.scroll === scrollKey)
+    if (!view) return
+    if (!anchor) {
+      view.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      return
+    }
+    if (view.contains(doc.getElementById(anchor))) revealId(anchor, smooth)
+  }
+
+  const updateScrollChrome = () => {
+    if (pageKind === "split") {
+      if (progress) progress.style.width = "0%"
+      backToTop?.classList.remove("visible")
+      return
+    }
+    const scrollTop = window.scrollY || html.scrollTop
+    const max = html.scrollHeight - window.innerHeight
+    const ratio = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
+    if (progress) progress.style.width = (ratio * 100).toFixed(2) + "%"
+    backToTop?.classList.toggle("visible", scrollTop > 640)
+  }
+
+  const saveWindowScroll = () => {
+    if (pageKind === "split" || !activeView) return
+    const y = Math.round(window.scrollY || html.scrollTop || 0)
+    if (y === lastSavedScroll) return
+    lastSavedScroll = y
+    writeScroll(activeView, y)
+  }
+
+  let scrollTicking = false
+  const onWindowScroll = () => {
+    if (scrollTicking) return
+    scrollTicking = true
+    window.requestAnimationFrame(() => {
+      scrollTicking = false
+      updateScrollChrome()
+      saveWindowScroll()
+      syncActiveToc()
+    })
+  }
+  window.addEventListener("scroll", onWindowScroll, { passive: true })
+  doc.addEventListener(
+    "scroll",
+    (event) => {
+      const target = event.target
+      if (pageKind !== "split" || !(target instanceof Element) || !target.classList.contains("spa-view")) return
+      writeScroll(target, target.scrollTop)
+      syncActiveToc()
+    },
+    true,
+  )
+  backToTop?.addEventListener("click", () => {
+    if (pageKind === "split") viewBy("module", "context")?.scrollTo({ top: 0, behavior: "smooth" })
+    else window.scrollTo({ top: 0, behavior: "smooth" })
   })
 
-  // ── search ───────────────────────────────────────────────────────────────
+  const updateViewChrome = () => {
+    const navKey =
+      pageKind === "hub" ? "hub" : pageKind === "demo" || pageKind === "split" ? "demo" : moduleId === "meta" ? "meta" : "modules"
+    for (const link of topnavLinks) {
+      const active = link.dataset.nav === navKey
+      link.classList.toggle("active", active)
+      if (active) link.setAttribute("aria-current", "page")
+      else link.removeAttribute("aria-current")
+    }
+    if (searchInput) {
+      searchInput.disabled = pageKind === "split"
+      searchInput.placeholder =
+        pageKind === "split" ? "并排阅读中…" : pageKind === "hub" ? "搜索模块 / 章节…" : "搜索章节 / 问题…"
+      if (pageKind === "split") searchInput.blur()
+    }
+    if (splitBar) splitBar.setAttribute("aria-hidden", pageKind === "split" ? "false" : "true")
+  }
+
+  const applyRoute = (inputRoute, options = {}) => {
+    let route = inputRoute
+    const smooth = options.smooth === true
+    const historyNav = options.historyNav === true
+    const prev = currentRoute
+    const same = prev.view === route.view && (route.view !== "module" || prev.moduleId === route.moduleId)
+    if (same && route.view !== "split") {
+      currentRoute = route
+      if (route.anchor) revealId(route.anchor, smooth)
+      else if (!historyNav) window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
+      return
+    }
+    // Persist the outgoing view's scroll position before hiding it.
+    if (prev.view === "split") {
+      for (const view of visibleViews()) writeScroll(view, view.scrollTop)
+    } else if (activeView) {
+      writeScroll(activeView, window.scrollY || html.scrollTop || 0)
+    }
+
+    pageKind = route.view
+    moduleId = route.view === "module" ? route.moduleId : route.view === "split" ? "context" : ""
+    let nextViews = []
+    if (route.view === "split") {
+      nextViews = [viewBy("demo"), viewBy("module", "context")].filter(Boolean)
+    } else if (route.view === "module") {
+      nextViews = [viewBy("module", route.moduleId)].filter(Boolean)
+    } else {
+      nextViews = [viewBy(route.view)].filter(Boolean)
+    }
+    if (nextViews.length === 0) {
+      route = { view: "hub", moduleId: "", anchor: "" }
+      pageKind = "hub"
+      moduleId = ""
+      nextViews = [viewBy("hub")].filter(Boolean)
+    }
+    currentRoute = route
+    for (const view of views) view.hidden = !nextViews.includes(view)
+    if (route.view === "split") for (const view of nextViews) view.hidden = false
+    activeView = nextViews[0] || null
+    doc.body.dataset.page = route.view
+    if (route.view === "module") doc.body.dataset.module = route.moduleId
+    else delete doc.body.dataset.module
+    resetFilters()
+    updateViewChrome()
+
+    if (route.view === "split") {
+      for (const view of nextViews) {
+        const y = readScroll(view)
+        view.scrollTop = y
+        lastSavedScroll = y
+      }
+      window.requestAnimationFrame(() => {
+        for (const view of nextViews) view.scrollTop = readScroll(view)
+        syncActiveToc()
+      })
+      return
+    }
+    const view = activeView
+    const saved = readScroll(view)
+    if (route.anchor) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+      window.requestAnimationFrame(() => revealId(route.anchor, false))
+    } else {
+      window.scrollTo({ top: saved, left: 0, behavior: "instant" })
+      lastSavedScroll = saved
+      window.requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - saved) > 4) window.scrollTo({ top: saved, left: 0, behavior: "instant" })
+        lastSavedScroll = Math.round(window.scrollY || html.scrollTop || 0)
+        updateScrollChrome()
+        syncActiveToc()
+      })
+    }
+  }
+
+  const navigateHref = (href, options = {}) => {
+    const route = parseRoute(href)
+    const canonical = routeHref(route)
+    lastAppliedHash = canonical
+    if (options.push !== false && window.location.hash !== canonical) {
+      try {
+        history.pushState(null, "", canonical)
+      } catch {
+        window.location.hash = canonical
+      }
+    }
+    applyRoute(route, { smooth: options.smooth === true })
+  }
+
+  // ── link interception (all in-page, no new documents/windows) ────────────
+  doc.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+    const anchor = event.target.closest?.('a[href^="#"]')
+    if (!anchor) return
+    if (anchor.target && anchor.target !== "_self") return
+    const href = anchor.getAttribute("href")
+    if (!href || href === "#") return
+    event.preventDefault()
+    if (doc.body.dataset.page === "split") {
+      const route = parseRoute(href)
+      if (route.view === "split") return
+      if (route.view === "demo") {
+        revealInSplitPane("demo", route.anchor, false)
+        return
+      }
+      if (route.view === "module" && route.moduleId === "context") {
+        revealInSplitPane("module-context", route.anchor, false)
+        return
+      }
+    }
+    navigateHref(href, { smooth: true, push: true })
+  })
+  const syncFromLocation = () => {
+    const hash = window.location.hash
+    if (hash === lastAppliedHash) return
+    lastAppliedHash = hash
+    applyRoute(parseRoute(hash), { smooth: false, historyNav: true })
+  }
+  window.addEventListener("hashchange", syncFromLocation)
+  window.addEventListener("popstate", syncFromLocation)
+
+  // ── search UI ────────────────────────────────────────────────────────────
   if (searchInput) {
-    const explorer = doc.getElementById("chapters") || doc.querySelector(".chapters-hero")
     searchInput.addEventListener("input", () => {
+      if (pageKind === "split") return
       searchQuery = searchInput.value.trim().toLowerCase()
       const visible = applyFilters()
-      if (searchQuery && !searchScrolled && explorer) {
-        const top = explorer.getBoundingClientRect().top
-        if (top > window.innerHeight * 0.65) {
-          explorer.scrollIntoView({ behavior: "smooth", block: "start" })
-          searchScrolled = true
+      if (searchQuery && !searchScrolled && activeView) {
+        const explorer =
+          pageKind === "demo"
+            ? $("#chapters", activeView)
+            : pageKind === "hub"
+              ? $("#modules", activeView)
+              : $(".chapters-hero", activeView)
+        if (explorer) {
+          const top = explorer.getBoundingClientRect().top
+          if (top > window.innerHeight * 0.65) {
+            explorer.scrollIntoView({ behavior: "smooth", block: "start" })
+            searchScrolled = true
+          }
         }
       }
       if (!searchQuery) searchScrolled = false
       void visible
     })
     searchInput.addEventListener("keydown", (event) => {
+      if (pageKind === "split") return
       if (event.key === "Escape") {
         searchInput.value = ""
         searchQuery = ""
@@ -312,14 +568,12 @@
       }
       if (event.key === "Enter") {
         event.preventDefault()
+        if (!activeView) return
         if (pageKind === "module") {
-          const first = chapterDocs.find((el) => !el.classList.contains("hidden-by-filter"))
-          if (first) {
-            history.pushState(null, "", "#" + first.id)
-            revealId(first.id, true)
-          }
+          const first = $$("[data-chapter-doc]", activeView).find((el) => !el.classList.contains("hidden-by-filter"))
+          if (first) navigateHref("#/m/" + moduleId + "/" + first.id, { smooth: true, push: true })
         } else {
-          const first = cards.find((card) => !card.classList.contains("hidden-by-filter"))
+          const first = $$("[data-card]", activeView).find((card) => !card.classList.contains("hidden-by-filter"))
           if (first) first.click()
         }
       }
@@ -332,54 +586,20 @@
     if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return
     const tag = doc.activeElement?.tagName?.toLowerCase()
     if (tag === "input" || tag === "textarea" || tag === "select" || doc.activeElement?.isContentEditable) return
-    if (searchInput && searchInput.offsetParent !== null) {
+    if (searchInput && !searchInput.disabled && searchInput.offsetParent !== null) {
       event.preventDefault()
       searchInput.focus()
       searchInput.select()
     }
   })
 
-  // ── hash navigation + jump links ─────────────────────────────────────────
-  const revealId = (id, smooth) => {
-    if (!id || id === "top" || id.endsWith("-top")) {
-      window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "instant" })
-      return true
-    }
-    const target = doc.getElementById(id)
-    if (!target) return false
-    if (target.closest?.(".hidden-by-filter")) clearFilters()
-    let node = target
-    while (node && node !== doc.body) {
-      if (node.tagName === "DETAILS") node.open = true
-      node = node.parentElement
-    }
-    window.requestAnimationFrame(() => {
-      target.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "start" })
-    })
-    return true
-  }
-
-  doc.addEventListener("click", (event) => {
-    const anchor = event.target.closest?.('a[href^="#"]')
-    if (!anchor) return
-    if (anchor.target && anchor.target !== "_self") return
-    const href = anchor.getAttribute("href")
-    if (!href || href === "#") return
-    const id = decodeURIComponent(href.slice(1))
-    if (id === "top" || id.endsWith("-top") || doc.getElementById(id)) {
-      event.preventDefault()
-      history.pushState(null, "", href)
-      revealId(id, true)
-    }
+  // ── split reading controls ───────────────────────────────────────────────
+  doc.getElementById("side-by-side-btn")?.addEventListener("click", () => {
+    navigateHref(ROUTE_SPLIT, { push: true })
   })
-  window.addEventListener("hashchange", () => {
-    const id = decodeURIComponent(window.location.hash.slice(1))
-    if (id) revealId(id, false)
+  doc.getElementById("exit-split-btn")?.addEventListener("click", () => {
+    navigateHref("#/demo", { push: true })
   })
-  if (window.location.hash.length > 1) {
-    const id = decodeURIComponent(window.location.hash.slice(1))
-    window.setTimeout(() => revealId(id, false), 60)
-  }
 
   // ── print: open every <details> first ────────────────────────────────────
   let printState = null
@@ -880,12 +1100,12 @@
     }
     const visible = 6
     container.innerHTML =
-      `<div class="widget-note">点击在上下文模块页打开对应章节 · 共 ${items.length} 个问题</div>` +
+      `<div class="widget-note">点击在当前页面打开对应章节 · 共 ${items.length} 个问题</div>` +
       `<div class="scenario-grid">` +
       items
         .map(
           (item, index) =>
-            `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="${esc(item.chapter.page || "context.html")}#ch-${esc(item.chapter.slug)}" target="${esc(item.chapter.target || "opencode-doc-module-context")}">` +
+            `<a class="scenario${index >= visible ? " hidden-more" : ""}" href="${esc(item.chapter.route || "#/m/" + (item.chapter.module || "context") + "/ch-" + item.chapter.slug)}">` +
             `<span class="scenario-q">${esc(item.question)}</span>` +
             `<span class="scenario-ch"><span class="card-num">${esc(item.chapter.num)}</span>` +
             `<span class="level-badge lv-${lvClass(item.chapter.level)}">${esc(item.chapter.level)}</span>` +
@@ -1161,28 +1381,23 @@
     render()
   }
 
-  // ── restore scroll position (no hash) after widgets have rendered ────────
-  const restoreScrollPosition = () => {
-    if (window.location.hash && window.location.hash.length > 1) return
-    if (!savedScroll || savedScroll < 1) return
-    const apply = () => window.scrollTo({ top: savedScroll, left: 0, behavior: "instant" })
-    window.requestAnimationFrame(apply)
-    window.setTimeout(() => {
-      if (Math.abs((window.scrollY || 0) - savedScroll) > 4) apply()
-      syncActiveToc()
-    }, 90)
-  }
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) restoreScrollPosition()
-  })
-
-  // ── boot widgets ─────────────────────────────────────────────────────────
+  // ── boot widgets + initial route ─────────────────────────────────────────
   initPipeline()
   initBudget()
   initCompaction()
   initPrefix()
   initSubagent()
   initScenarios()
-  restoreScrollPosition()
-  syncActiveToc()
+  const initialRaw = window.location.hash
+  const initialRoute = parseRoute(initialRaw)
+  const initialCanonical = routeHref(initialRoute)
+  if (initialRaw && !initialRaw.startsWith("#/")) {
+    try {
+      history.replaceState(null, "", initialCanonical)
+    } catch {
+      /* ignore */
+    }
+  }
+  lastAppliedHash = initialCanonical
+  applyRoute(initialRoute, { smooth: false, initial: true })
 })()

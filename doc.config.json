@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "由浅入深、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成页又互相链接。",
-  "docVersion": "3.0.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
+  "docVersion": "4.0.0",
   "updated": "2026-12-17",
   "source": {
     "name": "opencode",
@@ -18,15 +18,38 @@
       "eyebrow": "Module 01 · Context",
       "tagline": "每一步重新装配上下文：请求、投影、预算、压缩与缓存。",
       "description": "大模型上下文如何从持久化历史重新装配出来：请求解剖、消息投影、执行生命周期、指令增量、工具输出与媒体、度量预算、总结式压缩、后台与原生压缩、缓存亲和与 Provider 适配。带 6 个可动手的互动演示。",
-      "tags": ["请求装配", "压缩", "缓存", "投影"],
+      "tags": [
+        "请求装配",
+        "压缩",
+        "缓存",
+        "投影"
+      ],
       "demo": "demo.html",
       "relations": [
-        { "module": "session", "note": "历史边界与 compaction checkpoint 落在 session_message；投递与指令纪元通过事件投影持久化" },
-        { "module": "tools", "note": "工具输出统一截断后才进入历史；工具调用与结果参与消息投影" },
-        { "module": "model", "note": "上下文窗口上限、价格与缓存价来自模型目录；原生压缩取决于 provider 路由" },
-        { "module": "agent", "note": "Agent 决定系统提示、指令与工具快照；子代理拥有独立上下文" },
-        { "module": "extend", "note": "MCP 说明与技能目录是上下文指令源；插件钩子可改写请求与压缩" },
-        { "module": "server", "note": "事件流推送用量与压缩进度；HTTP 接口触发手动压缩并暴露用量分析" }
+        {
+          "module": "session",
+          "note": "历史边界与 compaction checkpoint 落在 session_message；投递与指令纪元通过事件投影持久化"
+        },
+        {
+          "module": "tools",
+          "note": "工具输出统一截断后才进入历史；工具调用与结果参与消息投影"
+        },
+        {
+          "module": "model",
+          "note": "上下文窗口上限、价格与缓存价来自模型目录；原生压缩取决于 provider 路由"
+        },
+        {
+          "module": "agent",
+          "note": "Agent 决定系统提示、指令与工具快照；子代理拥有独立上下文"
+        },
+        {
+          "module": "extend",
+          "note": "MCP 说明与技能目录是上下文指令源；插件钩子可改写请求与压缩"
+        },
+        {
+          "module": "server",
+          "note": "事件流推送用量与压缩进度；HTTP 接口触发手动压缩并暴露用量分析"
+        }
       ]
     },
     {
@@ -35,12 +58,29 @@
       "eyebrow": "Module 02 · Session & Storage",
       "tagline": "事件溯源、事务内投影、回退快照、后台任务与数据保留。",
       "description": "会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 后台任务、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV。",
-      "tags": ["事件溯源", "SQLite", "回退", "Blob"],
+      "tags": [
+        "事件溯源",
+        "SQLite",
+        "回退",
+        "Blob"
+      ],
       "relations": [
-        { "module": "context", "note": "inbox 投递、revert commit 与压缩落地都通过事件投影写表" },
-        { "module": "tools", "note": "工具执行产生事件；截断后的完整输出落盘并按 7 天保留" },
-        { "module": "server", "note": "服务重启凭 job 表与 wake_on_restart 恢复；自动化按会话 ID 投递 prompt" },
-        { "module": "extend", "note": "KV 的 plugin:<id> 命名空间供插件存储使用；配置热更新经 watcher 触发" }
+        {
+          "module": "context",
+          "note": "inbox 投递、revert commit 与压缩落地都通过事件投影写表"
+        },
+        {
+          "module": "tools",
+          "note": "工具执行产生事件；截断后的完整输出落盘并按 7 天保留"
+        },
+        {
+          "module": "server",
+          "note": "服务重启凭 job 表与 wake_on_restart 恢复；自动化按会话 ID 投递 prompt"
+        },
+        {
+          "module": "extend",
+          "note": "KV 的 plugin:<id> 命名空间供插件存储使用；配置热更新经 watcher 触发"
+        }
       ]
     },
     {
@@ -49,12 +89,29 @@
       "eyebrow": "Module 03 · Agents & Skills",
       "tagline": "Agent 字段与加载、斜杠命令模板、SKILL.md 技能与子代理编排。",
       "description": "会话的行为由 Agent 定义：字段、内置 build / general / explore 等角色、默认选择、配置与 Markdown 加载；Command 把模板变成输入，Skill 按需加载说明书，Subagent 开独立会话并异步回报。",
-      "tags": ["Agent", "Commands", "Skills", "Subagent"],
+      "tags": [
+        "Agent",
+        "Commands",
+        "Skills",
+        "Subagent"
+      ],
       "relations": [
-        { "module": "context", "note": "agent 的 system / instructions / permissions / model 在请求装配时生效；子代理上下文独立" },
-        { "module": "tools", "note": "agent.permissions 是权限策略的 base 层；工具快照按 agent 过滤" },
-        { "module": "model", "note": "agent.model 只是 Model.Ref，由模型解析器校验可用性与认证" },
-        { "module": "extend", "note": "agents / commands / skills 配置与 Markdown 文件由配置系统热加载；插件可 transform 注册表" }
+        {
+          "module": "context",
+          "note": "agent 的 system / instructions / permissions / model 在请求装配时生效；子代理上下文独立"
+        },
+        {
+          "module": "tools",
+          "note": "agent.permissions 是权限策略的 base 层；工具快照按 agent 过滤"
+        },
+        {
+          "module": "model",
+          "note": "agent.model 只是 Model.Ref，由模型解析器校验可用性与认证"
+        },
+        {
+          "module": "extend",
+          "note": "agents / commands / skills 配置与 Markdown 文件由配置系统热加载；插件可 transform 注册表"
+        }
       ]
     },
     {
@@ -63,12 +120,29 @@
       "eyebrow": "Module 04 · Tools & Permissions",
       "tagline": "工具注册与快照、Shell 解析、权限规则、审批流与密钥保护。",
       "description": "模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略。",
-      "tags": ["工具", "Shell", "权限", "安全"],
+      "tags": [
+        "工具",
+        "Shell",
+        "权限",
+        "安全"
+      ],
       "relations": [
-        { "module": "context", "note": "工具结果是历史的大头，经过统一截断与媒体预算才进入请求" },
-        { "module": "agent", "note": "权限策略由 agent 与会话规则层叠；subagent 与 skill 也是工具" },
-        { "module": "extend", "note": "托管/配置策略约束工具与插件；Formatter 在文件写入后运行" },
-        { "module": "model", "note": "模型策略决定暴露 patch 还是 edit/write，并影响 Code Mode 工具目录" }
+        {
+          "module": "context",
+          "note": "工具结果是历史的大头，经过统一截断与媒体预算才进入请求"
+        },
+        {
+          "module": "agent",
+          "note": "权限策略由 agent 与会话规则层叠；subagent 与 skill 也是工具"
+        },
+        {
+          "module": "extend",
+          "note": "托管/配置策略约束工具与插件；Formatter 在文件写入后运行"
+        },
+        {
+          "module": "model",
+          "note": "模型策略决定暴露 patch 还是 edit/write，并影响 Code Mode 工具目录"
+        }
       ]
     },
     {
@@ -77,12 +151,29 @@
       "eyebrow": "Module 05 · Models & Providers",
       "tagline": "Provider 包、models.dev 目录、凭据登录、模型变体与 AI 请求通道。",
       "description": "从 Model.Ref 到一次真实模型调用：Provider 接入包与内置插件、models.dev 模型目录合并、凭据/OAuth/身份、变体覆盖、@opencode/ai 的协议适配、错误分类与重试策略。",
-      "tags": ["Provider", "模型目录", "凭据", "重试"],
+      "tags": [
+        "Provider",
+        "模型目录",
+        "凭据",
+        "重试"
+      ],
       "relations": [
-        { "module": "context", "note": "limit.context 与价格是窗口预算和计费输入；缓存策略影响前缀复用" },
-        { "module": "extend", "note": "providers 配置与内置 provider 插件共同构成模型目录" },
-        { "module": "agent", "note": "agent.model 与 request 覆盖在解析时合并到请求" },
-        { "module": "server", "note": "模型与 Provider 列表经 HTTP API 暴露；凭据存于 credential 表" }
+        {
+          "module": "context",
+          "note": "limit.context 与价格是窗口预算和计费输入；缓存策略影响前缀复用"
+        },
+        {
+          "module": "extend",
+          "note": "providers 配置与内置 provider 插件共同构成模型目录"
+        },
+        {
+          "module": "agent",
+          "note": "agent.model 与 request 覆盖在解析时合并到请求"
+        },
+        {
+          "module": "server",
+          "note": "模型与 Provider 列表经 HTTP API 暴露；凭据存于 credential 表"
+        }
       ]
     },
     {
@@ -91,12 +182,29 @@
       "eyebrow": "Module 06 · Config & Extensions",
       "tagline": "分层配置与热重载、Flags、插件钩子域与 MCP 连接生命周期。",
       "description": "OpenCode 如何被配置和扩展：配置发现与覆盖顺序、JSONC 变量替换、归一化与迁移、热重载、实验性 Flags；插件来源与钩子域、内置插件；MCP local/remote、协议协商、共享连接池、状态机与工具/说明注入。",
-      "tags": ["配置", "Flags", "插件", "MCP"],
+      "tags": [
+        "配置",
+        "Flags",
+        "插件",
+        "MCP"
+      ],
       "relations": [
-        { "module": "context", "note": "MCP 说明与技能目录作为指令源进入上下文；插件钩子可改写请求与压缩" },
-        { "module": "tools", "note": "MCP 工具注册进工具表；policies 约束工具、MCP、技能与插件" },
-        { "module": "agent", "note": "Markdown agent / command / skill 都从配置目录发现并热加载" },
-        { "module": "server", "note": "配置与插件热更新通过 HTTP API 与事件流通知客户端" }
+        {
+          "module": "context",
+          "note": "MCP 说明与技能目录作为指令源进入上下文；插件钩子可改写请求与压缩"
+        },
+        {
+          "module": "tools",
+          "note": "MCP 工具注册进工具表；policies 约束工具、MCP、技能与插件"
+        },
+        {
+          "module": "agent",
+          "note": "Markdown agent / command / skill 都从配置目录发现并热加载"
+        },
+        {
+          "module": "server",
+          "note": "配置与插件热更新通过 HTTP API 与事件流通知客户端"
+        }
       ]
     },
     {
@@ -105,12 +213,30 @@
       "eyebrow": "Module 07 · Server & Clients",
       "tagline": "HTTP API、OpenAPI 生成、SSE 事件流、CLI/TUI/Desktop 与自动化。",
       "description": "本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；CLI、TUI、Rust/Rune Desktop、远程机器、持久终端、worktree 与自动化。",
-      "tags": ["Server", "SSE", "SDK", "自动化", "Desktop"],
+      "tags": [
+        "Server",
+        "SSE",
+        "SDK",
+        "自动化",
+        "Desktop"
+      ],
       "relations": [
-        { "module": "context", "note": "会话与压缩通过 HTTP API 触发；事件流推送用量与状态" },
-        { "module": "session", "note": "服务图持有数据库、Job 与重启恢复服务" },
-        { "module": "tools", "note": "远程机器与持久终端扩展了工具可操作的环境" },
-        { "module": "model", "note": "Provider 列表、模型目录与凭据接口由服务端提供" }
+        {
+          "module": "context",
+          "note": "会话与压缩通过 HTTP API 触发；事件流推送用量与状态"
+        },
+        {
+          "module": "session",
+          "note": "服务图持有数据库、Job 与重启恢复服务"
+        },
+        {
+          "module": "tools",
+          "note": "远程机器与持久终端扩展了工具可操作的环境"
+        },
+        {
+          "module": "model",
+          "note": "Provider 列表、模型目录与凭据接口由服务端提供"
+        }
       ]
     },
     {
@@ -120,9 +246,16 @@
       "eyebrow": "Meta · Maintenance",
       "tagline": "仓库结构、生成器校验、新增模块/章节/组件与源码同步流程。",
       "description": "这份文档自己的维护手册：多模块仓库结构、页面与命名窗口、构建校验、内容模型、跨模块 open: 链接、继续看映射、交互组件约定与源码升级同步清单。",
-      "tags": ["维护", "构建", "贡献"],
+      "tags": [
+        "维护",
+        "构建",
+        "贡献"
+      ],
       "relations": [
-        { "module": "context", "note": "互动演示、继续看映射与窗口复用规则在维护指南中统一说明" }
+        {
+          "module": "context",
+          "note": "互动演示、继续看映射与窗口复用规则在维护指南中统一说明"
+        }
       ]
     }
   ]
