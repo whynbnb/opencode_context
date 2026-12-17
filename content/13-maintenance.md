@@ -20,6 +20,7 @@ questions:
 ├── README.md                 # 项目简介与阅读方式
 ├── CHANGELOG.md              # 文档自身的变更记录
 ├── doc.config.json           # 站点元数据：标题、文档版本、对照源码版本与提交
+├── continue-links.json       # 首页演示 ↔ 深入小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → docs/index.html）
 ├── site/
@@ -57,7 +58,8 @@ node build.mjs --check  # 生成到内存并与 docs/index.html 比较
 - front matter 语法合法（`key: value`、行内数组 `[a, b]`、或缩进的 `- 列表项`）；
 - 围栏代码块成对；表格表头 / 分隔行 / 各行列数一致；
 - `:::widget <name>` 只能出现在 landing 中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
-- 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在。
+- 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
+- `continue-links.json` 的来源 id 必须形如 `<widget>.<name>`（前缀在白名单内），目标章节与小节片段必须存在，同一来源内不能重复指向同一锚点。
 
 页面特性：顶部固定栏（品牌、页内导航、章节搜索 `/` 聚焦、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开所有 `<details>`、`#ch-<slug>` / `#h-<hash>` 深链自动展开所在章节与小节（详见 §3）。
 
@@ -112,7 +114,31 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 
   `open:<章节文件名（不含 .md）>` 解析为 `#ch-<slug>`；`open:<slug>|<小节标题片段>` 在该章 `##`/`###` 标题中查找包含该片段的项并解析为对应 `#h-…` 锚点（找不到会构建失败）。首页与章节均可使用。
 
-### 3.5 Markdown 子集
+### 3.5 「继续看」链接（`continue-links.json`）
+
+首页演示里的「继续看」不写死在 `site/app.js`，而是集中声明在根目录的 `continue-links.json`，由构建器解析成小节锚点并校验：
+
+```json
+{
+  "sources": {
+    "compaction.help": {
+      "label": "压缩过程 · 预备摘要",
+      "targets": [
+        { "chapter": "09-compaction-background-native", "section": "1.1 触发", "label": "预计算何时触发" },
+        { "chapter": "08-compaction-summary", "section": "deliver", "label": "deliver 收缩重试" }
+      ]
+    }
+  }
+}
+```
+
+- **多对多**：一个来源可列多个 `targets`（同一处演示可跳多个详细小节）；多个来源可指向同一章 / 同一小节（同一小节会收到多条反向链接，不同演示的「继续看」也可指向同一处）。
+- **来源 id**：`<widget>.<name>`，前缀必须是 `WIDGETS` 中的组件名。构建器把它写入 `#doc-data` 的 `continueLinks`，`site/app.js` 用 `continueHtml("<widget>.<name>")` 渲染成 `.continue` 块（标签「继续看」+ 章节号芯片）。
+- **目标**：`chapter` 是章节文件名（不含 `.md`）；`section` 可选，用与 `open:` 相同的包含匹配在该章 `toc`（`##`/`###`/`####`）里查找，解析为 `#h-…`，省略则指向整章 `#ch-<slug>`；`label` 为芯片文字。
+- **反向链接**：构建器同时生成反向索引，把「演示里提到」小条（`.continue-from`）追加到被命中的小节末尾，链接回 `#widget-<widget>`；同一小节被多个来源提到时按来源去重全部列出。点击后走统一深链逻辑滚动到演示。
+- **校验**：未知章节 / 小节片段、空 `targets`、重复目标、非法来源 id 均导致构建失败。
+
+### 3.6 Markdown 子集
 
 支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进，允许缩进续行）、表格（支持在行内代码中写未转义的 `|`，也支持 `\|` 转义）、引用块（多个段落，可含简单列表）、围栏代码块（带语言名，`ts/js/json/sql/bash/sh` 有轻量高亮）、分隔线、行内代码/加粗/斜体/删除线/链接，以及上述 `:::widget` 与 `open:` 语法。**不支持原始 HTML**（会被转义）；不要在代码块中依赖 `:::` 行。
 
@@ -122,11 +148,11 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 
 | 组件 | 容器 | 初始化函数 | 说明 |
 | --- | --- | --- | --- |
-| 五步流水线 | `[data-widget="pipeline"]` | `initPipeline()` | `PIPELINE` 数组：每阶段含 `label/tag/title/one/points/sources/links`；面板只显示一句话与章节链接，要点与源码收在「细节与源码」折叠条里 |
-| 预算计算器 | `[data-widget="budget"]` | `initBudget()` | 复刻 `calculateCeiling` / `outputLimit` / `summaryRoom` 的简化公式；默认只显示进度条、4 个指标与一句状态，公式与 overflow 收缩档位（85% → 70% → 50% → 35%）收在「公式与 overflow 收缩」折叠条里 |
-| 压缩模拟器 | `[data-widget="compaction"]` | `initCompaction()` | 状态机模拟：发送对话（+15k）、达到动态预计算线后延迟 1.5s 生成 held 摘要、到 170k 触发点换入 / 前台 summarize、手动 `/compact`、overflow 85% 收缩；日志文案保持一行一条的短句 |
-| 前缀与撤销 | `[data-widget="prefix"]` | `initPrefix()` | 两个标签页：「前缀机制」可点 追加消息 / 改 AGENTS.md / 压缩落地，观察哪些字节可复用、哪段前缀被重写；「Undo / Redo 的影响」说明 staged / clear / commit 对消息、文件、缓存前缀的影响（细节收在折叠条里） |
-| 子代理 | `[data-widget="subagent"]` | `initSubagent()` | 父子两栏演示：派生子会话（新历史，仅继承 Location/权限）、子代理独立跑 Step（父上下文不变）、空闲回报合成 `<background-result>`、父会话压缩保留 `<subagents>` 列表；细节（权限、模型、深度、缓存亲和）收在折叠条里 |
+| 五步流水线 | `[data-widget="pipeline"]` | `initPipeline()` | `PIPELINE` 数组：每阶段含 `label/tag/title/one/points/sources`，链接由 `continueHtml("pipeline." + key)` 从注册表读取；面板只显示一句话、「继续看」与「细节与源码」折叠条 |
+| 预算计算器 | `[data-widget="budget"]` | `initBudget()` | 复刻 `calculateCeiling` / `outputLimit` / `summaryRoom` 的简化公式；默认只显示进度条、4 个指标、一句状态与「继续看」（`budget.main`），公式、overflow 说明与「继续看」（`budget.details`）收在「公式与 overflow 收缩」折叠条里 |
+| 压缩模拟器 | `[data-widget="compaction"]` | `initCompaction()` | 状态机模拟：发送对话（+15k）、达到动态预计算线后延迟 1.5s 生成 held 摘要、到 170k 触发点换入 / 前台 summarize、手动 `/compact`、overflow 85% 收缩；日志文案保持一行一条的短句；底部「继续看」（`compaction.main`）与「预备摘要」折叠条里的「继续看」（`compaction.help`） |
+| 前缀与撤销 | `[data-widget="prefix"]` | `initPrefix()` | 两个标签页：「前缀机制」可点 追加消息 / 改 AGENTS.md / 压缩落地，观察哪些字节可复用、哪段前缀被重写；「Undo / Redo 的影响」说明 staged / clear / commit 对消息、文件、缓存前缀的影响（细节收在折叠条里）；各面板与折叠条分别有 `prefix.prefix` / `prefix.rewrite` / `prefix.undo` / `prefix.undo-more` 的「继续看」 |
+| 子代理 | `[data-widget="subagent"]` | `initSubagent()` | 父子两栏演示：派生子会话（新历史，仅继承 Location/权限）、子代理独立跑 Step（父上下文不变）、空闲回报合成 `<background-result>`、父会话压缩保留 `<subagents>` 列表；细节（权限、模型、深度、缓存亲和）收在折叠条里；主面板与细节条分别有 `subagent.main` / `subagent.details` 的「继续看」 |
 | 按问题进入 | `[data-widget="scenarios"]` | `initScenarios()` | 从 `#doc-data` 里各章 `questions` 生成按钮，默认只显示前 6 个，可展开全部；点击调用 `openChapter(slug)` |
 
 新增组件步骤：
@@ -135,7 +161,8 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 2. 在 `content/00-start.md` 合适位置写一行 `:::widget <name>`；
 3. 在 `site/app.js` 添加 `init<Name>()` 并在文件末尾 `boot widgets` 处调用（函数内部先检查容器是否存在，便于章节页/其他页面复用）；组件默认只放最少的文字，细节/公式/源码用 `<details>` 折叠（参考现有的 `.pd-more`、`.calc-more` 样式）；
 4. 在 `site/style.css` 添加样式（建议复用已有 CSS 变量，保持深浅色主题都可用）；
-5. 组件内不要引入外部依赖或网络请求，保证 `file://` 离线可打开。
+5. 组件内不要引入外部依赖或网络请求，保证 `file://` 离线可打开；
+6. 在 `continue-links.json` 注册需要的「继续看」来源（`<widget>.<name>`，可多对多），组件里用 `continueHtml("<widget>.<name>")` 插入。
 
 注意：组件里的数值/公式是源码行为的**教学简化**，必须与正文常量保持一致（例如窗口 200k → 预留 15% → 触发点 170k、`PRECOMPUTE_LEAD = 60k`、overflow 收缩 `[0.85, 0.7, 0.5, 0.35]`）；源码常量变化时同步更新 `app.js` 中的模拟器数值，并在注释或界面脚注里标明"简化"。
 
@@ -239,4 +266,4 @@ questions:                   # 本章回答的问题；首页「按问题进入�
 - **引用源码**：写仓库相对路径（如 `packages/core/src/session/compaction.ts`），必要时附行号范围；行号随源码版本漂移，升级时优先保证"函数名 + 文件路径"正确。
 - **常量、错误文案、事件名、标签名**用行内代码精确引用。
 - **标注设计意图**时尽量引用源码注释的直译或转述，并说明其为注释观点而非规范；注意/坑点用 `> ` 引用块。
-- **不要**在正文中堆叠与上一节重复的背景；首页保持简洁，互动组件旁的说明与章节内对应小节互相链接（用 `open:slug|小节标题`）。
+- **不要**在正文中堆叠与上一节重复的背景；首页保持简洁，互动组件旁的说明与章节内对应小节互相链接：正文内联链接用 `open:slug|小节标题`，首页演示到深入小节的「继续看」统一登记在 `continue-links.json`（多对多，目标可被多个来源引用）。

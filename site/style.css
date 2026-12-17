@@ -1591,6 +1591,130 @@ thead th code {
   margin-top: 4px;
 }
 
+/* ── "继续看" links (demo → deep sections, many-to-many) ── */
+.continue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+}
+.continue-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.continue-label::before {
+  content: "↳ ";
+}
+.continue-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.continue-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.continue-link:hover,
+.continue-link:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-decoration: none;
+}
+.cl-num {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cl-text {
+  min-width: 0;
+}
+.cl-arrow {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.continue-link:hover .cl-arrow,
+.continue-link:focus-visible .cl-arrow {
+  color: var(--accent);
+}
+.calc-more .continue,
+.sim-help .continue,
+.prefix-more .continue,
+.undo-more .continue,
+.sub-more .continue,
+.pd-more .continue {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.sim-help .continue {
+  margin-bottom: 2px;
+}
+
+/* deep section → back to the homepage demo that mentioned it */
+.continue-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.continue-from-label {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.continue-from a {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.continue-from a:hover,
+.continue-from a:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-decoration: none;
+}
+
 /* ── explorer ── */
 .explorer {
   margin-top: 6px;

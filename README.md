@@ -15,6 +15,7 @@
    - **压缩模拟器**：点「发送一轮对话」「手动 /compact」「模拟 overflow」，观察后台预计算、held 摘要换入、checkpoint 与缓存状态变化。
    - **前缀与撤销**：点「追加消息 / 改 AGENTS.md / 压缩落地」看哪些字节可被 prompt cache 复用；另一个标签页说明 Undo（staged）/ Redo（clear）/ commit 对消息、文件、上下文与缓存前缀的影响。
    - **子代理**：父子两栏演示派生子会话、子代理独立执行、空闲回报与父会话压缩；展示父子上下文如何隔离、报告如何以合成消息回流。
+   - **继续看**：每个演示的主面板与细节折叠条里都有「继续看」芯片，直达对应深入章节的具体小节；映射是**多对多**的（[`continue-links.json`](continue-links.json)，一个来源可跳多处、一处可被多个来源引用），被引用的小节末尾也有「演示里提到」可跳回演示。
 3. **按问题进入**：首页列出常见问题，点一个问题自动展开对应章节并跳转。
 4. **按需展开章节**：13 个深入章节默认只显示卡片摘要；点击后展开正文，且**每章内部的小节默认折叠**，只留一句预览；可按「入门 / 进阶 / 深入」筛选或搜索。
 5. **线性阅读 / 打印**：`全部展开`、`展开本章全部小节`、打印按钮（打印前自动打开所有折叠内容）。
@@ -56,6 +57,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── README.md
 ├── CHANGELOG.md          # 文档自身变更记录
 ├── doc.config.json       # 标题、文档版本、对照源码版本/提交
+├── continue-links.json   # 首页演示 ↔ 深入小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json
 ├── build.mjs             # 零依赖生成器：front matter、章节折叠、卡片、互动组件占位、校验
 ├── site/
@@ -72,6 +74,6 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 
 - **对照源码更新后**：按 [`content/13-maintenance.md`](content/13-maintenance.md) 的同步流程操作——查看 `sample/opencode` 从 `doc.config.json` 记录的 `commit` 到新版本的差异，核对常量与逻辑，更新受影响的 `content/*.md`，更新 `doc.config.json` 的 `source.version`、`source.commit`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
 - **新增章节**：在 `content/` 下按序号命名（如 `14-mcp-skills.md`），写好 front matter（`level`、`minutes`、`summary`、`tags`、`questions`），构建器会校验编号连续、章节以 `# ` 开头、代码围栏成对、表格列数一致。
-- **新增互动组件**：在 `content/00-start.md` 里写 `:::widget <name>`，然后在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现；详见维护指南。
+- **新增互动组件**：在 `content/00-start.md` 里写 `:::widget <name>`，然后在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现，并在 `continue-links.json` 按需登记「继续看」来源；详见维护指南。
 - **Markdown 子集**：标题、段落、列表（最多两层缩进）、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<章节>|<小节标题>` 深链；不支持原始 HTML。
 - **可复现构建**：生成产物不写入当前时间，`--check` 可在 CI 中防止忘记重建页面。

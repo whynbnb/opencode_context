@@ -1,0 +1,152 @@
+{
+  "sources": {
+    "pipeline.inbox": {
+      "label": "流水线 · 输入与投递",
+      "targets": [
+        { "chapter": "04-step-lifecycle", "section": "从输入到一次模型调用", "label": "inbox 投递与安全边界" },
+        { "chapter": "03-message-projection", "section": "持久层的数据形态", "label": "session_inbox 与消息表" },
+        { "chapter": "04-step-lifecycle", "section": "runStep", "label": "Step 循环与边界" }
+      ]
+    },
+    "pipeline.assemble": {
+      "label": "流水线 · 装配上下文",
+      "targets": [
+        { "chapter": "02-request-assembly", "section": "两阶段装配", "label": "select 与 load 两阶段" },
+        { "chapter": "03-message-projection", "section": "历史边界", "label": "历史边界 Boundary" },
+        { "chapter": "05-instructions", "section": "一次同步的完整流程", "label": "指令同步与增量" },
+        { "chapter": "05-instructions", "section": "纪元（Epoch）", "label": "压缩与指令纪元" }
+      ]
+    },
+    "pipeline.measure": {
+      "label": "流水线 · 度量预算",
+      "targets": [
+        { "chapter": "07-measurement-window", "section": "当前请求大小", "label": "estimatePrompt 估算" },
+        { "chapter": "07-measurement-window", "section": "何时判定", "label": "due 触发判定" },
+        { "chapter": "02-request-assembly", "section": "请求准备与输出预算", "label": "maxTokens 拟合" },
+        { "chapter": "06-limits-media-tools", "section": "媒体预算", "label": "媒体预算与滞回" }
+      ]
+    },
+    "pipeline.compact": {
+      "label": "流水线 · 压缩决策",
+      "targets": [
+        { "chapter": "08-compaction-summary", "section": "触发与总控", "label": "compact(trigger) 总控" },
+        { "chapter": "09-compaction-background-native", "section": "后台摘要预计算", "label": "后台预计算与换入" },
+        { "chapter": "08-compaction-summary", "section": "deliver", "label": "deliver 收缩重试" },
+        { "chapter": "09-compaction-background-native", "section": "原生压缩", "label": "原生压缩" }
+      ]
+    },
+    "pipeline.call": {
+      "label": "流水线 · 调用与恢复",
+      "targets": [
+        { "chapter": "04-step-lifecycle", "section": "runStep", "label": "runStep 恢复分支" },
+        { "chapter": "04-step-lifecycle", "section": "物理尝试", "label": "attempt 流与错误分类" },
+        { "chapter": "06-limits-media-tools", "section": "工具输出截断", "label": "ToolOutput 截断" },
+        { "chapter": "10-caching-providers", "section": "Provider 限制适配", "label": "Provider 限制与传输" }
+      ]
+    },
+
+    "budget.main": {
+      "label": "窗口预算 · 主面板",
+      "targets": [
+        { "chapter": "07-measurement-window", "section": "窗口模型", "label": "窗口模型与 99% 拟合" },
+        { "chapter": "07-measurement-window", "section": "自动压缩阈值", "label": "触发点 calculateCeiling" },
+        { "chapter": "09-compaction-background-native", "section": "1.1 触发", "label": "预计算触发 60k lead" },
+        { "chapter": "07-measurement-window", "section": "何时判定", "label": "due 与预计算" }
+      ]
+    },
+    "budget.details": {
+      "label": "窗口预算 · 公式与 overflow",
+      "targets": [
+        { "chapter": "07-measurement-window", "section": "自动压缩阈值", "label": "触发点 calculateCeiling" },
+        { "chapter": "07-measurement-window", "section": "摘要空间", "label": "摘要空间 summaryRoom" },
+        { "chapter": "02-request-assembly", "section": "输出上限拟合", "label": "输出上限 outputLimit" },
+        { "chapter": "08-compaction-summary", "section": "deliver", "label": "overflow 收缩重试" },
+        { "chapter": "08-compaction-summary", "section": "flattenAndDropOldest", "label": "五级退化转录" },
+        { "chapter": "07-measurement-window", "section": "输入窗口", "label": "输入窗口 inputWindow" }
+      ]
+    },
+
+    "compaction.main": {
+      "label": "压缩过程 · 主面板",
+      "targets": [
+        { "chapter": "08-compaction-summary", "section": "触发与总控", "label": "compact(trigger) 总控" },
+        { "chapter": "08-compaction-summary", "section": "summarize", "label": "summarize 拆分保留段" },
+        { "chapter": "08-compaction-summary", "section": "deliver", "label": "deliver 收缩重试" },
+        { "chapter": "09-compaction-background-native", "section": "后台摘要预计算", "label": "后台预计算 precompute" },
+        { "chapter": "09-compaction-background-native", "section": "空闲压缩", "label": "空闲压缩 idle_compaction" },
+        { "chapter": "09-compaction-background-native", "section": "原生压缩", "label": "原生压缩 Native" }
+      ]
+    },
+    "compaction.help": {
+      "label": "压缩过程 · 预备摘要",
+      "targets": [
+        { "chapter": "09-compaction-background-native", "section": "1.1 触发", "label": "预计算何时触发" },
+        { "chapter": "09-compaction-background-native", "section": "1.2 后台摘要任务", "label": "startSummary 后台任务" },
+        { "chapter": "09-compaction-background-native", "section": "1.3 换入预备摘要", "label": "usePrecomputed 换入" },
+        { "chapter": "09-compaction-background-native", "section": "1.5 换入的完整判定链", "label": "换入判定链" },
+        { "chapter": "10-caching-providers", "section": "1.3 压缩的缓存策略", "label": "压缩的缓存策略" },
+        { "chapter": "09-compaction-background-native", "section": "1.4 失败计数", "label": "失败计数与丢弃" }
+      ]
+    },
+
+    "prefix.prefix": {
+      "label": "前缀与撤销 · 前缀机制",
+      "targets": [
+        { "chapter": "10-caching-providers", "section": "前缀友好的布局", "label": "前缀友好的布局" },
+        { "chapter": "10-caching-providers", "section": "指令排序", "label": "指令排序" },
+        { "chapter": "10-caching-providers", "section": "指令增量而非回改基线", "label": "指令增量不回改基线" },
+        { "chapter": "10-caching-providers", "section": "压缩的缓存策略", "label": "压缩的缓存策略" },
+        { "chapter": "10-caching-providers", "section": "何时缓存会", "label": "何时缓存会失效" },
+        { "chapter": "05-instructions", "section": "纪元（Epoch）", "label": "指令纪元与压缩" }
+      ]
+    },
+    "prefix.rewrite": {
+      "label": "前缀与撤销 · 什么会重写前缀",
+      "targets": [
+        { "chapter": "10-caching-providers", "section": "何时缓存会", "label": "何时缓存会失效" },
+        { "chapter": "05-instructions", "section": "4.1 回滚", "label": "Revert 与指令 rewind" },
+        { "chapter": "06-limits-media-tools", "section": "媒体预算", "label": "媒体预算滞回" },
+        { "chapter": "03-message-projection", "section": "历史边界", "label": "历史边界与 checkpoint" }
+      ]
+    },
+    "prefix.undo": {
+      "label": "前缀与撤销 · Undo / Redo",
+      "targets": [
+        { "chapter": "05-instructions", "section": "4.1 回滚", "label": "stage / clear / commit" },
+        { "chapter": "05-instructions", "section": "纪元（Epoch）", "label": "纪元与指令状态" },
+        { "chapter": "03-message-projection", "section": "查找最新边界", "label": "删除 checkpoint 后的边界" },
+        { "chapter": "08-compaction-summary", "section": "事件投影为消息", "label": "checkpoint 事件投影" }
+      ]
+    },
+    "prefix.undo-more": {
+      "label": "前缀与撤销 · commit 细节",
+      "targets": [
+        { "chapter": "05-instructions", "section": "4.1 回滚", "label": "InstructionState.rewind" },
+        { "chapter": "03-message-projection", "section": "查找最新边界", "label": "回退后的历史边界" },
+        { "chapter": "08-compaction-summary", "section": "事件投影为消息", "label": "删除 checkpoint 的后果" },
+        { "chapter": "03-message-projection", "section": "持久层的数据形态", "label": "消息与 inbox 存储" }
+      ]
+    },
+
+    "subagent.main": {
+      "label": "子代理 · 总览",
+      "targets": [
+        { "chapter": "04-step-lifecycle", "section": "5.1 派发", "label": "subagent 工具派发" },
+        { "chapter": "04-step-lifecycle", "section": "5.2 回报", "label": "合成报告回报" },
+        { "chapter": "04-step-lifecycle", "section": "5.3 父会话压缩后", "label": "压缩后的 <subagents> 列表" },
+        { "chapter": "10-caching-providers", "section": "会话亲和", "label": "SessionAffinity = parentID" }
+      ]
+    },
+    "subagent.details": {
+      "label": "子代理 · 细节",
+      "targets": [
+        { "chapter": "04-step-lifecycle", "section": "5.2 回报", "label": "background-result 协议" },
+        { "chapter": "02-request-assembly", "section": "工具快照", "label": "深度上限与工具隐藏" },
+        { "chapter": "09-compaction-background-native", "section": "2.1 资格", "label": "子会话不做空闲压缩" },
+        { "chapter": "03-message-projection", "section": "Compaction 消息的渲染", "label": "checkpoint 中的子代理列表" },
+        { "chapter": "10-caching-providers", "section": "会话亲和", "label": "缓存亲和" },
+        { "chapter": "04-step-lifecycle", "section": "5.1 派发", "label": "模型继承与降级" }
+      ]
+    }
+  }
+}

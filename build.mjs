@@ -21,6 +21,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONTENT_DIR = path.join(ROOT, "content")
 const OUTPUT_FILE = path.join(ROOT, "docs", "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
+const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
 const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios"])
 
 class BuildError extends Error {
@@ -545,6 +546,106 @@ function resolveOpenLinks(file, text, chapters) {
   })
 }
 
+// ─────────────────────────────────────────────────────── continue links ──
+
+/**
+ * continue-links.json is a many-to-many registry between homepage demos and
+ * deep-dive sections. Each source id is `<widget>.<name>`; each source lists
+ * one or more targets (chapter optionally narrowed to a section substring).
+ * Targets may be referenced by any number of sources.
+ */
+function loadContinueLinks(chapters) {
+  const bySource = {}
+  const refsByAnchor = new Map()
+  if (!fs.existsSync(CONTINUE_FILE)) return { bySource, refsByAnchor }
+  let registry
+  try {
+    registry = JSON.parse(fs.readFileSync(CONTINUE_FILE, "utf8"))
+  } catch (error) {
+    throw new BuildError("continue-links.json", 0, `invalid JSON: ${error.message}`)
+  }
+  const sources = registry?.sources
+  if (!sources || typeof sources !== "object" || Array.isArray(sources))
+    throw new BuildError("continue-links.json", 0, 'expected { "sources": { ... } }')
+
+  for (const [sourceId, entry] of Object.entries(sources)) {
+    const widget = sourceId.split(".")[0]
+    if (!/^[a-z0-9-]+\.[a-z0-9-]+$/.test(sourceId))
+      throw new BuildError("continue-links.json", 0, `invalid source id: ${sourceId}`)
+    if (!WIDGETS.has(widget))
+      throw new BuildError("continue-links.json", 0, `source ${sourceId} must start with a known widget name`)
+    if (!entry || typeof entry !== "object" || !Array.isArray(entry.targets) || entry.targets.length === 0)
+      throw new BuildError("continue-links.json", 0, `${sourceId}: expected a non-empty targets array`)
+    const label = typeof entry.label === "string" && entry.label.trim() ? entry.label.trim() : sourceId
+    const links = []
+    const seenAnchors = new Set()
+    for (const target of entry.targets) {
+      if (!target || typeof target.chapter !== "string")
+        throw new BuildError("continue-links.json", 0, `${sourceId}: target needs a chapter slug`)
+      const chapterIndex = chapters.findIndex((item) => item.slug === target.chapter)
+      if (chapterIndex === -1)
+        throw new BuildError("continue-links.json", 0, `${sourceId}: unknown chapter ${target.chapter}`)
+      const chapter = chapters[chapterIndex]
+      let hit = null
+      if (target.section !== undefined) {
+        const needle = String(target.section).trim()
+        if (!needle) throw new BuildError("continue-links.json", 0, `${sourceId}: empty section fragment`)
+        hit = chapter.toc.find((item) => inlineToText(item.text).includes(needle))
+        if (!hit)
+          throw new BuildError("continue-links.json", 0, `${sourceId}: section not found in ${target.chapter}: ${needle}`)
+      }
+      const anchor = hit ? hit.id : `ch-${chapter.slug}`
+      if (seenAnchors.has(anchor))
+        throw new BuildError("continue-links.json", 0, `${sourceId}: duplicate target #${anchor}`)
+      seenAnchors.add(anchor)
+      const sectionText = hit ? inlineToText(inline(hit.text)) : ""
+      const link = {
+        href: `#${anchor}`,
+        anchor,
+        label:
+          typeof target.label === "string" && target.label.trim()
+            ? target.label.trim()
+            : sectionText || chapter.title,
+        chapter: chapter.slug,
+        chapterNum: String(chapterIndex + 1).padStart(2, "0"),
+        chapterTitle: chapter.title,
+        chapterLevel: chapter.meta.level ?? "进阶",
+        section: sectionText,
+      }
+      links.push(link)
+      const refs = refsByAnchor.get(anchor) ?? []
+      if (!refs.some((ref) => ref.sourceId === sourceId)) {
+        refs.push({ sourceId, label, widget, href: `#widget-${widget}` })
+        refsByAnchor.set(anchor, refs)
+      }
+    }
+    bySource[sourceId] = { label, widget, links }
+  }
+  return { bySource, refsByAnchor }
+}
+
+/** Append a compact "demonstrated in" back-link footer to sections that demos link to. */
+function applyContinueBacklinks(chapters, refsByAnchor) {
+  if (refsByAnchor.size === 0) return
+  for (const chapter of chapters) {
+    for (const section of chapter.sections) {
+      const matched = new Map()
+      for (const [anchor, refs] of refsByAnchor) {
+        if (section.id !== anchor && !section.html.includes(`id="${anchor}"`)) continue
+        for (const ref of refs) matched.set(ref.sourceId, ref)
+      }
+      if (matched.size === 0) continue
+      const links = Array.from(matched.values())
+        .map(
+          (ref) =>
+            `<a href="${ref.href}" title="回到首页演示：${escapeHtml(ref.label)}">${escapeHtml(ref.label)}</a>`,
+        )
+        .join("")
+      section.html += `<div class="continue-from"><span class="continue-from-label">演示里提到</span>${links}</div>\n`
+    }
+  }
+}
+
 // ─────────────────────────────────────────────────────────────── render ──
 
 function levelClass(level) {
@@ -589,6 +690,9 @@ function buildPage() {
   const chapters = rawFiles
     .filter(({ name }) => name !== landings[0].name)
     .map(({ name, raw }) => parseChapter(name, resolveOpenLinks(name, raw, draftChapters)))
+
+  const continueRegistry = loadContinueLinks(chapters)
+  applyContinueBacklinks(chapters, continueRegistry.refsByAnchor)
 
   // ── chapter cards + details ──
   const levelCounts = new Map()
@@ -708,6 +812,7 @@ function buildPage() {
       questions: chapter.meta.questions ?? [],
       toc: chapter.toc.map((item) => ({ id: item.id, text: inlineToText(item.text), level: item.level })),
     })),
+    continueLinks: continueRegistry.bySource,
   }
 
   const source = config.source ?? {}

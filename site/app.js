@@ -26,6 +26,28 @@
     }
   }
 
+  // ── "继续看" links (many-to-many, resolved by build.mjs) ──────────────────
+  const continueHtml = (sourceId) => {
+    const entry = docData.continueLinks?.[sourceId]
+    if (!entry || !entry.links?.length) return ""
+    const chips = entry.links
+      .map(
+        (link) =>
+          `<a class="continue-link" href="${esc(link.href)}" title="第 ${esc(link.chapterNum)} 章 · ${esc(link.chapterTitle)}">` +
+          `<span class="cl-num">${esc(link.chapterNum)}</span>` +
+          `<span class="cl-text">${esc(link.label)}</span>` +
+          `<span class="cl-arrow" aria-hidden="true">→</span>` +
+          `</a>`,
+      )
+      .join("")
+    return (
+      `<div class="continue" data-continue="${esc(sourceId)}">` +
+      `<span class="continue-label">继续看</span>` +
+      `<div class="continue-links">${chips}</div>` +
+      `</div>`
+    )
+  }
+
   // ── theme ────────────────────────────────────────────────────────────────
   const storedTheme = (() => {
     try {
@@ -398,10 +420,6 @@
         "新输入被提升会重置 step 配额；/compact 与移动控制项形成边界。",
       ],
       sources: "session/inbox.ts · session/session.ts",
-      links: [
-        { slug: "04-step-lifecycle", label: "执行生命周期" },
-        { slug: "01-overview", label: "总览" },
-      ],
     },
     {
       key: "assemble",
@@ -415,11 +433,6 @@
         "指令变化不修改前缀，而是作为 system 更新消息追加到末尾。",
       ],
       sources: "session/context.ts · session/history.ts · instructions/",
-      links: [
-        { slug: "02-request-assembly", label: "请求解剖" },
-        { slug: "03-message-projection", label: "消息投影" },
-        { slug: "05-instructions", label: "指令系统" },
-      ],
     },
     {
       key: "measure",
@@ -433,10 +446,6 @@
         "maxTokens 按剩余空间拟合，输入 + 输出不超过窗口 99%。",
       ],
       sources: "session/compaction.ts · session/model-request.ts",
-      links: [
-        { slug: "07-measurement-window", label: "度量与窗口" },
-        { slug: "06-limits-media-tools", label: "媒体预算与截断" },
-      ],
     },
     {
       key: "compact",
@@ -450,10 +459,6 @@
         "provider 报 overflow 时按 85% / 70% / 50% / 35% 逐级收缩。",
       ],
       sources: "session/compaction.ts · session/history.ts",
-      links: [
-        { slug: "08-compaction-summary", label: "总结式压缩" },
-        { slug: "09-compaction-background-native", label: "后台 / 空闲 / 原生压缩" },
-      ],
     },
     {
       key: "call",
@@ -467,11 +472,6 @@
         "通用错误最多重试 4 次；输出超长最多续写 2 次。",
       ],
       sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
-      links: [
-        { slug: "04-step-lifecycle", label: "执行生命周期" },
-        { slug: "06-limits-media-tools", label: "工具截断与媒体" },
-        { slug: "10-caching-providers", label: "缓存与 Provider 适配" },
-      ],
     },
   ]
 
@@ -496,7 +496,7 @@
         `<div class="pd-kicker">阶段 ${active + 1} / ${PIPELINE.length}</div>` +
         `<h3 class="pd-title">${esc(stage.title)}</h3>` +
         `<p class="pd-one">${esc(stage.one)}</p>` +
-        `<div class="pd-links">${stage.links.map((link) => `<a class="btn btn-small" href="#ch-${link.slug}">${esc(link.label)} →</a>`).join("")}</div>` +
+        continueHtml("pipeline." + stage.key) +
         `<details class="pd-more"><summary>细节与源码</summary><ul class="pd-points">${stage.points.map((point) => `<li>${esc(point)}</li>`).join("")}</ul><div class="pd-source">${esc(stage.sources)}</div></details>` +
         `</div>`
       for (const button of $$("[data-stage]", container)) {
@@ -544,7 +544,10 @@
       `<div class="stat"><span class="stat-label">摘要空间（估）</span><span class="stat-value" id="calc-summaryroom"></span></div>` +
       `</div>` +
       `<div class="calc-explain" id="calc-explain"></div>` +
-      `<details class="calc-more"><summary>公式与 overflow 收缩</summary><div id="calc-details"></div></details>` +
+      continueHtml("budget.main") +
+      `<details class="calc-more"><summary>公式与 overflow 收缩</summary><div id="calc-details"></div>` +
+      continueHtml("budget.details") +
+      `</details>` +
       `</div>` +
       `</div>`
 
@@ -683,7 +686,7 @@
       `<details class="sim-help"><summary>什么是「预备摘要」？</summary><div class="sim-help-body">` +
       `<p><strong>预备摘要（held summary）</strong>是提前在后台写好、但先扣住不换入历史的压缩摘要。当估算值距离自动压缩触发点约 60k token 时，后台会先把当前对话的前缀（截止到最近一次响应之前）总结好——这段前缀刚被 provider 处理过，写摘要可以直接复用 prompt cache。</p>` +
       `<p>摘要写好后<strong>不会立刻替换历史</strong>：现在换入会改写已发送的前缀，让之后每一步的缓存全部失效。它会作为 held 状态暂存，等估计值真正越过触发点（或手动 /compact、缓存已冷的恢复时刻）再一次性换入，生成 checkpoint，几乎零等待；若期间历史变了、尾部太长（超过 40%）或连续失败，就会被丢弃并改走前台摘要。即使最终没用上，后台生成它的 token 也已经计费。</p>` +
-      `</div></details>` +
+      `</div>` + continueHtml("compaction.help") + `</details>` +
       `<div class="sim-bar-wrap">` +
       `<div class="sim-history" id="sim-history"></div>` +
       `<div class="budget-bar" id="sim-bar">` +
@@ -693,7 +696,8 @@
       `</div>` +
       `<div class="bar-axis"><span>0</span><span>窗口 200k</span></div>` +
       `</div>` +
-      `<div class="sim-log" id="sim-log" aria-live="polite"></div>`
+      `<div class="sim-log" id="sim-log" aria-live="polite"></div>` +
+      continueHtml("compaction.main")
 
     const el = (id) => $("#" + id, container)
 
@@ -959,12 +963,15 @@
         `</div>` +
         `<div class="prefix-status" id="prefix-status">${status}</div>` +
         `<div class="pf-legend"><span class="lg stable">可复用</span><span class="lg new">新增内容</span><span class="lg rewritten">前缀被重写</span></div>` +
+        continueHtml("prefix.prefix") +
         `<details class="prefix-more"${moreOpen ? " open" : ""}><summary>什么会重写前缀？</summary>` +
         `<ul>` +
         `<li><strong>不会重写</strong>：新消息与工具结果、指令更新（追加为 system 消息）、输出续写、通用重试。</li>` +
         `<li><strong>会重写</strong>：压缩落地（新 checkpoint）、媒体预算裁剪点移动、切换模型或凭据（原生状态不再重放）、revert commit 删到压缩 checkpoint 或指令纪元起点。</li>` +
         `<li><strong>减少重写的手段</strong>：指令按共享度固定排序；后台摘要先扣住、到期才换入；媒体预算用 trigger/target 滞回；空闲摘要只在缓存已冷时换入。</li>` +
-        `</ul><div class="pd-source">session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts</div></details>`
+        `</ul><div class="pd-source">session/context.ts · session/compaction.ts · session/model-request.ts · session/history.ts</div>` +
+        continueHtml("prefix.rewrite") +
+        `</details>`
       )
     }
 
@@ -982,12 +989,15 @@
         `<li>一旦发送新消息或执行 <code>/compact</code>，staged undo 会先被 commit，之后不能再 Redo。</li>` +
         `</ul></div>` +
         `</div>` +
+        continueHtml("prefix.undo") +
         `<details class="undo-more"${undoMoreOpen ? " open" : ""}><summary>继续发送后：commit 对上下文做了什么？</summary><ul>` +
         `<li>从回退消息起（含这条用户消息）之后的全部消息行被删除——包括其间的助手/工具消息和 <strong>compaction checkpoint</strong>；对应的 inbox 行一并删除。</li>` +
         `<li>释放仅被删消息引用的 blob 与 Code Mode REPL 绑定；<code>InstructionState.rewind</code> 回滚指令状态：能保留纪元基线则前缀只是变短、缓存仍可复用；若删掉纪元起点则清空并在下一步重建基线（前缀改变）。</li>` +
         `<li>若删掉了压缩 checkpoint，历史会退回到更早的 checkpoint 或原始 transcript，<strong>上下文可能重新变大</strong>；随后才把新输入入队并唤醒执行。</li>` +
         `<li>Undo 要求会话不活跃（忙碌时返回 BusyError）；TUI 会先中断并等待空闲。</li>` +
-        `</ul><div class="pd-source">session/revert.ts · session/projector.ts（RevertEvent.Committed）· session/instruction-state.ts（rewind）· tui/src/routes/session/index.tsx</div></details>`
+        `</ul><div class="pd-source">session/revert.ts · session/projector.ts（RevertEvent.Committed）· session/instruction-state.ts（rewind）· tui/src/routes/session/index.tsx</div>` +
+        continueHtml("prefix.undo-more") +
+        `</details>`
       )
     }
 
@@ -1104,6 +1114,7 @@
               )}</span></div>`,
           )
           .join("")}</div>` +
+        continueHtml("subagent.main") +
         `<details class="sub-more"${moreOpen ? " open" : ""}><summary>细节：权限、模型、深度、缓存与压缩列表</summary><ul>` +
         `<li><strong>不是 fork</strong>：子会话不复制父消息，只继承 Location / 权限 / metadata；系统提示、工具、指令都按子代理 agent 独立装配。模型优先级：显式 <code>model</code> &gt; agent 配置 &gt; 父会话模型（OpenAI 的 <code>persistent</code> 推理变体会降级为普通变体）。</li>` +
         `<li><strong>可选 agent</strong>：不能是 primary，且需父会话策略允许；工具描述末尾自动附上 <code>Available subagents</code> 清单。</li>` +
@@ -1111,7 +1122,8 @@
         `<li><strong>缓存亲和</strong>：<code>SessionAffinity = parentID</code>，子会话请求与父会话走同一缓存路由；但两者前缀内容各自独立。子会话不做空闲压缩（<code>idleAnchor</code> 跳过带 <code>parentID</code> 的会话），自己的压缩与指令纪元照常运行。</li>` +
         `<li><strong>多次回报</strong>：子代理还有未完成后台工作（shell / codemode / 孙代理等）时报告带 <code>state="running"</code> 和等待列表，真正空闲后再报一次；<code>subagent_join</code> flag 可关闭这一行为。报告合成消息的 <code>metadata.source = "subagent"</code>，在上下文用量里归入 <code>agents</code> 桶。</li>` +
         `<li><strong>父会话压缩列表</strong>：<code>compaction_jobs</code> flag 开启时，checkpoint 附加 <code>&lt;subagents&gt;</code> 块——运行中的直接子会话全部列出，再加最多 10 个最近空闲，总计最多 20 个，格式 <code>- &lt;sessionID&gt; (&lt;agent&gt;, running|idle): &lt;title&gt;</code>；排除 automation 与 Code Mode <code>agent()</code> 子会话（除非正被 <code>subagent</code> 追踪）。</li>` +
-        `</ul><div class="pd-source">tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts</div></details>`
+        `</ul>` + continueHtml("subagent.details") +
+        `<div class="pd-source">tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts</div></details>`
 
       for (const button of $$("[data-sub]", container)) {
         button.addEventListener("click", () => {
