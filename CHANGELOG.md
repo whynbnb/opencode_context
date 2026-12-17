@@ -4,6 +4,14 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.1.1] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **changed**:
+  - `README.md` 改为英文默认版本（开头附 `English | 简体中文` 语言切换），原中文 README 移至 `README.zh-CN.md`（开头指向 `README.md`），两份内容对齐。
+  - 中英文维护指南中的目录树与新增模块步骤同步注明 `README.md`（英文默认）与 `README.zh-CN.md`。
+  - 文档版本升至 4.1.1（`docs/index.html` 重新生成以同步版本徽标）。
+
 ## [4.1.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

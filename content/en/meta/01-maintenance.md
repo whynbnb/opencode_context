@@ -18,7 +18,7 @@ questions:
 ```text
 .
 ├── .gitignore                # ignores sample/ (local reference source), node_modules, .DS_Store
-├── README.md
+├── README.md / README.zh-CN.md  # English (default) / Chinese README
 ├── CHANGELOG.md              # change log for the documentation itself
 ├── doc.config.json           # site metadata + module manifest (title / tagline / relations / kind / demo ...) + en overrides
 ├── continue-links.json       # many-to-many "Continue reading" mapping from demos ↔ context sections (resolved and validated at build time)
@@ -202,7 +202,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 
 1. Create a directory under `content/` (directory name = module id), and write `01-xxx.md`, `02-xxx.md`… (each chapter with front matter and `# Title`); also write **same-named** English translations under `content/en/<id>/` (with an identical heading structure);
 2. Add the module to `modules` in `doc.config.json` (and consider cross-referencing it in other modules' `relations`), and fill in the English copy under `en.modules` (including `en.modules.<id>.relations` and English notes for new relations added to other modules);
-3. Run `node build.mjs` to generate the module's view in the single-page `docs/index.html`; update `README.md`, `CHANGELOG.md`, and bump `docVersion`;
+3. Run `node build.mjs` to generate the module's view in the single-page `docs/index.html`; update `README.md` (English default) and `README.zh-CN.md`, `CHANGELOG.md`, and bump `docVersion`;
 4. If the new module needs an interactive demo, first add support for more `layout`/widget conventions in the generator; do not stuff widgets directly into chapter pages.
 
 ## 7. Sync Workflow After Source Updates

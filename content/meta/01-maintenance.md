@@ -18,7 +18,7 @@ questions:
 ```text
 .
 ├── .gitignore                # 忽略 sample/（本地对照源码）、node_modules、.DS_Store
-├── README.md
+├── README.md / README.zh-CN.md  # 英文（默认）/ 中文 README
 ├── CHANGELOG.md              # 文档自身的变更记录
 ├── doc.config.json           # 站点元数据 + 模块清单（title / tagline / relations / kind / demo …）+ en 英文覆盖
 ├── continue-links.json       # 演示 ↔ 上下文小节的多对多「继续看」映射（构建期解析校验）
@@ -202,7 +202,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 1. 在 `content/` 下创建目录（目录名 = 模块 id），写 `01-xxx.md`、`02-xxx.md`…（每章带 front matter 与 `# 标题`）；并在 `content/en/<id>/` 下写**同名**英文译文（标题层级与中文一致）；
 2. 在 `doc.config.json` 的 `modules` 中加入该模块（并考虑在其它模块的 `relations` 里互相引用），同时在 `en.modules` 中补齐英文文案（含 `en.modules.<id>.relations` 与其它模块新增关系的英文 note）；
-3. 运行 `node build.mjs`，在单页 `docs/index.html` 中生成该模块的视图；更新 `README.md`、`CHANGELOG.md` 并提升 `docVersion`；
+3. 运行 `node build.mjs`，在单页 `docs/index.html` 中生成该模块的视图；更新 `README.md`（英文默认）与 `README.zh-CN.md`、`CHANGELOG.md` 并提升 `docVersion`；
 4. 若新模块需要互动演示，先在生成器里支持更多 `layout`/widget 约定，不要直接把组件塞进章节页。
 
 ## 7. 源码更新后的同步流程
