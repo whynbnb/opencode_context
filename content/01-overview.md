@@ -1,7 +1,7 @@
 ---
 level: 入门
 minutes: 5
-summary: 鸟瞰 2.x 的上下文维护：六个层面、请求由什么组成、什么时候会触发维护动作，以及核心术语。
+summary: 六个层面、请求组成、维护时机与核心术语。
 tags: [架构, 术语, 全景]
 questions:
   - OpenCode 2.x 的上下文是怎么组成的？

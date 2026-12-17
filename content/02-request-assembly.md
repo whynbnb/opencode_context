@@ -1,7 +1,7 @@
 ---
 level: 进阶
 minutes: 7
-summary: 一步步看 select/load 如何组装 System、指令基线、工具快照与消息，以及输出预算与会话亲和头如何计算。
+summary: select/load 如何拼出 System、指令、工具与消息，以及输出预算。
 tags: [System, Tools, 装配, 输出上限]
 questions:
   - 每一步发给模型的请求到底包含什么？

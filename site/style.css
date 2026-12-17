@@ -358,8 +358,8 @@ button {
   overflow-wrap: break-word;
 }
 .landing h2 {
-  font-size: 21px;
-  margin: 34px 0 12px;
+  font-size: 20px;
+  margin: 28px 0 10px;
   padding-top: 4px;
   letter-spacing: -0.01em;
   scroll-margin-top: calc(var(--topbar-h) + 18px);
@@ -377,6 +377,35 @@ button {
 }
 .landing li {
   margin: 6px 0;
+}
+.landing > ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+.landing > ul > li {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-elev);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.landing > ul > li::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 .landing strong {
   font-weight: 700;
@@ -579,7 +608,7 @@ thead th code {
 
 /* ── widgets shell ── */
 .widget {
-  margin: 18px 0 22px;
+  margin: 12px 0 16px;
   border-radius: 16px;
   border: 1px solid var(--border);
   background:
@@ -686,37 +715,73 @@ thead th code {
   font-size: 17px;
 }
 .pd-one {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   color: var(--text-soft);
   font-size: 14px;
 }
+.pd-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.pd-more,
+.calc-more,
+.chapter-intro,
+.chapter-questions-box {
+  border-top: 1px dashed var(--border);
+  padding-top: 9px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.pd-more > summary,
+.calc-more > summary,
+.chapter-intro > summary,
+.chapter-questions-box > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+  list-style: none;
+  user-select: none;
+}
+.pd-more > summary::-webkit-details-marker,
+.calc-more > summary::-webkit-details-marker,
+.chapter-intro > summary::-webkit-details-marker,
+.chapter-questions-box > summary::-webkit-details-marker {
+  display: none;
+}
+.pd-more > summary::before,
+.calc-more > summary::before,
+.chapter-intro > summary::before,
+.chapter-questions-box > summary::before {
+  content: "▸ ";
+  display: inline-block;
+}
+.pd-more[open] > summary::before,
+.calc-more[open] > summary::before,
+.chapter-intro[open] > summary::before,
+.chapter-questions-box[open] > summary::before {
+  content: "▾ ";
+}
 .pd-points {
-  margin: 0 0 12px;
+  margin: 8px 0 8px;
   padding-left: 20px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-soft);
 }
 .pd-points li {
   margin: 4px 0;
-}
-.pd-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
 }
 .pd-source {
   font-size: 11.5px;
   color: var(--text-faint);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.pd-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.widget-note {
+  font-size: 12px;
+  color: var(--text-faint);
+  margin-bottom: 9px;
 }
 
 /* ── budget widget ── */
@@ -883,7 +948,7 @@ thead th code {
 }
 .calc-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .stat {
@@ -917,23 +982,33 @@ thead th code {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-elev);
-  padding: 11px 14px;
+  padding: 10px 14px;
   font-size: 13px;
   color: var(--text-soft);
-  line-height: 1.65;
+  line-height: 1.6;
 }
 .calc-explain strong {
   color: var(--text);
 }
-.calc-explain .overflow-row {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
+.calc-more {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+}
+.formula-line {
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.formula-line.muted {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.formula-line strong {
+  color: var(--text);
 }
 .step-pill {
   display: inline-block;
@@ -1239,16 +1314,16 @@ thead th code {
 .chapter-card {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg-elev);
-  padding: 14px 15px 12px;
+  padding: 13px 15px 11px;
   cursor: pointer;
   transition: transform 0.16s, box-shadow 0.16s, border-color 0.16s;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   outline: none;
-  min-height: 152px;
+  min-height: 118px;
 }
 .chapter-card:hover,
 .chapter-card:focus-visible {
@@ -1267,6 +1342,12 @@ thead th code {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.card-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
 }
 .card-num {
   font-size: 10.5px;
@@ -1309,7 +1390,7 @@ thead th code {
   line-height: 1.55;
   color: var(--text-soft);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1460,17 +1541,15 @@ thead th code {
   flex-wrap: wrap;
   gap: 6px;
 }
-.chapter-questions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
+.chapter-questions-box {
   border: 1px solid var(--border);
-  background: var(--bg-soft);
   border-radius: 10px;
-  padding: 9px 12px;
-  margin-bottom: 12px;
-  font-size: 12.5px;
+  background: var(--bg-soft);
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+.chapter-questions-box > summary {
+  color: var(--text-soft);
 }
 .cq-label {
   font-size: 11px;
@@ -1478,71 +1557,31 @@ thead th code {
   letter-spacing: 0.06em;
   color: var(--text-faint);
   text-transform: uppercase;
-  white-space: nowrap;
+  margin-right: 6px;
 }
-.chapter-questions ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 8px;
-}
-.chapter-questions li {
-  margin: 0;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
+.chapter-questions-box ul {
+  margin: 8px 0 2px;
+  padding-left: 18px;
+  font-size: 12.5px;
   color: var(--text-soft);
-  font-size: 12px;
-  line-height: 1.6;
 }
-.section-toc {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
+.chapter-questions-box li {
+  margin: 3px 0;
 }
-.st-label {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-  text-transform: uppercase;
-  margin-right: 2px;
-}
-.toc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.chapter-intro {
   border: 1px solid var(--border);
+  border-radius: 10px;
   background: var(--bg-elev);
-  color: var(--text-soft);
-  font-size: 12px;
-  padding: 3px 10px 3px 6px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-  text-align: left;
-  line-height: 1.5;
-}
-.toc-chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.toc-chip span {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--text-faint);
-  background: var(--bg-soft);
-  border-radius: 4px;
-  padding: 0 4px;
-  font-variant-numeric: tabular-nums;
+  padding: 8px 12px;
+  margin-bottom: 8px;
 }
 .chapter-lead {
-  margin-bottom: 14px;
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.chapter-lead blockquote {
+  margin-top: 0;
+  font-size: 12.5px;
 }
 .chapter-lead h3 {
   margin-top: 12px;
@@ -1679,6 +1718,9 @@ thead th code {
   .chapter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .calc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .topnav {
     display: none;
   }
@@ -1728,6 +1770,9 @@ thead th code {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .scenario-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing > ul {
     grid-template-columns: 1fr;
   }
   .chapter-grid {

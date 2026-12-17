@@ -1,7 +1,7 @@
 ---
 level: 深入
 minutes: 8
-summary: 更进一步的压缩策略：后台预计算摘要并扣住等待换入、空闲会话的延迟压缩，以及 provider 原生压缩与窗口重放规则。
+summary: 后台预计算换入、空闲压缩与 provider 原生压缩。
 tags: [后台压缩, 空闲压缩, 原生压缩]
 questions:
   - 为什么压缩不用干等摘要写完？

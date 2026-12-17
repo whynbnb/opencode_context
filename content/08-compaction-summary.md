@@ -1,7 +1,7 @@
 ---
 level: 深入
 minutes: 10
-summary: 总结式压缩全流程：触发条件、摘要模板与 NUDGE、保留段拆分、deliver 的收缩重试循环和五级转录退化。
+summary: 触发、摘要模板、保留段拆分、deliver 收缩与五级转录退化。
 tags: [压缩, 摘要, 收缩, 重试]
 questions:
   - 压缩摘要长什么样、怎么校验？

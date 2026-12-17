@@ -1,7 +1,7 @@
 ---
 level: 深入
 minutes: 7
-summary: 围绕 prompt cache 的设计：稳定前缀布局、压缩与媒体切割的缓存策略、TTL 探测、会话亲和，以及 OpenAI/Claude 窗口上限与模型提示词优化。
+summary: 稳定前缀、压缩/媒体缓存策略、TTL 与 Provider 窗口上限。
 tags: [缓存, 亲和, Provider, 上限]
 questions:
   - 为什么尽量不改写已发送过的前缀？

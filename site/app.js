@@ -390,14 +390,14 @@
       key: "inbox",
       label: "输入与投递",
       tag: "Inbox",
-      title: "输入先入队，投递之后才进入模型历史",
-      one: "用户消息、/compact 与移动控制项都先写进 session_inbox；只有被投递的那一项才变成模型可见的消息。",
+      title: "先入队，投递后才进入历史",
+      one: "输入与控制项先进 session_inbox；被投递的那一项才变成模型可见消息。",
       points: [
-        "steer 是默认投递方式：在下一个安全 Step 边界按入队顺序投递；queue 则等到空闲边界再投递。",
-        "投递是持久事件投影：session.inbox.delivered 在同一个事务里消费 inbox 行并插入可见消息。",
-        "新输入被提升时会把 agent 的 step 配额重置为 1；控制项（压缩、移动）会形成投递边界。",
+        "steer 默认在下一个安全边界按顺序投递；queue 在空闲边界投递。",
+        "投递是持久事件投影：消费 inbox 行并插入消息在同一事务完成。",
+        "新输入被提升会重置 step 配额；/compact 与移动控制项形成边界。",
       ],
-      sources: "session/inbox.ts · session/session.ts · specs/v2/session.md",
+      sources: "session/inbox.ts · session/session.ts",
       links: [
         { slug: "04-step-lifecycle", label: "执行生命周期" },
         { slug: "01-overview", label: "总览" },
@@ -407,14 +407,14 @@
       key: "assemble",
       label: "装配上下文",
       tag: "Select + Load",
-      title: "每个 Step 都从数据库重新装配请求",
-      one: "系统提示、指令基线、工具快照与活跃历史，都按规则现算；没有常驻内存、越滚越大的消息数组。",
+      title: "每个 Step 都从数据库重新装配",
+      one: "系统提示、指令基线、工具快照与活跃历史都是每步现算的。",
       points: [
-        "select 固定 agent、权限、Code Mode 模式、工具快照与指令源；load 解析模型并从最近可重放的压缩边界读历史。",
-        "历史边界：completed 的压缩（摘要或原生 checkpoint）成为新的起点；未完成或不可重放的窗口被跳过。",
-        "指令变化不修改系统提示前缀，而是渲染成一条 system 更新消息追加到历史末尾。",
+        "select 固定 agent、权限、工具与指令源；load 解析模型并读历史。",
+        "边界 = 最近一次 completed 压缩（摘要或模型匹配的原生 checkpoint）。",
+        "指令变化不修改前缀，而是作为 system 更新消息追加到末尾。",
       ],
-      sources: "session/context.ts · session/history.ts · session/instructions/",
+      sources: "session/context.ts · session/history.ts · instructions/",
       links: [
         { slug: "02-request-assembly", label: "请求解剖" },
         { slug: "03-message-projection", label: "消息投影" },
@@ -425,14 +425,14 @@
       key: "measure",
       label: "度量预算",
       tag: "Measure",
-      title: "先量出请求有多大，再决定能不能发",
-      one: "用最近一次 provider 返回的真实 token 作锚点，加上其后的字符估算，得到当前请求大小并对比窗口天花板。",
+      title: "先估算大小，再决定能不能发",
+      one: "以最近一次 provider 返回的真实 token 为锚点，其后追加字符估算。",
       points: [
-        "估算前先做与真实请求一致的降级：不支持的媒体换成文字、超预算的旧媒体换成移除说明。",
-        "天花板 = 输入窗口 − max(15% 窗口, 16k)（可用 compaction.buffer 覆盖）。",
-        "主请求的输出上限还会按剩余空间拟合，确保输入 + maxTokens 不超过窗口的 99%。",
+        "估算前先做与真实请求一致的媒体降级与预算裁剪。",
+        "触发点 = 输入窗口 − max(15% 窗口, 16k)，可用 compaction.buffer 覆盖。",
+        "maxTokens 按剩余空间拟合，输入 + 输出不超过窗口 99%。",
       ],
-      sources: "session/compaction.ts（estimatePrompt / calculateCeiling）· session/model-request.ts",
+      sources: "session/compaction.ts · session/model-request.ts",
       links: [
         { slug: "07-measurement-window", label: "度量与窗口" },
         { slug: "06-limits-media-tools", label: "媒体预算与截断" },
@@ -442,14 +442,14 @@
       key: "compact",
       label: "压缩决策",
       tag: "Compact?",
-      title: "到期就压缩：能用后台摘要就直接换入",
-      one: "估计值跨过天花板就触发自动压缩；如果之前已在后台写好摘要并扣住，这一步几乎零等待。",
+      title: "到期就压缩，优先换入后台摘要",
+      one: "估计值越过触发点就压缩；后台预备好的摘要几乎零等待换入。",
       points: [
-        "距触发点约 60k token 时后台预计算摘要（只覆盖刚被缓存的前缀），生成后先不换入，避免改写缓存前缀。",
-        "到期换入：生成 checkpoint（摘要 + recent-context），历史读取从此行开始，同时推进指令纪元。",
-        "provider 报 ContextOverflow 时按 85% / 70% / 50% / 35% 逐级缩小目标；原生压缩模型则交给 provider 生成替换窗口。",
+        "距触发约 60k token 时后台写摘要，先扣住不换入，避免改写前缀缓存。",
+        "换入后生成 checkpoint（摘要 + recent-context），并推进指令纪元。",
+        "provider 报 overflow 时按 85% / 70% / 50% / 35% 逐级收缩。",
       ],
-      sources: "session/compaction.ts · session/compaction-subagents.ts · session/history.ts",
+      sources: "session/compaction.ts · session/history.ts",
       links: [
         { slug: "08-compaction-summary", label: "总结式压缩" },
         { slug: "09-compaction-background-native", label: "后台 / 空闲 / 原生压缩" },
@@ -459,14 +459,14 @@
       key: "call",
       label: "调用与恢复",
       tag: "Stream + Recover",
-      title: "一次 llm.stream，配一整套可恢复分支",
-      one: "工具调用并发执行、输出统一截断；未产生持久输出前的失败尽量在同一个逻辑 Step 内恢复。",
+      title: "一次 llm.stream，配一整套恢复分支",
+      one: "工具并发执行并统一截断；未产生输出前的失败尽量同 Step 恢复。",
       points: [
-        "每个本地工具结果先经过 ToolOutput.truncate（2000 行 / 50 KiB，完整内容落盘保留 7 天）。",
-        "ContextOverflow → 一次 overflow 压缩后重建同一 Step；MediaLimit/PayloadTooLarge → 收紧媒体预算重试。",
-        "通用错误按抖动指数退避最多重试 4 次；finish=length 最多自动续写 2 次；溢出压缩每个 Step 只允许一次。",
+        "工具结果统一截断到 2000 行 / 50 KiB，完整内容落盘保留 7 天。",
+        "Overflow → 一次压缩后重建 Step；媒体超限 → 收紧预算重试。",
+        "通用错误最多重试 4 次；输出超长最多续写 2 次。",
       ],
-      sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts · session/media-limit.ts",
+      sources: "session/runner/llm.ts · session/runner/step.ts · tool-output.ts",
       links: [
         { slug: "04-step-lifecycle", label: "执行生命周期" },
         { slug: "06-limits-media-tools", label: "工具截断与媒体" },
@@ -482,7 +482,6 @@
     const render = () => {
       const stage = PIPELINE[active]
       container.innerHTML =
-        `<div class="widget-head"><div class="widget-title">一次请求的五个阶段</div><div class="widget-sub">点击任一阶段查看它做什么、对应哪一章</div></div>` +
         `<div class="pipeline-steps" role="tablist" aria-label="请求流水线阶段">` +
         PIPELINE.map(
           (item, index) =>
@@ -494,14 +493,11 @@
         ).join("") +
         `</div>` +
         `<div class="pipeline-detail" role="tabpanel">` +
-        `<div class="pd-kicker">阶段 ${active + 1} / ${PIPELINE.length} · ${esc(stage.tag)}</div>` +
+        `<div class="pd-kicker">阶段 ${active + 1} / ${PIPELINE.length}</div>` +
         `<h3 class="pd-title">${esc(stage.title)}</h3>` +
         `<p class="pd-one">${esc(stage.one)}</p>` +
-        `<ul class="pd-points">${stage.points.map((point) => `<li>${esc(point)}</li>`).join("")}</ul>` +
-        `<div class="pd-foot"><span class="pd-source">${esc(stage.sources)}</span>` +
-        `<div class="pd-links">${stage.links
-          .map((link) => `<a class="btn btn-small" href="#ch-${link.slug}">${esc(link.label)} →</a>`)
-          .join("")}</div></div>` +
+        `<div class="pd-links">${stage.links.map((link) => `<a class="btn btn-small" href="#ch-${link.slug}">${esc(link.label)} →</a>`).join("")}</div>` +
+        `<details class="pd-more"><summary>细节与源码</summary><ul class="pd-points">${stage.points.map((point) => `<li>${esc(point)}</li>`).join("")}</ul><div class="pd-source">${esc(stage.sources)}</div></details>` +
         `</div>`
       for (const button of $$("[data-stage]", container)) {
         button.addEventListener("click", () => {
@@ -520,21 +516,20 @@
     const container = $('[data-widget="budget"]')
     if (!container) return
     container.innerHTML =
-      `<div class="widget-head"><div class="widget-title">上下文预算计算器</div><div class="widget-sub">拖动滑块，看窗口、预留、输出上限与触发点如何互相影响（公式简化自 v2.6.0 源码）</div></div>` +
       `<div class="calc-grid">` +
       `<div class="calc-controls">` +
-      `<label class="field"><span class="field-row"><span>模型窗口（context）</span><span class="field-val" id="calc-window-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>模型窗口</span><span class="field-val" id="calc-window-val"></span></span>` +
       `<input id="calc-window" type="range" min="64000" max="1048576" step="8000" value="200000"></label>` +
-      `<label class="field"><span class="field-row"><span>预留比例（compaction.buffer）</span></span>` +
-      `<select id="calc-buffer"><option value="10">10%</option><option value="15" selected>15%（默认）</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></label>` +
-      `<label class="field"><span class="field-row"><span>模型输出上限（limit.output）</span><span class="field-val" id="calc-output-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>预留比例</span><span class="field-val" id="calc-buffer-val"></span></span>` +
+      `<select id="calc-buffer"><option value="10">10%</option><option value="15" selected>15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></label>` +
+      `<label class="field"><span class="field-row"><span>输出上限</span><span class="field-val" id="calc-output-val"></span></span>` +
       `<input id="calc-output" type="range" min="8000" max="128000" step="4000" value="32000"></label>` +
-      `<label class="field"><span class="field-row"><span>当前已用（实测 + 估算）</span><span class="field-val" id="calc-used-val"></span></span>` +
+      `<label class="field"><span class="field-row"><span>当前已用</span><span class="field-val" id="calc-used-val"></span></span>` +
       `<input id="calc-used" type="range" min="0" max="200000" step="2000" value="96000"></label>` +
       `</div>` +
       `<div class="calc-results">` +
       `<div class="bar-wrap">` +
-      `<div class="bar-title-row"><span class="bar-title">输入窗口占用示意</span><span class="status-pill safe" id="calc-status">安全区</span></div>` +
+      `<div class="bar-title-row"><span class="bar-title">窗口占用</span><span class="status-pill safe" id="calc-status">安全区</span></div>` +
       `<div class="budget-bar" id="calc-bar">` +
       `<div class="budget-fill" id="calc-fill"></div>` +
       `<div class="budget-mark precompute" id="calc-mark-precompute"><span class="mark-label" id="calc-mark-precompute-label"></span></div>` +
@@ -543,14 +538,13 @@
       `<div class="bar-axis"><span>0</span><span id="calc-axis-mid"></span><span id="calc-axis-max"></span></div>` +
       `</div>` +
       `<div class="calc-stats">` +
-      `<div class="stat"><span class="stat-label">自动压缩触发点（ceiling）</span><span class="stat-value" id="calc-ceiling"></span></div>` +
-      `<div class="stat"><span class="stat-label">默认预留区</span><span class="stat-value" id="calc-reserve"></span></div>` +
-      `<div class="stat"><span class="stat-label">本次回复输出上限 maxTokens</span><span class="stat-value" id="calc-maxtokens"></span></div>` +
-      `<div class="stat"><span class="stat-label">距触发点剩余</span><span class="stat-value" id="calc-remaining"></span></div>` +
-      `<div class="stat"><span class="stat-label">后台预计算大概从（示意）</span><span class="stat-value" id="calc-precompute"></span></div>` +
-      `<div class="stat"><span class="stat-label">摘要请求可用空间 summaryRoom</span><span class="stat-value" id="calc-summaryroom"></span></div>` +
+      `<div class="stat"><span class="stat-label">触发点 ceiling</span><span class="stat-value" id="calc-ceiling"></span></div>` +
+      `<div class="stat"><span class="stat-label">本次输出上限</span><span class="stat-value" id="calc-maxtokens"></span></div>` +
+      `<div class="stat"><span class="stat-label">距触发剩余</span><span class="stat-value" id="calc-remaining"></span></div>` +
+      `<div class="stat"><span class="stat-label">摘要空间（估）</span><span class="stat-value" id="calc-summaryroom"></span></div>` +
       `</div>` +
       `<div class="calc-explain" id="calc-explain"></div>` +
+      `<details class="calc-more"><summary>公式与 overflow 收缩</summary><div id="calc-details"></div></details>` +
       `</div>` +
       `</div>`
 
@@ -577,8 +571,6 @@
       const room = Math.floor(win * 0.99) - used
       const maxTokens = Math.min(requested, Math.max(1024, room))
       const summaryRoom = Math.max(0, win - Math.min(16000, maxTokens))
-
-      // 示意：按 cycleStart = 0 估算后台预计算线；实际为 ceiling - min(60000, (ceiling - cycleStart)/2)
       const lead = Math.min(60000, Math.floor(Math.max(0, ceiling) / 2))
       const precomputeLine = Math.max(0, ceiling - lead)
 
@@ -592,46 +584,44 @@
       text("calc-mark-precompute").style.left = pctOf(precomputeLine).toFixed(2) + "%"
       text("calc-mark-precompute-label").textContent = "预计算 ~" + fmtK(precomputeLine)
 
-      text("calc-window-val").textContent = fmtK(win) + " (" + fmt(win) + ")"
+      text("calc-window-val").textContent = fmtK(win)
+      text("calc-buffer-val").textContent = pct + "% · 留 " + fmtK(reserve)
       text("calc-output-val").textContent = fmtK(output)
-      text("calc-used-val").textContent = fmtK(used) + " · " + Math.round((used / win) * 100) + "%"
+      text("calc-used-val").textContent = fmtK(used) + " (" + Math.round((used / win) * 100) + "%)"
       text("calc-axis-mid").textContent = fmtK(win / 2)
       text("calc-axis-max").textContent = fmtK(win)
       text("calc-ceiling").innerHTML = fmt(ceiling) + " <small>tokens</small>"
-      text("calc-reserve").innerHTML = fmt(reserve) + " <small>tokens</small>"
       text("calc-maxtokens").innerHTML = fmt(maxTokens) + " <small>tokens</small>"
-      text("calc-remaining").innerHTML =
-        (ceiling - used >= 0 ? "+" : "") + fmt(ceiling - used) + " <small>tokens</small>"
-      text("calc-precompute").innerHTML = "~" + fmt(precomputeLine) + " <small>tokens</small>"
+      text("calc-remaining").innerHTML = (ceiling - used >= 0 ? "+" : "") + fmt(ceiling - used) + " <small>tokens</small>"
       text("calc-summaryroom").innerHTML = "~" + fmt(summaryRoom) + " <small>tokens</small>"
 
       const status = text("calc-status")
       status.classList.remove("safe", "warn", "danger")
-      if (used >= ceiling) {
-        status.classList.add("danger")
-        status.textContent = "已到触发点：下一步自动压缩"
-      } else if (used >= precomputeLine) {
-        status.classList.add("warn")
-        status.textContent = "接近上限：后台摘要可能已启动"
-      } else {
-        status.classList.add("safe")
-        status.textContent = "安全区：正常发送，前缀稳定"
-      }
-
       let advice = ""
       if (used >= ceiling) {
-        advice = `已越过触发点 <strong>${fmt(ceiling)}</strong>：下一次自动压缩会把上下文压成一份 checkpoint（摘要 + 最近保留段），把占用降回几万 token 量级。`
+        status.classList.add("danger")
+        status.textContent = "该压缩了"
+        advice = `已越过触发点 <strong>${fmt(ceiling)}</strong>，下一步会压成 checkpoint。`
       } else if (used >= precomputeLine) {
-        advice = `已进入后台预计算区间：距离触发点不到 <strong>${fmt(ceiling - precomputeLine)}</strong> token，系统可能已在后台写好摘要并扣住，等到点直接换入，几乎零等待。`
+        status.classList.add("warn")
+        status.textContent = "接近上限"
+        advice = `后台摘要可能已启动，到 <strong>${fmt(ceiling)}</strong> 时直接换入。`
       } else {
-        advice = `还在安全区。距触发点还有 <strong>${fmt(ceiling - used)}</strong> token；继续追加消息不会改动已有前缀，prompt cache 保持命中。`
+        status.classList.add("safe")
+        status.textContent = "安全区"
+        advice = `距触发还有 <strong>${fmt(ceiling - used)}</strong> token，前缀缓存稳定。`
       }
+      text("calc-explain").innerHTML = advice
 
-      text("calc-explain").innerHTML =
-        `<div><strong>现在：</strong>${advice}</div>` +
-        `<div style="margin-top:6px"><strong>本次输出上限：</strong>maxTokens = min(输出上限 ${fmtK(requested)}, max(1,024, floor(窗口 × 99%) − 已用)) = <strong>${fmt(maxTokens)}</strong>。这样输入 + 输出不会超过窗口。</div>` +
-        `<div class="overflow-row"><strong>如果此刻被 provider 拒绝（ContextOverflow）：</strong>摘要目标先降到 <span class="step-pill hit">85% → ${fmtK(Math.min(ceiling, Math.floor(used * 0.85)))}</span>，仍被拒则依次尝试 <span class="step-pill">70% → ${fmtK(Math.floor(used * 0.7))}</span> <span class="step-pill">50% → ${fmtK(Math.floor(used * 0.5))}</span> <span class="step-pill">35% → ${fmtK(Math.floor(used * 0.35))}</span></div>` +
-        `<div style="margin-top:6px;font-size:12px;color:var(--text-faint)">预计算线按 cycleStart = 0 作示意；源码实际取 ceiling − min(60k, (ceiling − cycleStart) / 2)，cycleStart 是本轮第一条实测 assistant 的 prompt token。summaryRoom 也做了简化（按 16k 摘要预留估算）。</div>`
+      text("calc-details").innerHTML =
+        `<div class="formula-line">触发点 = 窗口 − max(floor(窗口 × 15%), 窗口 ≥ 32k ? 16k : 0)，可用 buffer 覆盖：当前 = ${fmt(win)} − ${fmt(reserve)} = <strong>${fmt(ceiling)}</strong>。</div>` +
+        `<div class="formula-line">maxTokens = min(输出上限, max(1024, floor(窗口 × 99%) − 已用)) = <strong>${fmt(maxTokens)}</strong>；摘要空间 ≈ 窗口 − min(16k, maxTokens) = <strong>${fmt(summaryRoom)}</strong>。</div>` +
+        `<div class="formula-line">被 provider 拒绝 overflow 时，摘要目标按当前估计逐级收缩：` +
+        `<span class="step-pill hit">85% → ${fmtK(Math.min(ceiling, Math.floor(used * 0.85)))}</span> ` +
+        `<span class="step-pill">70% → ${fmtK(Math.floor(used * 0.7))}</span> ` +
+        `<span class="step-pill">50% → ${fmtK(Math.floor(used * 0.5))}</span> ` +
+        `<span class="step-pill">35% → ${fmtK(Math.floor(used * 0.35))}</span></div>` +
+        `<div class="formula-line muted">教学简化：预计算线按 cycleStart = 0 估算（源码为 ceiling − min(60k, (ceiling − cycleStart) / 2)）；summaryRoom 按 16k 预留估算。</div>`
     }
 
     for (const input of [windowInput, bufferSelect, outputInput, usedInput]) {
@@ -661,35 +651,30 @@
       return {
         tokens,
         cycleStart: tokens,
-        held: "none", // none | writing | ready
+        held: "none",
         timer: null,
         checkpoint: null,
         history,
         totalTurns: 4,
         compactionCount: 0,
-        cache: "hot", // hot | rewritten
-        logs: [
-          { kind: "info", text: "演示开始：模型窗口 200k，默认预留 15% → 自动压缩触发点 170k；当前有 4 轮对话共 72k token。" },
-          { kind: "info", text: "尝试继续发送消息，观察后台摘要、到达阈值换入、手动压缩与 overflow 压缩。" },
-        ],
+        cache: "hot",
+        logs: [{ kind: "info", text: "初始：4 轮对话共 72k；窗口 200k，触发点 170k。" }],
       }
     }
     let sim = makeInitial()
-    const precomputeLead = () =>
-      Math.min(60000, Math.floor(Math.max(0, CEILING - sim.cycleStart) / 2))
+    const precomputeLead = () => Math.min(60000, Math.floor(Math.max(0, CEILING - sim.cycleStart) / 2))
     const precomputeThreshold = () => CEILING - precomputeLead()
 
     const log = (text, kind = "info") => {
       sim.logs.push({ kind, text })
-      if (sim.logs.length > 30) sim.logs = sim.logs.slice(-30)
+      if (sim.logs.length > 24) sim.logs = sim.logs.slice(-24)
     }
 
     container.innerHTML =
-      `<div class="widget-head"><div class="widget-title">压缩模拟器</div><div class="widget-sub">窗口 200k · 触发点 170k · 跟着按钮点，看每一步发生时历史与缓存怎么变</div></div>` +
       `<div class="sim-controls">` +
-      `<button class="btn btn-primary btn-small" type="button" data-sim="send">发送一轮对话（+15k）</button>` +
+      `<button class="btn btn-primary btn-small" type="button" data-sim="send">发送 +1 轮（+15k）</button>` +
       `<button class="btn btn-small" type="button" data-sim="manual">手动 /compact</button>` +
-      `<button class="btn btn-small" type="button" data-sim="overflow">模拟 provider 报 overflow</button>` +
+      `<button class="btn btn-small" type="button" data-sim="overflow">模拟 overflow</button>` +
       `<button class="btn btn-small btn-ghost" type="button" data-sim="reset">重置</button>` +
       `</div>` +
       `<div class="sim-status" id="sim-status"></div>` +
@@ -707,24 +692,22 @@
     const el = (id) => $("#" + id, container)
 
     const render = () => {
-      // status chips
       const heldText =
         sim.held === "none"
           ? '<span class="sim-chip">预备摘要：无</span>'
           : sim.held === "writing"
             ? '<span class="sim-chip held">后台摘要：写入中…</span>'
-            : '<span class="sim-chip held">预备摘要：已就绪（held，未换入）</span>'
+            : '<span class="sim-chip held">预备摘要：已就绪（held）</span>'
       const cacheText =
         sim.cache === "hot"
-          ? '<span class="sim-chip hot">缓存：热（前缀未变）</span>'
-          : '<span class="sim-chip cold">缓存：前缀已重写（新 checkpoint）</span>'
-      const cpText = sim.checkpoint
-        ? `<span class="sim-chip">历史起点：S${sim.compactionCount} checkpoint</span>`
-        : '<span class="sim-chip">历史起点：第 1 条消息</span>'
+          ? '<span class="sim-chip hot">缓存：热</span>'
+          : '<span class="sim-chip cold">缓存：前缀已重写</span>'
       el("sim-status").innerHTML =
-        `<span class="sim-chip">当前占用：<b>${fmt(sim.tokens)}</b> / ${fmt(WINDOW)} tokens</span>` + cpText + heldText + cacheText
+        `<span class="sim-chip">占用 <b>${fmt(sim.tokens)}</b> / 200k</span>` +
+        `<span class="sim-chip">起点：${sim.checkpoint ? `S${sim.compactionCount}` : "第 1 条"}</span>` +
+        heldText +
+        cacheText
 
-      // bar
       const pre = precomputeThreshold()
       const fill = el("sim-fill")
       fill.style.width = Math.max(0, Math.min(100, (sim.tokens / WINDOW) * 100)).toFixed(2) + "%"
@@ -734,17 +717,13 @@
       el("sim-mark-pre").style.left = ((pre / WINDOW) * 100).toFixed(2) + "%"
       el("sim-mark-pre-label").textContent = "预计算 ~" + fmtK(pre)
 
-      // history chips
       const chips = []
       for (const item of sim.history) {
-        if (item.type === "checkpoint") chips.push(`<span class="hist-item checkpoint">${esc(item.label)} · ~${fmtK(item.tokens)}</span>`)
-        else if (item.type === "recent") chips.push(`<span class="hist-item checkpoint">${esc(item.label)} · ~${fmtK(item.tokens)}</span>`)
-        else chips.push(`<span class="hist-item turn">${esc(item.label)} · ${fmtK(item.tokens)}</span>`)
+        if (item.type === "turn") chips.push(`<span class="hist-item turn">${esc(item.label)} · ${fmtK(item.tokens)}</span>`)
+        else chips.push(`<span class="hist-item checkpoint">${esc(item.label)} · ~${fmtK(item.tokens)}</span>`)
       }
-      el("sim-history").innerHTML =
-        chips.length > 0 ? chips.join('<span class="hist-arrow">·</span>') : '<span class="hist-arrow">（空历史）</span>'
+      el("sim-history").innerHTML = chips.length > 0 ? chips.join('<span class="hist-arrow">·</span>') : ""
 
-      // logs
       const logBox = el("sim-log")
       logBox.innerHTML = sim.logs
         .map(
@@ -768,38 +747,29 @@
       clearTimer()
       sim.compactionCount++
       sim.held = "none"
-      const summaryTokens = 4000
-      const recentTokens = 5000
-      const nextTokens = summaryTokens + recentTokens
+      const nextTokens = 4000 + 5000
       sim.history = [
-        { type: "checkpoint", label: "S" + sim.compactionCount + " 摘要", tokens: summaryTokens },
-        { type: "recent", label: "recent-context", tokens: recentTokens },
+        { type: "checkpoint", label: "S" + sim.compactionCount + " 摘要", tokens: 4000 },
+        { type: "recent", label: "recent", tokens: 5000 },
       ]
       sim.tokens = nextTokens
       sim.cycleStart = nextTokens
       sim.checkpoint = true
       sim.cache = "rewritten"
-      log(
-        `压缩完成（${reason}）：活跃历史被替换为 S${sim.compactionCount} checkpoint（摘要 ~4k + recent-context ~5k），占用降到 ${fmt(nextTokens)} token。`,
-        "good",
-      )
-      log("前缀被重写：prompt cache 从新 checkpoint 重新开始写入；之后继续追加消息时前缀保持稳定。", "info")
+      log(`压缩完成（${reason}）→ S${sim.compactionCount} + recent，占用降到 ${fmt(nextTokens)}。`, "good")
+      log("前缀被重写，缓存重新开始；之后追加消息前缀保持稳定。", "info")
       render()
     }
 
     const startBackground = () => {
       sim.held = "writing"
-      const threshold = precomputeThreshold()
-      log(
-        `达到后台预计算线（触发点 ${fmt(CEILING)} − min(60k, 可用空间一半) = ${fmt(threshold)}）：后台开始把最新一轮之前的前缀写成摘要…`,
-        "info",
-      )
+      log(`到达预计算线 ${fmt(precomputeThreshold())}：后台开始写摘要…`, "info")
       render()
       sim.timer = setTimeout(() => {
         sim.timer = null
         if (sim.held !== "writing") return
         sim.held = "ready"
-        log("后台摘要写好了，但先扣住不换入（held）：现在换入会改写前缀、丢弃热缓存。等真正到期再换。", "good")
+        log("摘要就绪（held）：先不换入，避免改写前缀、丢掉热缓存。", "good")
         render()
       }, 1500)
     }
@@ -808,14 +778,14 @@
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
-        log("到达触发点，但后台摘要还在写：前台等它完成（通常只差剩余部分）…", "warn")
+        log("到达触发点时后台还在写：等它写完…", "warn")
       }
       if (sim.held === "ready") {
-        log("到达自动压缩触发点：直接把已就绪的后台摘要换入（usePrecomputed），不需要重新生成。", "good")
-        swapCompact("auto · swap 换入预备摘要")
+        log("到达触发点：直接换入后台摘要（swap）。", "good")
+        swapCompact("auto · swap")
       } else {
-        log("到达自动压缩触发点：没有预备摘要，开始前台摘要压缩（summarize），整段对话原样发送以复用缓存并追加摘要提示。", "warn")
-        swapCompact("auto · 前台 summarize")
+        log("到达触发点：没有预备摘要，前台生成摘要（summarize）。", "warn")
+        swapCompact("auto · summarize")
       }
     }
 
@@ -824,7 +794,7 @@
       sim.tokens += TURN_COST
       sim.history.push({ type: "turn", label: "E" + sim.totalTurns, tokens: TURN_COST })
       if (sim.cache === "rewritten") sim.cache = "hot"
-      log(`发送一轮新对话（约 +${fmtK(TURN_COST)} token）→ 当前 ${fmt(sim.tokens)} token。追加在末尾，不改变已有前缀。`, "info")
+      log(`+1 轮对话 → ${fmt(sim.tokens)} token。`, "info")
       if (sim.tokens >= CEILING) {
         autoCompact()
         return
@@ -838,44 +808,40 @@
 
     const manualCompact = () => {
       if (sim.tokens <= 10000) {
-        log("手动 /compact：Nothing to compact yet（可压缩内容太少），忽略。", "warn")
+        log("内容太少，Nothing to compact yet。", "warn")
         render()
         return
       }
-      log("收到手动 /compact 控制项（走 inbox，与普通消息同队列；完成后会写入一条 completed 压缩消息）。", "info")
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
-        log("后台摘要尚未完成，先等它写完…", "info")
+        log("手动 /compact：等后台摘要写完…", "info")
       }
       if (sim.held === "ready") {
-        log("手动压缩：正好有已就绪的预备摘要，直接换入。", "good")
-        swapCompact("manual · swap 换入预备摘要")
+        log("手动 /compact：直接换入预备摘要。", "good")
+        swapCompact("manual · swap")
       } else {
-        log("手动压缩：重新生成摘要（如果整段对话仍放得下，会原样发送以复用缓存）。", "info")
+        log("手动 /compact：前台生成摘要。", "info")
         swapCompact("manual · summarize")
       }
     }
 
     const simulateOverflow = () => {
       if (sim.tokens <= 10000) {
-        log("模拟 provider 报 ContextOverflow：内容本来就很少，压缩无意义。", "warn")
+        log("内容太少，压缩无意义。", "warn")
         render()
         return
       }
       const rejected = sim.tokens
-      log(`provider 拒绝请求：ContextOverflow（请求过长）。被拒时估计值 ≈ ${fmt(rejected)} token。`, "bad")
+      log(`provider 拒绝：ContextOverflow（≈ ${fmt(rejected)}）。`, "bad")
       log(
-        `deliver 收缩：首次目标 = min(触发点, floor(${fmt(rejected)} × 0.85)) = ${fmt(
-          Math.min(CEILING, Math.floor(rejected * 0.85)),
-        )} token；仍被拒就依次乘 0.70 / 0.50 / 0.35，并把转录逐级退化为纯文本。`,
+        `目标 = min(170k, floor(${fmt(rejected)} × 85%)) = ${fmt(Math.min(CEILING, Math.floor(rejected * 0.85)))}；仍被拒再降 70% / 50% / 35%。`,
         "warn",
       )
       if (sim.held === "writing") {
         clearTimer()
         sim.held = "ready"
       }
-      log("本次在 85% 目标即成功生成摘要（演示只展示第一档收缩）。", "info")
       swapCompact("overflow · 85%")
     }
 
@@ -911,9 +877,9 @@
       container.remove()
       return
     }
-    const visible = 8
+    const visible = 6
     container.innerHTML =
-      `<div class="widget-head"><div class="widget-title">按问题进入</div><div class="widget-sub">点击问题会直接展开对应章节并滚动过去 · 共 ${items.length} 个问题</div></div>` +
+      `<div class="widget-note">点击展开对应章节 · 共 ${items.length} 个问题</div>` +
       `<div class="scenario-grid">` +
       items
         .map(

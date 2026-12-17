@@ -1,7 +1,7 @@
 ---
 level: 进阶
 minutes: 6
-summary: 环境性上下文如何用值增量维护：哈希与 Blob、初始基线与增量更新、缓存友好的排序、压缩后的纪元推进与 revert 回滚。
+summary: 指令的值增量、缓存友好排序、压缩纪元与 revert 回滚。
 tags: [Instructions, 增量, 纪元, 缓存]
 questions:
   - 改了 AGENTS.md 模型什么时候能看到？

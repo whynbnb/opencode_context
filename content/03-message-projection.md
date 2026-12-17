@@ -1,7 +1,7 @@
 ---
 level: 深入
 minutes: 9
-summary: 持久历史如何投影成模型可见消息：三种历史边界、压缩与指令更新过滤、Assistant 重放规则与 Checkpoint 文本格式。
+summary: 压缩边界、历史过滤、消息类型转换与 Assistant 重放规则。
 tags: [历史, 投影, Boundary, 重放]
 questions:
   - 压缩后历史从哪一条开始读？

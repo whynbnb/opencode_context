@@ -1,7 +1,7 @@
 ---
 level: 进阶
 minutes: 6
-summary: 压缩与工具输出的配置项、相关特性 Flags、持久/流式事件、用量计费、上下文 HTTP 接口与日志排障清单。
+summary: 配置项、Flags、事件、计费、HTTP 接口与排障。
 tags: [配置, Flags, 事件, 排障]
 questions:
   - compaction.buffer 怎么设？

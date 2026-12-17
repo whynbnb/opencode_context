@@ -605,11 +605,10 @@ function buildPage() {
       const tags = chapter.meta.tags ?? []
       return (
         `<article class="chapter-card" role="button" tabindex="0" data-card="${chapter.slug}" data-level="${escapeHtml(level)}" aria-label="展开章节：${escapeHtml(chapter.title)}">` +
-        `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span></div>` +
+        `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${levelClass(level)}">${escapeHtml(level)}</span><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span></div>` +
         `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
         `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
-        `<div class="card-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
-        `<div class="card-foot"><span class="card-time">约 ${escapeHtml(minutes)} 分钟</span><span class="card-open">展开阅读 <span aria-hidden="true">→</span></span></div>` +
+        `<div class="card-foot"><span class="card-tags">${tags.slice(0, 3).map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</span><span class="card-open">展开 <span aria-hidden="true">→</span></span></div>` +
         `</article>`
       )
     })
@@ -622,13 +621,11 @@ function buildPage() {
       const minutes = chapter.meta.minutes ?? 5
       const tags = chapter.meta.tags ?? []
       const questions = chapter.meta.questions ?? []
-      const secToc = chapter.toc.filter((item) => item.level === 2)
 
       const sectionsHtml = chapter.sections
         .map((section, index) => {
-          const open = index === 0 ? " open" : ""
           return (
-            `<details class="section-block" id="${section.id}"${open}>` +
+            `<details class="section-block" id="${section.id}">` +
             `<summary class="section-summary">` +
             `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
             `<span class="sec-title">${inline(section.text)}</span>` +
@@ -660,19 +657,13 @@ function buildPage() {
         `</div>` +
         `</div>` +
         (questions.length
-          ? `<div class="chapter-questions"><span class="cq-label">本章回答</span><ul>${questions
+          ? `<details class="chapter-questions-box"><summary><span class="cq-label">本章回答</span>${questions.length} 个问题</summary><ul>${questions
               .map((q) => `<li>${escapeHtml(q)}</li>`)
-              .join("")}</ul></div>`
+              .join("")}</ul></details>`
           : "") +
-        (secToc.length
-          ? `<div class="section-toc"><span class="st-label">小节</span>${secToc
-              .map(
-                (item, index) =>
-                  `<button class="toc-chip" type="button" data-open-section="${item.id}"><span>${String(index + 1).padStart(2, "0")}</span>${inline(item.text)}</button>`,
-              )
-              .join("")}</div>`
+        (chapter.leadHtml
+          ? `<details class="chapter-intro"><summary>导语与源码对照</summary><div class="chapter-lead">${chapter.leadHtml}</div></details>`
           : "") +
-        (chapter.leadHtml ? `<div class="chapter-lead">${chapter.leadHtml}</div>` : "") +
         sectionsHtml +
         `</div>` +
         `</details>`
@@ -694,7 +685,7 @@ function buildPage() {
     `<section class="explorer" id="chapters">\n` +
     `<div class="explorer-head">\n` +
     `<div><div class="eyebrow">Deep dives</div><h2 class="explorer-title">深入章节</h2>` +
-    `<p class="explorer-desc">共 ${chapters.length} 章。点击卡片展开正文；每章内部的小节默认折叠，只保留一句预览。也可以按难度筛选，或用右上角搜索框过滤。</p></div>\n` +
+    `<p class="explorer-desc">共 ${chapters.length} 章 · 点卡片展开 · 章内小节默认折叠</p></div>\n` +
     `<div class="explorer-tools"><div class="level-filter" role="group" aria-label="按难度筛选">${filterChips}</div>` +
     `<button class="ghost-btn" type="button" id="expand-all">全部展开</button>` +
     `<button class="ghost-btn" type="button" id="collapse-all">全部折叠</button></div>\n` +

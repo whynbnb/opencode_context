@@ -1,7 +1,7 @@
 ---
 level: 进阶
 minutes: 7
-summary: 从输入入队到一次 Step 结束的完整生命周期：边界循环、物理尝试、错误恢复分支、输出续写与陈旧状态清理。
+summary: 从入队到 Step 结束：边界循环、恢复分支与输出续写。
 tags: [Step, 恢复, 重试, Inbox]
 questions:
   - 一次用户消息会经历哪些步骤？
