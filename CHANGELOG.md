@@ -4,6 +4,13 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [2.1.1] - 2026-12-17
+
+- **source**: opencode `v2.6.0` (`853d4fed00`)
+- **changed**:
+  - 在首页「窗口预算」计算器的「公式与 overflow 收缩」折叠条里，补充解释什么是「被 provider 拒绝 overflow」：本地估算认为放得下、但 provider 真实计数/上限更严格时，请求在产生任何输出前被以 `ContextOverflow`（或 `PayloadTooLarge`）拒绝；随后同一 Step 内触发一次 overflow 压缩，摘要目标从被拒估计的 85% 起逐级收缩。
+  - 为该说明增加醒目的提示块样式（`.overflow-explain`）。
+
 ## [2.1.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)（内容事实未变，继续精简呈现）

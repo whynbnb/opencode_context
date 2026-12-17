@@ -1010,6 +1010,16 @@ thead th code {
 .formula-line strong {
   color: var(--text);
 }
+.formula-line.overflow-explain {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn-border) 55%, transparent);
+  color: var(--text-soft);
+}
+.formula-line.overflow-explain + .formula-line.overflow-explain {
+  margin-top: 6px;
+}
 .step-pill {
   display: inline-block;
   font-size: 11.5px;

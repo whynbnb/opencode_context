@@ -616,7 +616,9 @@
       text("calc-details").innerHTML =
         `<div class="formula-line">触发点 = 窗口 − max(floor(窗口 × 15%), 窗口 ≥ 32k ? 16k : 0)，可用 buffer 覆盖：当前 = ${fmt(win)} − ${fmt(reserve)} = <strong>${fmt(ceiling)}</strong>。</div>` +
         `<div class="formula-line">maxTokens = min(输出上限, max(1024, floor(窗口 × 99%) − 已用)) = <strong>${fmt(maxTokens)}</strong>；摘要空间 ≈ 窗口 − min(16k, maxTokens) = <strong>${fmt(summaryRoom)}</strong>。</div>` +
-        `<div class="formula-line">被 provider 拒绝 overflow 时，摘要目标按当前估计逐级收缩：` +
+        `<div class="formula-line overflow-explain"><strong>什么是「被 provider 拒绝 overflow」？</strong>本地估算（实测锚点 + 字符估算）认为这次请求放得下，但 provider 的真实 token 计数或窗口上限更严格：请求刚发出、还没产生任何回答或工具调用，就被直接以「上下文过长」拒绝（错误类型 <code>ContextOverflow</code>，有时是 <code>PayloadTooLarge</code>）。</div>` +
+        `<div class="formula-line overflow-explain">OpenCode 收到这种拒绝后，会在同一个 Step 内立即触发一次 <strong>overflow 压缩</strong>（每个 Step 最多一次），并以这次被拒请求的估计大小为基准，把摘要目标先降到它的 85%；若仍被拒，就按 70% / 50% / 35% 继续缩小，同时逐级把旧对话转录成更短的纯文本：</div>` +
+        `<div class="formula-line">摘要目标按当前估计逐级收缩：` +
         `<span class="step-pill hit">85% → ${fmtK(Math.min(ceiling, Math.floor(used * 0.85)))}</span> ` +
         `<span class="step-pill">70% → ${fmtK(Math.floor(used * 0.7))}</span> ` +
         `<span class="step-pill">50% → ${fmtK(Math.floor(used * 0.5))}</span> ` +
