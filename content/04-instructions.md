@@ -1,0 +1,289 @@
+# 指令系统：值增量、哈希 Blob 与纪元
+
+> 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`
+
+"指令"是除对话历史与工具定义之外，模型需要持续看到的全部**环境性上下文**：系统日期、运行环境（目录、git、平台）、AGENTS.md / CLAUDE.md、MCP 使用说明、技能目录、引用源、机器说明、环境密钥说明、Code Mode 说明、当前 agent 的专属指令，以及会话级动态条目（`api/<key>`）。
+
+OpenCode 2.x 不把这些拼成一个大字符串每步重发，而是把它们建模为**一组有 key 的指令源（Sources）**，每个源的值是规范化 JSON，按内容哈希存储；每步只需对比哈希，发生变化时才把一段"更新说明"作为系统消息追加进历史——而初始值则在每步请求的 system 段重放为稳定基线。
+
+## 1. 数据模型
+
+```ts
+interface Source {
+  key: Key                       // 如 "core/date"、"core/cwd-instructions"、"core/instructions"、"api/todo"
+  read: Effect<Json | Unavailable | Removed>
+  initial(value: Json): string | undefined
+  changed(previous: Json, current: Json): string | undefined
+  removed(previous: Json): string | undefined
+}
+```
+
+- **`Unavailable`**：读取暂时失败（例如远程环境离线）。已有基线时保留旧值；**初始同步**时若存在不可用源，会阻塞 `InitializationBlocked`，使已投递输入保持 pending，避免在缺少关键指令的情况下开跑。
+- **`Removed`**：源存在但值已消失（文件被删、agent 指令被移除等）。若此前有值，则产生 `delta[key] = "removed"` 并渲染移除说明。
+
+`Instructions.make(definition)` 把类型化定义包装为 `Source`：值先经 `codec` 编码成 canonical JSON 再参与哈希与存储；解码失败的**历史**值在渲染时直接跳过（`changed`/`removed` 返回 `undefined`）。
+
+### 1.1 内容寻址与 Delta
+
+```ts
+hash(value) = SHA-256(canonicalJson(value))         // canonical-json：键排序、无多余空白
+
+Admission = { delta: { [key]: hash | "removed" }, blobs: { [hash]: value } }
+
+diff(observed, previous?):
+  if previous == undefined && 存在 Unavailable 源:
+      fail InitializationBlocked(keys)              // 只在建立初始基线时阻塞
+  for entry in observed:
+      entry 为 Unavailable → 跳过（保留旧值）
+      entry 为 Removed    → 若 previous 有该 key，delta[key] = "removed"
+      否则 next = hash(value)
+            若 previous?.[key] === next → 跳过
+            delta[key] = next; blobs[next] = value
+```
+
+所有被引用到的值只存一份到 `instruction_blob(hash, value)`（`insertBlobs` 在事件提交时 `onConflictDoNothing` 写入）。
+
+### 1.2 `instruction_state` 行
+
+| 列 | 含义 |
+| --- | --- |
+| `epoch_start` | 当前纪元的起始消息序号；早于它的 `instructions` 更新通知在历史读取时被过滤（已并入基线） |
+| `through_seq` | 已折叠进 `current_values` 的最新 `instructions.updated` 事件序号 |
+| `initial_values` | 本纪元基线：`{ key → hash }`，请求 system 第二段由它渲染 |
+| `current_values` | 最新已知值：`{ key → hash }`，用于下一步 diff |
+
+## 2. 一次同步的完整流程
+
+```text
+每个物理尝试前（prepareContext）:
+  InstructionState.prepare(db, bus, instructions, sessionID)
+    ├─ observe:
+    │     observed = Instructions.read(instructions)          // 所有源并发读取一次
+    │     stored   = SELECT * FROM instruction_state WHERE session_id = ?
+    │     diff     = observeAgainst(observed, stored?.current_values)
+    │     return { sessionID, initial: !stored, previous, current, delta, blobs }
+    │
+    └─ commit:
+          if !initial && delta 为空: return
+          text = initial ? "" : renderUpdateText(db, instructions, observation)
+          bus.publish(SessionEvent.InstructionsUpdated,
+                      { sessionID, delta, text? },
+                      { metadata: initial ? { instructions: { initial: true } } : undefined,
+                        commit: () => insertBlobs(db, blobs) })
+```
+
+事件发布后，`projector.ts` 处理 `SessionEvent.InstructionsUpdated`：
+
+```ts
+run(db, event)                                      // 投影端生成系统消息（见下）
+InstructionState.apply(db, sessionID, event.durable.seq, event.data.delta)
+  current = applyHashDelta(stored?.current_values ?? {}, delta)
+  if 无 stored: initialize(db, sessionID, seq, current)     // epoch_start = seq, through_seq = seq
+  else: UPDATE instruction_state SET through_seq = seq, current_values = current
+```
+
+`message-updater.ts` 对同一事件：
+
+```ts
+case "session.instructions.updated":
+  if event.data.text === undefined: return           // 初始同步没有 text，不产生消息
+  appendMessage(System({
+    id, type: "system", text: event.data.text,
+    description: `Instructions updated: ${Object.keys(delta).join(", ")}`,
+    metadata: { ...event.metadata, notice: "instructions",
+                instructionSources: keys, instructionDelta: delta },
+    time: created
+  }))
+```
+
+于是：
+
+- **初始同步**（会话第一次运行）：`initial = true`，`delta` 是全部源的哈希，`text = ""`，事件 metadata 带 `instructions: { initial: true }`，不产生任何历史消息；请求的 system 基线从此时起可以渲染。
+- **之后的每次变化**：只对变化的 key 渲染 `changed` / `removed` 文案，冻结为 `text` 写入事件并投影成一条 `system` 消息（按时间顺序进入历史）。模型因此收到"某某上下文变了，以下是新值"的叙述，而之前旧值在 system 基线与历史中并存但已被明确声明被取代。
+- **不可用源**：`diff` 跳过它，`current_values` 保持原哈希；不会产生更新。
+- **未知 key 的源**：`renderInitial` / `renderUpdate` 按 `instructions` 列表顺序输出；delta 里但不在当前源列表的 key 不渲染。
+
+### 2.1 更新文案如何生成
+
+`renderUpdateText` 先把被替换 key 的**旧值**从 `instruction_blob` 取回，再把 delta 里的新哈希解析为新值，然后调用：
+
+```ts
+Instructions.renderUpdate(instructions, previous, deltaOptionMap):
+  for source in instructions (按固定顺序):
+      if source.key 不在 delta: continue
+      current = delta[source.key]
+      if current 是 None（removed）:
+          if key 不在 previous: skip
+          text = source.removed(previous[key])
+      else:
+          text = key 在 previous ? source.changed(previous[key], current)
+                                 : source.initial(current)
+      if text != undefined: parts.push(text)
+  return parts.join("\n\n")
+```
+
+`requireText` 保证任何渲染结果非空，否则抛错（防止产生"空的系统更新"）。
+
+## 3. 指令源清单与顺序
+
+`SessionContext.select` 中的 `Instructions.combine([...])` 顺序即基线渲染顺序（`combine` 会拒绝重复 key）：
+
+```text
+ 1. core/codemode              Code Mode 目录（取决于工具快照中的 codeModeCatalog）
+ 2. core/codemode-agents       当 codeModeAgents 开启/可用时的 agent()/llm() 说明
+ 3. core/mcp-guidance          MCP 工具使用说明（由 mcp 服务按已快照工具生成）
+ 4. core/references            Reference 源说明
+ 5. core/skill-guidance        可用技能目录与指引（受权限策略过滤）
+ 6. core/machines              配对机器说明
+ 7. core/instructions          项目/用户级指令发现（InstructionDiscovery）
+ 8. core/date                  今天日期
+ 9. core/environment           <env> 块：工作目录/workspace/git/平台/临时目录（或机器 cwd）
+10. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（可跨祖先查找）
+11. core/secrets               环境密钥使用说明（env_secrets flag）
+12. core/agent                 当前 agent 的专属 instructions（见下）
+13. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
+```
+
+源码注释明确了排序意图：
+
+> "Ordered from most to least shared across sessions so the baseline stays a reusable prompt-cache prefix: user-level catalog and guidance, then project instructions, then the date and environment, which vary by day and directory."
+>
+> "Last: it changes whenever the user switches agents, so the sources above stay cached."
+
+也就是说：**越稳定、跨会话越共享的源越靠前**；`core/agent` 放最后，切换 agent 时只改变基线尾部，前面的字节保持缓存命中。日期与环境随天/目录变化，也尽量靠后。
+
+### 3.1 `core/agent` 源的特殊设计
+
+`AgentInstructions.make(agent)` 的值不是裸文本，而是：
+
+```ts
+{ id, active, inactive, changed }
+```
+
+- `initial` → `active`
+- `changed(prev, cur)`：若 agent id 变了 → `${prev.inactive}\n\n${cur.active}`（先声明旧的 agent 指令不再适用，再给新的）；id 相同但文本变化 → `cur.changed`
+- `removed`：如果移除时仍是同一 agent（如配置去掉插件导致指令消失），返回 `undefined`（模型没离开这个 agent，不必告诉它"不再是你"）；否则返回 `prev.inactive`
+
+因为同一个 key 覆盖所有 agent，在两个有指令的 agent 之间切换只会产生**一条**更新。
+
+### 3.2 `core/date` / `core/environment` 的变化文案
+
+- 日期：`initial: "Today's date: <date>"`；`changed: "Today's date is now: <date>"`。
+- 环境：`initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`；`changed: "The environment you are running in is now:\n<env>…</env>"`。`<env>` 内容取决于会话 cwd：本地默认目录取本机 workspace/git/platform；`machine:/path` 时只声明 machine 与 cwd；本机其它路径只声明 cwd 与平台。
+- `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。在非本地环境如果读取临时失败（`discovered.unavailable`），已有存储值时返回 `Unavailable` 以保留旧值，否则返回 `Removed` 避免离线阻塞首步。
+- 读取工具（`read`）还会在读取成功后**发现目标路径祖先上的 AGENTS.md/CLAUDE.md**，作为可持久化的 synthetic 指令注入（见 `tool/plugin/read.ts` 中的 `sessionInstructions.discover`），这类消息带 `metadata.instruction.paths`，在上下文用量分析中归入 `agents_local` / `agents_global`。
+
+### 3.3 会话级动态条目 `InstructionEntry`
+
+`api/<key>` 来自 `InstructionEntry` 服务（`session/instruction-entry.ts`），面向插件/自动化写入会话级上下文：
+
+- `put({ sessionID, key, value })`：`JSON` 值；超过 `MaxValueBytes` 报 `ValueTooLargeError`；只有值变化或之前被移除时才更新并刷新 `time_updated`。
+- `remove({ sessionID, key })`：标记 `removed = true, value = null`（保留墓碑以便生成"不再适用"更新）。
+- 渲染格式：
+
+```text
+<context key="todo">
+{... pretty JSON 或原字符串 ...}
+</context>
+```
+
+变化时：
+
+```text
+The context under "<key>" changed and supersedes the previous value:
+<context key="…">…</context>
+```
+
+移除时：`The context under "<key>" no longer applies. Disregard it.`
+
+## 4. 纪元（Epoch）：压缩与指令的衔接
+
+指令更新是**按时间顺序**追加在历史里的。一旦发生压缩，旧历史被摘要替换，如果继续把旧的更新通知放在历史里，既浪费 token 又会重复叙述。于是压缩与指令通过"纪元"衔接：
+
+```text
+session.compaction.ended 投影（projector.ts）:
+  InstructionState.advanceEpoch(db, sessionID, event.durable.seq)
+    UPDATE instruction_state
+    SET epoch_start  = event.seq,
+        through_seq  = event.seq,
+        initial_values = current_values      -- 当前值直接变成新基线，不重新读源、不产生 instructions 事件
+```
+
+效果：
+
+1. 压缩之后的下一次请求，system 第二段直接从 `initial_values` 渲染出**当前的完整指令**；
+2. `history.ts` 的 `messageEntries` 过滤掉 `notice === "instructions"` 且 `seq < epoch_start` 的 `system` 消息；压缩前被折叠的旧更新不会再发送；
+3. 若历史中还存在原生 checkpoint（`native.messages`），它之前的所有 `system` 消息也会被过滤（原生窗口已替代那段历史）；
+4. fork 的子会话在 `seq = 0` 播种基线（采用父会话最新的值），父会话拷贝过来的较早更新通知同样会被新纪元的 `epoch_start` 过滤掉。
+
+### 4.1 回滚（Revert）与指令
+
+`InstructionState.rewind(db, sessionID, boundary)` 在用户**提交 revert** 删除从 `boundary` 起的消息后调用：
+
+```ts
+rewind(db, sessionID, boundary):
+  state = find(sessionID)
+  if !state || state.through_seq < boundary: return
+  kept = at(db, sessionID, boundary - 1)       // 重建到 boundary-1 为止的状态
+  if !kept:
+      删除 instruction_state 行                       // 下次边界重新建立全新基线
+  else:
+      UPDATE SET through_seq = kept.throughSeq,
+                 current_values = kept.current     // 保留 epoch_start 与 initial_values → 基线不变，缓存不失效
+```
+
+`at(db, sessionID, seq)` 从 `epoch_start` 的基线出发，顺序应用 `epoch_start..seq` 之间所有 `instructions` 通知携带的 `metadata.instructionDelta`，重建那一刻的值。若某条通知缺少可解码的 delta，则返回 `undefined` 触发删除重来。
+
+如果 revert 清除了 epoch 起点（`seq < epoch_start`），`at` 返回 `undefined`，状态被清空，下一步会以"初始同步"的方式重新建立基线（`initial_values` 取当时值），并继续保留之前 surviving updates 的正确性（注释说明：新基线覆盖所有幸存更新）。
+
+### 4.2 预览 `InstructionState.preview`
+
+手动压缩与上下文预览使用 `preview`：它读取当前源并与已存 `current_values` 做 diff，但**不提交**；返回的 `update` 文本是"如果现在提交会渲染出的更新"，用于预览展示。`SessionHistory.preview` 返回的 `initial` 用于手动压缩请求的指令基线：已有状态时取当前纪元的 `initial_values`（与正常请求一致），尚无状态（从未运行过指令同步的会话）时取刚观察到的当前值。未提交的 pending 更新只体现在 `instructionUpdate` 预览里；手动压缩完成时纪元推进会把 `current_values` 复制为新的 `initial_values`。
+
+## 5. 伪代码：一条指令从文件到模型
+
+```text
+AGENTS.md 修改
+   │
+   ▼ (下一物理尝试前的 prepareContext)
+Instructions.read  → observed["core/instructions"] = { path, content }
+diff(observed, current_values)
+   │  hash 变化
+   ▼
+bus.publish(session.instructions.updated, { delta: { "core/instructions": newHash }, text })
+   │
+   ├─ projector: InstructionState.apply(seq, delta)         current_values ← newHash
+   └─ message-updater: append System message(text, metadata.notice="instructions",
+                                             instructionSources=["core/instructions"],
+                                             instructionDelta={...})
+   │
+   ▼ (本步请求装配)
+baseTranscript:
+   system[0] = harness prompt
+   system[1] = renderInitial(initial_values)   ← 仍是旧基线（直到纪元因压缩推进）
+   messages  = [..., System("Instructions updated: core/instructions\n<新内容>")]
+   │
+   ▼ (将来某次压缩完成)
+Compaction.Ended → advanceEpoch(seq)
+   epoch_start = seq; initial_values = current_values
+   │
+   ▼ (之后的历史读取)
+messageEntries 过滤 seq < epoch_start 的 instructions 通知；system[1] 渲染新基线
+```
+
+## 6. 本章源码索引
+
+| 内容 | 位置 |
+| --- | --- |
+| Source / make / combine / diff / render | `packages/core/src/instructions/index.ts` |
+| 内置日期与环境源 | `packages/core/src/instructions/builtins.ts` |
+| agent 指令源 | `packages/core/src/instructions/agent.ts` |
+| 观察 / 提交 / 应用 / 纪元 / 回滚 / 预览 | `packages/core/src/session/instruction-state.ts` |
+| 动态条目 | `packages/core/src/session/instruction-entry.ts` |
+| cwd 指令源 | `packages/core/src/session/cwd-instructions.ts` |
+| 指令排序 | `packages/core/src/session/context.ts` L251–272 |
+| 初始基线渲染 | `packages/core/src/session/history.ts` `entriesForRunner`、`instruction-state.ts` `initial` |
+| 过滤更新通知 | `packages/core/src/session/history.ts` L279–292 |
+| 事件投影 | `packages/core/src/session/projector.ts` `InstructionsUpdated` / `Compaction.Ended` 分支 |
+| 更新消息投影 | `packages/core/src/session/message-updater.ts` L151–170 |
+| 契约 | `specs/v2/session.md`「Instructions Are Value Deltas」 |

@@ -1,0 +1,233 @@
+# 请求解剖：System、Tools 与 Messages 如何装配
+
+> 对应源码：`packages/core/src/session/context.ts`、`session/model-request.ts`、`session/runner/to-llm-message.ts`、`session/system-prompt.ts`、`session/runner/prompt/system.txt`、`codemode/*`
+
+## 1. 两阶段装配：`select` 与 `load`
+
+`SessionContext` 把"一次请求需要什么"拆成两个阶段，目的是让"辅助操作"（标题生成、上下文用量预览、手动压缩预览等）只解析自己需要的能力，而不必完整加载历史：
+
+```ts
+// 阶段一（Location 级、较便宜）：固定 Session、agent、指令源集合与工具快照
+select(sessionID):
+  session      = store.get(sessionID)
+  mcpTools.flush()                                   // 等 MCP 工具列表稳定
+  agent        = agents.select(session.agent)
+  policy       = Permission.Policy.fromRules(agent.permissions, session.permissions)
+
+  selectedModel = models.select(session, catalog)
+  mode          = { full: fullCodeMode && codeModeAvailable(policy),
+                    agents: codemode_agents,
+                    repl: full && replFlag && session.parentID ? subagent : … }
+
+  available = modelTools({ model, websearch, fullCodeMode })   // 按模型/能力隐藏工具
+  if !isActionDenied(policy, "subagent") && SubagentDepth.reached(session, store, config) == undefined:
+      available.hidden.add("subagent")               // 达到子代理深度后不再提供 subagent
+  tools = registry.snapshot(policy, { mode, services, api, agents, tools: available })
+
+  cwd = sessionCwd.current(session.id)
+  loaded = parallel-load(
+    InstructionBuiltIns:  日期 + <env> 块（含 cwd，可选 machine）
+    SessionCwdInstructions: 工作目录自身的 AGENTS.md / CLAUDE.md（非本地环境向上找）
+    EnvSecretInstructions:  环境密钥使用说明
+    InstructionDiscovery:   项目/用户级指令发现
+    SkillInstructions:      技能目录与指引（受 policy 过滤）
+    ReferenceInstructions:  引用源说明
+    McpInstructions:        MCP 使用说明
+    MachineInstructions:    配对机器说明
+    InstructionEntry.load: 会话级 `api/<key>` 动态指令条目
+  )
+
+  initialSources = Instructions.combine([
+     CodeMode 目录说明, CodeMode Agents 说明, MCP 说明, References 说明, Skills 说明,
+     Machines 说明, Discovery 指令, BuiltIns(日期/环境), Cwd 指令, Secrets 说明,
+     InstructionEntry 动态条目,
+     AgentInstructions(agent)            // 永远放最后：切换 agent 时只改尾部，前面的前缀保持可缓存
+  ])
+  return { session, agent, instructions: initialSources, tools, replModeKey? }
+
+// 阶段二（较贵）：解析模型并读取活跃历史 + 指令基线
+load(selection):
+  model    = resolveModel(selection.session, { kind: "primary", agent })
+             // = models.resolve(...) 再经 ThinkingSignature.apply 打补丁
+  history  = SessionHistory.entriesForRunner(db, session.id, selection.instructions, model)
+             // 在同一事务里：读消息条目 + 渲染指令初始基线
+  messages = history.entries.map(e => e.message)
+  return { session, agent, model, initial: history.initial, messages, tools,
+           attachmentPaths: SessionBlob.attachmentPaths(blobs, messages) }  // media_blob 开启时
+```
+
+补充细节：
+
+- **`select` 会校验 Location**：当 `session.location.directory / workspaceID` 与当前 Location 不一致时直接中断，表明该 Session 已移动到别处。
+- **模型候选**：`SessionRunnerModel.select` 依次尝试 `session.model`、agent 的 `model`、上次运行用过的模型（`store.lastModel`）、最后是 resolver 的 fallback；若指定了带 `identity` 的 provider 且未登录，会触发授权错误。
+- **标题生成**的模型选择（`selectTitle`）会刻意避开持久推理：若 session 使用 `persistent` 变体则退化为普通变体；优先选 `title` agent 的模型、provider 的 small 模型或更低推理档位（`none`/`minimal`/`low`，且 `low` 只在排序低于当前选择时使用）。
+- **`attachmentPaths`** 在 `media_blob` 开启且 BlobStore 支持时，给每个粘贴附件一个稳定的只读路径；由于同一历史每步得到同样的路径映射，runner、压缩请求与 generate 共享可缓存的相同前缀。
+
+## 2. System 提示词
+
+### 2.1 基础 harness 提示词
+
+`SessionModelRequest.baseTranscript` 构造两个 `SystemPart`：
+
+```ts
+system = [
+  SystemPart( agent.system ? agent.system
+                           : SessionSystemPrompt.make(tools.definitions.map(t => t.name)) ),
+  SystemPart( Instructions.join(initial), metadata: { experimental: { instructions: initial } } )
+].filter(part => part.text.length > 0)
+```
+
+`SessionSystemPrompt.render` 读取 `runner/prompt/system.txt`，并根据**当前存在的工具**追加引导语到 `${OPENCODE_TOOL_GUIDANCE}` 占位符：
+
+| 工具存在 | 追加的引导语（要点） |
+| --- | --- |
+| `shell` | 优先专用工具、回退 shell；不要用 `echo "====";` 这类分隔符串联命令 |
+| `write` | 用 write 创建/整体替换，局部修改优先 edit |
+| `edit` | 解释 `oldString`/`newString`、唯一匹配、`replaceAll` |
+| `question` | 真正需要用户决策时用 `question` 工具而不是纯文本提问 |
+
+此外，当 `full_codemode` 开启且工具集中存在 `execute` 时，`model-request.ts` 会把系统提示中的"并行工具调用"一行替换成 Code Mode 并行提示（`CODEMODE_PARALLEL_LINE`），告诉模型每次 `execute` 都是一整个模型回合，应在一个脚本里批量完成。
+
+> 注意：基础提示词只取决于**工具名集合**，同一组工具的所有会话得到完全相同的字节，这使它成为最稳定的 prompt-cache 前缀。
+
+### 2.2 指令基线（第二段 system）
+
+`Instructions.join(initial)` 把 `instruction_state.initial_values` 中每个源按 `select` 时的顺序渲染并 `\n\n` 拼接。渲染规则（`Instructions.renderInitial`）：源存在且有值才输出；`initial` 渲染器返回 `undefined` 的源被跳过。各来源的值都是规范化 JSON（canonical JSON），内容寻址存储于 `instruction_blob`。
+
+这部分在每步开头都会出现，且**在一次压缩（epoch 推进）之前保持稳定**；运行期间发生变化的源不会修改这段基线，而是以"指令更新"的系统消息追加到历史（见「指令系统」一章）。
+
+## 3. 工具快照
+
+`select` 通过 `Tool.registry.snapshot(policy, options)` 生成 `Tool.Snapshot`（包含 `definitions` 和 `execute`）。影响快照的因素：
+
+1. **权限策略**：agent 权限 + session 级权限；
+2. **模型工具策略** `modelTools({ model, websearch, fullCodeMode })`：按模型是否支持 websearch 等能力裁剪；
+3. **Code Mode**：`full_codemode`、`codemode_repl`、`codemode_agents` 决定直接暴露原始工具还是只暴露 `execute`（REPL 模式还会带 `replModeKey`）；
+4. **子代理深度**：`SubagentDepth.reached` 达到上限后隐藏 `subagent`；
+5. **MCP**：`mcpTools.flush()` 后再快照，MCP 工具按策略进入工具集；
+6. **`opencode://` API**：仅在本地环境且 `opencode_api` flag 开启时启用 Code Mode 的 `opencode://` API 服务，否则禁用/不可用。
+
+请求准备阶段，`SessionModelRequest.prepare` 还会：
+
+- 对定义做深拷贝后交给钩子（`session.context` / `session.compaction` / `session.generate` / `session.title`），钩子可按 key 重命名或改动 schema；
+- 以对象身份（其次按名称）把钩子返回的定义映射回真实工具，钩子"凭空发明"的定义会被丢弃；
+- 发给 provider 的工具定义统一来自这个 `hooked` Map。
+
+## 4. 消息列表
+
+`baseTranscript` 将 `loaded.messages` 逐条交给 `toLLMMessages`（逐条转换，以便保留消息 `metadata` 供钩子读取）：
+
+```ts
+messages = input.messages.flatMap(message =>
+  toLLMMessages([message], model.ref, metadataKey, attachmentPaths, credentialID)
+    // 若转换结果 id 仍等于原消息 id，则把原始 metadata 带回 RequestMessage（仅钩子可见）
+    .map(item => message.metadata === undefined || item.id !== message.id
+                   ? item : { ...item, metadata: message.metadata })
+)
+```
+
+`metadataKey` 取 `model.api.metadataKey ?? model.provider`，用于把持久化的 `native` 元数据（Gemini thought signature、OpenAI encrypted reasoning 等）挂回对应 provider 字段。
+
+消息转换的完整规则见「消息投影与历史边界」一章。
+
+## 5. 请求准备与输出预算
+
+`SessionModelRequest.prepare(kind, input, shape)` 是主请求、压缩、generate、title 共用的准备管线，步骤顺序如下：
+
+```text
+1. hooked = shape(draft, tools)
+     draft = { sessionID, model, system, messages(转为 hook 形态),
+               options: kind == "primary"
+                 ? { maxTokens: outputLimit(limit, inputTokens, WINDOW_HEADROOM) }
+                 : kind == "compaction"
+                   ? { maxTokens: outputLimit(limit, inputTokens) }
+                   : {} }
+2. 用 hooks 的返回对象重建 system / messages / options / tools
+3. 若 full_codemode 且存在 execute 工具 → replaceCodeModeParallel(system)
+4. 拆分 generation options 与 provider native options
+5. ai.request({ model, http: { headers: 会话亲和头, fetch }, affinity, cache: { ttl }, system, messages, tools, toolChoice, ... })
+6. unsupportedParts(messages, capabilities, provider, api)   // 模型不支持的媒体替换为文字说明
+7. boundMedia(messages, mediaLimits?.bounds(session.id, model))  // 媒体字节/数量预算裁剪
+8. session.model.request 钩子（baseURL / headers 可被改写）
+9. 若存在 http.request / http.response 钩子 → 包一层 http 拦截器
+10. 若 webSocket == "session" 且模型 transport == websocket → ws 拦截器（handshake/send/receive 钩子）
+```
+
+### 5.1 输出上限拟合 `outputLimit`
+
+```ts
+const OUTPUT_TOKEN_FALLBACK = 32_000   // 目录中无输出上限时的回退
+const OUTPUT_TOKEN_MAX      = 256_000  // 任何回复都不超过
+const OUTPUT_TOKEN_MIN      = 1_024
+const ESTIMATE_ERROR        = 0.15     // 估算偏低的保护系数
+const WINDOW_HEADROOM       = 0.01     // 1% 窗口余量（chat 模板、工具 schema 计数差异）
+
+outputLimit(limit, inputTokens, headroom = 0):
+  requested = min(limit.output > 0 ? limit.output : 32_000, 256_000)
+  if inputTokens == undefined || limit.context <= 0: return requested
+  room = floor(limit.context * (1 - headroom))
+         - inputTokens.measured
+         - ceil(inputTokens.estimated * (1 + 0.15))
+  return min(requested, max(1_024, room))
+```
+
+也就是说，`maxTokens` 不仅受模型目录输出上限约束，还会随"实测 + 估算"的输入量动态收缩，使 **输入 + 请求输出** 不超过窗口的 99%。压缩请求的预算同理，只是 headroom 为 0（压缩自己另有 16k 预留）。
+
+### 5.2 请求头与亲和性
+
+```ts
+headers = {
+  "x-opencode-session-id": session.id,
+  "x-opencode-parent-session-id": parentID?,          // 子代理
+  "x-session-affinity": affinity, "X-Session-Id": affinity,
+  "x-parent-session-id": parentID?,
+  "User-Agent": App.useragent,
+  "x-opencode-project": session.projectID,
+  "x-opencode-session": affinity,
+  "x-opencode-client": app.name,
+}
+affinity = session.parentID ?? session.fork?.sessionID ?? session.id   // 见 session/affinity.ts
+```
+
+`affinity` 让**子代理共享父会话的缓存路由、fork 共享源会话的路由**。`ai.request` 的 `affinity` 字段仅当形如 `ses_<64 hex>` 时才取后 64 位；`cache.ttl` 来自模型配置（未配置则不传）。
+
+## 6. 装配时序图
+
+```text
+prepareContext(sessionID)
+   │
+   ├─ plugins.awaitActivation
+   ├─ SessionContext.select(sessionID) ──────────────┐
+   │     ├─ store.get / agent / policy                │  Selection
+   │     ├─ mcpTools.flush / registry.snapshot        │
+   │     └─ 9 类指令源并行 load                        │
+   │                                                  ▼
+   ├─ InstructionState.prepare(db, bus, instructions, sessionID)
+   │     └─ 读全部源 → 与 current_values 做哈希 diff → 提交 session.instructions.updated
+   │        （初始：只建立基线，不产生更新消息；后续变化：渲染 text 并投影为 system 消息）
+   │
+   └─ SessionContext.load(selection)
+         ├─ resolveModel (+ ThinkingSignature.apply)
+         ├─ SessionHistory.entriesForRunner(...)  ──▶ { initial, entries }
+         └─ attachmentPaths(messages)
+
+runStep:
+   estimate = SessionCompaction.estimatePrompt(loaded)
+   compaction.compact({ reason: "auto", context: loaded, estimate })
+   compaction.precompute(loaded, { estimate })
+   transcript = SessionModelRequest.baseTranscript(loaded)
+   prepared   = SessionModelRequest.primary({ system, messages, inputTokens: estimate, webSocket: "session" })
+   SessionStep.attempt(prepared)
+```
+
+## 7. 本章源码索引
+
+| 内容 | 位置 |
+| --- | --- |
+| `select` / `load` / 指令排序 | `packages/core/src/session/context.ts` L185–299 |
+| 基础提示词模板 | `packages/core/src/session/runner/prompt/system.txt`、`session/system-prompt.ts` |
+| `baseTranscript` | `packages/core/src/session/model-request.ts` L116–146 |
+| `outputLimit` | `packages/core/src/session/model-request.ts` L106–114 |
+| `prepare` 管线 | `packages/core/src/session/model-request.ts` L464–669 |
+| 模型解析与标题模型 | `packages/core/src/session/runner/model.ts`、`session/context.ts` `selectTitle` |
+| 会话亲和 | `packages/core/src/session/affinity.ts` |
