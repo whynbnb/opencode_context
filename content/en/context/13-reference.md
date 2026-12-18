@@ -11,10 +11,36 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Reference: Constants, Invariants, End-to-End Pseudocode, and Source Index
 
+:::detail Scope and source
 > This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.4 (`sample/opencode`, commit `a448ad5c1c`); after upgrading the source, verify each item in this chapter.
+:::
 
 ## 1. Constants Quick Reference
 
+:::card Compaction and window defaults
+- `Settings` defaults are `{ auto: true, keep: 15_000, background: true }`; 15% reserve (at least 16k), unknown window 200k.
+- Shrink steps are `0.85 / 0.7 / 0.5 / 0.35`; idle compaction threshold is 200k with TTL ≥ 30 minutes.
+- Cache constants: `CACHE_LIFETIME` 5 minutes, `CACHE_MARGIN` 30 seconds, `PRECOMPUTE_LEAD` 60 seconds.
+:::
+
+:::card Output budget and estimation
+- Estimation uses `CHARS_PER_TOKEN = 4`; output fallback 32k, max 256k, min 1024.
+- `ESTIMATE_ERROR = 0.15`, `WINDOW_HEADROOM = 0.01`.
+:::
+
+:::card Tool and media limits
+- Tool output over 2000 lines / 50 KiB keeps head and tail halves; full output is retained 7 days.
+- Image trigger 25 MiB / target 15 MiB; audio/video trigger 60 MiB / 4 items, target 30 MiB / 2 items.
+- At most 4 media recoveries; WebSocket idle timeout 30 minutes.
+:::
+
+:::card Provider caps and other constants
+- OpenAI ChatGPT old window 272k, new window 500k, switched at `gpt-6.1+`; `astra` always 272k.
+- Claude window cap 432k (trigger point 367.2k).
+- General retry is initial + at most 10 retries; at most 2 continuations.
+:::
+
+:::detail Full constants tables
 ### 1.1 Compaction and Window
 
 | Name | Value | Location |
@@ -88,9 +114,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Continuation cap | Fails when the last 3 entries are all assistant with `finish == "length"` (i.e., at most 2 continuations) | `session/runner/llm.ts` |
 | General retry | Initial + up to 10 retries (`Timeout` up to 3; unreachable networks have a separate 1-hour budget), jittered exponential backoff | `model-retry.ts` |
 | Default `maxTokens` (title/generate) | Not set; compaction does not apply `WINDOW_HEADROOM` | `session/model-request.ts` L493–499 |
+:::
 
 ## 2. Key Invariants
 
+:::card Persistence and rereads
+- Full history is persisted; the active window is only a read projection; compaction / trimming / truncation never delete original messages.
+- Every step (before every physical attempt) re-runs `select` / `load` / estimation and never shares an in-memory array across steps.
+- Compaction boundaries only recognize `completed` rows; a native window is replayable only by the model + credential that produced it.
+:::
+
+:::card Prefix, budget, and recovery
+- Prefix first; changes are expressed as tail appends, compaction rewrites, or trimming with hysteresis.
+- The primary request's `maxTokens` and estimation share one accounting; `input + maxTokens` stays within 99% of the window.
+- Overflow retries only once; recovery is allowed only before output, and persisted output is settled first, then retried with a new assistant ID.
+:::
+
+:::card Instructions, templates, tools, and media
+- The summary must contain at least one `##` heading from the template; otherwise NUDGE once, then fail.
+- Initial instruction sync is complete (`Unavailable` blocks); updates are monotonic and compaction is the only time they fold in.
+- Tool output truncation is idempotent; media degradation is immediate and lossless; every model call is billed at completion.
+- A Step is one explicit `llm.stream`; there is no hidden multi-turn tool loop.
+:::
+
+:::detail The fifteen key invariants
 1. **Full history persisted**: compaction, media trimming, and tool truncation never delete original messages from the database (except explicit revert/deleting the session). The active window is just a read projection.
 2. **Re-read every step**: before every physical attempt it re-`select`/`load`s and estimates, never using an in-memory message array shared across steps.
 3. **Prefix first**: avoid modifying prefixes that have already been sent; changes are expressed as suffix appends, compaction rewrites, or trimming with hysteresis.
@@ -106,9 +153,17 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 13. **Media degradation is immediate and lossless**: unsupported/over-budget media is replaced with a text description at request assembly, and the original data in the store is unchanged; the `boundMedia` cut-point hysteresis keeps the cache stable.
 14. **Cost honesty**: every model call (including failed, interrupted, and background summaries) is billed at completion, never missed because compaction failed or was discarded.
 15. **A Step is one explicit `llm.stream`**: there is no hidden in-process multi-turn tool loop; after tool results are persisted, the next Step reassembles history and continues.
+:::
 
 ## 3. End-to-End Pseudocode (Single-Page Version)
 
+:::card Single-page flow
+- Prepare context: `prepareContext` selects and commits instruction deltas; `loadContext` reads active history.
+- `runStep` estimates, attempts auto compaction and background precompute, then builds `ModelRequest.primary`.
+- The physical attempt handles streaming, concurrent tools, failure classification and recovery; the next Step reassembles from the database.
+:::
+
+:::detail Single-page end-to-end pseudocode
 ```text
 ┌─────────────────────────────────────── One physical attempt ───────────────────────────────────────┐
 │ prepareContext(sessionID):                                                                         │
@@ -166,9 +221,11 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 │ next step: reassemble from DB (after compaction, start at compaction row) → loop                   │
 └────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+:::
 
 ## 4. Source Index (by Directory)
 
+:::detail Source locations
 | File | Responsibility |
 | --- | --- |
 | `session/context.ts` | `select` / `load` / `resolveModel` / `selectTitle`; instruction and tool snapshot assembly |
@@ -209,9 +266,26 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `packages/ai/src/text.ts`, `packages/ai/src/route/client.ts` | Low-level `canCompact` / `compact` native compaction |
 | `specs/v2/session.md` | Semantic contract for sessions, Steps, instructions, compaction, and recovery |
 | `AGENTS.md` (root) | Session Core architecture constraints (each `Keep …` item) |
+:::
 
 ## 5. FAQ
 
+:::card Compaction and estimation
+- After compaction completes, the runner goes back to the top of the loop and reassembles—effectively a brand-new physical attempt.
+- `estimatePrompt` builds increments only from the anchor; a background summary keeps the anchor and later messages via `keepID`.
+:::
+
+:::card Boundaries and history
+- `"local"` reads the raw transcript and is used only by `compactNatively` triggers; old messages are not deleted because full history serves audit, revert, fork and model switching.
+- Instruction notices disappear after compaction because `advanceEpoch` updates `initial_values` and filters old notices.
+:::
+
+:::card System prompt and recovery
+- System prompt templates are inlined at build time, overridden / appended / after-first-line per model, then `# Your Model` is inserted.
+- Overflow compaction is allowed only once; old sessions still work after switching models, with portable local summaries and model/credential-bound native state.
+:::
+
+:::detail Full FAQ
 **Q: Why doesn't the request, after compaction completes, do a "re-estimate immediately and keep sending"?**
 A: After `compaction.compact` returns `completed`, the runner `continue`s back to the top of the loop, re-runs `prepareContext` + `loadContext` (reading history from the new boundary), then estimates and assembles the request—that is essentially exactly this action, and it is a brand-new physical attempt.
 
@@ -240,3 +314,4 @@ A: After one overflow compaction, the request is rebuilt within the same logical
 A: Yes. Local summaries are fully portable; assistant provider-specific state (encrypted reasoning, signatures, call IDs) is only replayed with the same model and credential, otherwise it degrades to readable text or is dropped; a native window serves as a boundary only when the model/credential match, otherwise it falls back to an earlier replayable boundary.
 
 > For more symptom-driven troubleshooting (overflow, media limits, compaction, logs and commands) see [Troubleshooting](open:reference-06-troubleshooting).
+:::

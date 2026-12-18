@@ -11,10 +11,57 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 后台预计算、空闲压缩与原生压缩
 
+:::card 三条压缩路径
+- **后台预计算**：接近阈值时在后台写好摘要并"扣住"，到期直接换入，不阻塞主流程。
+- **空闲压缩**：在缓存将过期前生成摘要，等用户冷启动回来再换入。
+- **原生压缩**：把替换窗口交给 provider 的上下文管理能力生成，只能由原模型与凭据重放。
+:::
+
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/session/compaction.ts` L94–108、L338–380、L425–594、L713–765、L1140–1170、L1300–1316；`session/history.ts`；`packages/ai/src/text.ts`、`packages/ai/src/route/client.ts`；`packages/schema/src/config/flag.ts`
+:::
 
 ## 1. 后台摘要预计算（`precompute`）
 
+:::card 核心思路
+- 到达阈值后才开始写摘要需要 30–60 秒，期间会话只能干等。
+- 2.x 在**接近**阈值时就在后台把摘要写好并扣住，真正到期时直接换入。
+- 生成不阻塞主流程，摘要请求还能命中刚发过的 prompt cache，增量成本主要是摘要输出。
+:::
+
+:::card 触发时机
+- `runStep` 每轮在压缩判定通过后调用 `precompute`（带 `estimate`）。
+- 会话即将空闲时再调用一次，携带本次响应的缓存信息。
+- 距 `ceiling` 不足 `PRECOMPUTE_LEAD`(60k) 时启动；小窗口下 lead 不超过本轮可用空间的一半。
+:::
+
+:::card 摘要范围与 keepID
+- 后台摘要只取 anchor 之前的前缀（`slice(0, anchorIndex)`），可命中缓存。
+- `keepID = anchor.id`，换入时 anchor 及其之后消息正好作为 `<recent-context>` 保留。
+- 非空闲摘要由 `usePrecomputed` 补上 `metadata.keepID`；空闲摘要自行保留 `split.keepID`。
+- held summary 不立即换入，否则重写前缀会让后续每步缓存失效。
+:::
+
+:::card 启动前校验
+- 已有有效且足够新的摘要时只更新空闲窗口，不重复计算。
+- 模型切换后要等新模型至少产出一次响应；锚点模型须与当前完全一致。
+- 距缓存过期不足 `CACHE_MARGIN`(30s) 时不启动，避免与下个请求同时重写前缀。
+- 已有 held 摘要覆盖同一条 anchor 或失败次数达上限时放弃。
+:::
+
+:::card 换入与放弃
+- `heldIndex` 校验首条消息未变且能按 `keepID` 找到锚点。
+- 原生会话、历史变化、尾部超过 budget 的 40% 时直接丢弃，回退到 `summarize` 或 `compactNatively`。
+- 后台摘要未完成时 `Fiber.await` 等待剩余部分。
+- 失败次数达到 `PRECOMPUTE_MAX_FAILURES = 2` 后不再为同一段历史启动，直到下次真正压缩。
+:::
+
+:::card 到期换入判定链
+- 自动压缩到期后取 held，依次检查 native、`heldIndex`、尾部长度与 fiber 结果。
+- 成功则以 `metadata.keepID = anchor.id` 发布；任一失败就回退重新摘要或走原生压缩。
+:::
+
+:::detail 触发、后台任务、换入与失败处理
 自动压缩的痛点是：到达阈值时才开始写摘要，摘要生成要 30–60 秒，期间会话只能干等。2.x 的解法是在**接近**阈值时就于后台把摘要写好并"扣住"，等真正到期时直接换入（swap），生成过程不阻塞主流程，且摘要请求能命中刚发过的 prompt cache。
 
 ### 1.1 触发
@@ -177,9 +224,42 @@ compact({reason:"auto"})
         ├─ await fiber 失败 → 返回 undefined → summarize
         └─ 成功 → Result{ text, metadata: { keepID: anchor.id, ... } } → publish
 ```
+:::
 
 ## 2. 空闲压缩（`idle_compaction`）
 
+:::card 资格条件
+- 要求开启 `auto` 与 `background`，非子代理会话、非原生压缩。
+- 最新 assistant 锚点须带可测量的 `tokens` 且模型与当前一致。
+- 输入至少 200k token；需启用 opt-in flag `idle_compaction`（默认全环境关闭）。
+- 存在未完成的后台任务时不触发。
+:::
+
+:::card 空闲窗口
+- 缓存 TTL 取响应 TTL 或模型缓存配置，无信号按 1 小时。
+- TTL 小于 30 分钟不安排空闲摘要。
+- 在 TTL 的 90% 处触发，即在缓存过期前约 10% 启动。
+:::
+
+:::card 定时触发
+- `prepareIdle` 睡到 `window.start`，重新从存储加载会话与历史。
+- 校验会话未归档、location/model 未变、锚点仍是 `window.id`。
+- 以 `idle=true` 调用 `startSummary`，保留 `split.keepID`。
+:::
+
+:::card 冷启动恢复
+- 用户回来时 `drain` 在提升新输入之前调用 `compaction.resume`。
+- 仅当存在空闲窗口、已过缓存过期时间且摘要已就绪时才换入。
+- 换入前再次校验锚点；成功后不可中断地发布 Started + Ended 并清理 spent。
+:::
+
+:::card 设计意图
+- 空闲期间（缓存已冷）生成的摘要不立即替换历史。
+- 等用户回来且缓存早已过期时，才在第一条输入进入历史之前悄悄换上。
+- 既不破坏缓存，又让新请求一开始就以紧凑历史运行；失败则回退常规自动/手动压缩。
+:::
+
+:::detail 资格、窗口、定时触发与冷启动恢复
 ### 2.1 资格 `idleAnchor`
 
 ```ts
@@ -255,9 +335,42 @@ resume(sessionID, load):
 ```
 
 设计意图：空闲期间（缓存已冷）生成的摘要**不会**立即替换历史；只有用户回来、且缓存早已过期时，才在第一条输入进入历史之前悄悄换上，这样既不破坏缓存（本就冷了），又让新请求一开始就以紧凑历史运行。若换入失败，调用方照常 `recordStep` 并投递输入，由常规自动/手动压缩处理。
+:::
 
 ## 3. 原生压缩（Native Compaction）
 
+:::card 原生压缩配置
+- 模型配置 `compaction: { type: "native" }`（`Provider.Compaction` union：`summary` | `native`）时交给 provider 上下文管理能力。
+- 本地不生成摘要文本，而是保存 provider 返回的**替换窗口**。
+- 替换窗口由替换消息与可选的加密 checkpoint 项组成。
+:::
+
+:::card 执行流程
+- 没有可序列化消息时以 `NOTHING_TO_COMPACT` 失败。
+- `prepare` 传 `webSocket: "session"`，仍走压缩钩子与输出上限计算。
+- 通过 `deliver` 复用与摘要相同的体积收缩与重试循环。
+:::
+
+:::card 两种协议机制
+- `trigger`：在对话末尾追加压缩触发，取回 checkpoint 项，再补上 keep 预算内最新用户消息。
+- `endpoint`：把当前窗口提交给 provider 上下文管理端点，取回替换后的窗口。
+- 后续请求以 `native.messages` 替换窗口整体重放；两者都不支持时报 `provider.unsupported-operation`。
+:::
+
+:::card 可重放约束
+- 原生 checkpoint 与模型/账户绑定，跨模型不可移植。
+- `latestCompaction` 在非 `"latest"` 边界只接受本地摘要或模型匹配的原生行。
+- `replayable` 检查 `sameCredential` 与 `NativeWindow` 解码；失败则递归读更早边界。
+- `"local"` 边界忽略原生窗口；旧字段 `providerContext` 读时升级为 `native`。
+:::
+
+:::card 原生会话的路径切换
+- `precompute` 与 `idleAnchor` 遇到原生模型直接放弃摘要路径。
+- `usePrecomputed` 依据调用方传入的 `native` 布尔值放弃。
+- `Compaction.Ended` 带 `model` 与 `credentialID`，有原生窗口时用 `trigger` 写入。
+:::
+
+:::detail `compactNatively`、协议形态与原生窗口约束
 当模型配置 `compaction: { type: "native" }`（`Provider.Compaction` union：`summary` | `native`，见 `packages/schema/src/provider.ts`）时，压缩交给 provider 自己的上下文管理能力完成，本地不生成摘要文本，而是保存 provider 返回的**替换窗口**（替换消息 + 可选的加密 checkpoint 项）。
 
 ### 3.1 `compactNatively`
@@ -336,9 +449,29 @@ recentUserMessages(messages, model, keep):
 - `"local"` 边界（目前仅 `compactNatively` 的 trigger 机制读取 history 时使用）**总是忽略原生窗口**，拿到的是原始消息序列；上下文用量模块并不用 `"local"`，它自行筛选边界，对同一模型且可解码的原生窗口照常识别；
 - 会话切换到原生压缩后，`precompute` 与 `idleAnchor` 直接检查 `context.model.compaction?.type === "native"` 放弃摘要路径，`usePrecomputed` 则依据调用方传入的 `native` 布尔值放弃；
 - `Compaction.Ended` 事件带 `model` 与 `credentialID`；压缩成功时 `compact` 调用 `publish` 特意传入 `result.native === undefined ? selected : trigger`（带原生窗口时用 `trigger`），由 `publish` 从 `trigger.context.model` 写入 `ref` 与 `credentialID`——因为钩子提供的窗口如果不是压缩 agent 的模型生成的，就应归属会话模型（代码注释：a window a hook supplied for a summary was not written by the compaction agent's model, so it belongs to the session's model）。
+:::
 
 ## 4. 三种压缩路径对比
 
+:::card 触发与模型
+- 总结式（前台/后台）由每步 `auto`、溢出 `overflow`、手动触发，模型是 compaction agent 或会话模型。
+- 空闲摘要额外需要 `idle_compaction` flag、≥200k 输入与缓存 TTL ≥30m。
+- 原生压缩沿用 `auto`/`overflow`/`manual`，由会话模型经 provider 能力完成。
+:::
+
+:::card 产物与可移植性
+- 总结式产物是 `summary` 文本、`metadata.keepID` 与子代理/后台列表。
+- 空闲摘要同左并带 idle 窗口；原生产物是 `native.messages` 替换窗口（可能带加密 item）。
+- 摘要可跨模型移植（纯文本），原生窗口不可移植。
+:::
+
+:::card 边界、预计算与收缩
+- 总结式被所有 Boundary 识别；原生仅在模型匹配且可解码时识别，`"latest"` 全认、`"local"` 不认。
+- 总结式支持预计算（near threshold 或空闲定时）；空闲摘要在冷恢复时换入；原生不支持预计算。
+- 三者都用 `deliver` + `flattenAndDropOldest` 五级转录收缩体积。
+:::
+
+:::detail 三种路径完整对比表
 | 维度 | 总结式（前台/后台） | 空闲摘要 | 原生压缩 |
 | --- | --- | --- | --- |
 | 触发 | 每步 `auto`、溢出的 `overflow`、手动 | `idle_compaction` flag + ≥200k 输入 + 缓存 TTL ≥30m | 同左（`auto`/`overflow`/`manual`） |
@@ -348,9 +481,11 @@ recentUserMessages(messages, model, keep):
 | 跨模型可移植 | 是（纯文本） | 是 | 否 |
 | 预计算 | 支持（near threshold 或空闲定时） | 定时触发、冷恢复时换入 | 不支持 |
 | 体积收缩 | `deliver` + `flattenAndDropOldest` 五级转录 | 同左 | 同左（无 keep 尾部时历史窗口即 `prepared.request`） |
+:::
 
 ## 5. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | `precompute` / `idleWindow` / `prepareIdle` / `startSummary` | `session/compaction.ts` L425–556 |
@@ -364,3 +499,4 @@ recentUserMessages(messages, model, keep):
 | `canCompact` / `compact` | `packages/ai/src/text.ts`、`packages/ai/src/route/client.ts` |
 | 延迟删除标志 | `packages/schema/src/config/flag.ts`（`idle_compaction`、`compaction_jobs`） |
 | `resume` 调用点 | `session/runner/llm.ts` L219–253 |
+:::

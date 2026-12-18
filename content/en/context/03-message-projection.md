@@ -11,10 +11,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Message Projection and History Boundary
 
+:::detail Scope and source
 > Corresponding source: `packages/core/src/session/history.ts`, `session/runner/to-llm-message.ts`, `session/recent-text.ts`, `session/message.ts`, `session/sql.ts`, `session/instruction-state.ts`
+:::
 
 ## 1. Data Shape in the Persistence Layer
 
+:::card Events projected into rows
+- History consists of rows projected from events, stored by increasing `seq`.
+- `session_message` stores messages; `session_part` splits assistant blocks.
+- Reads merge parts and restore media references.
+:::
+
+:::card Media and instruction storage
+- Media is deduplicated by `SessionBlob` and hydrated inline on read.
+- Instruction state tracks epoch start, initial values and current values.
+- Instruction values are SHA-256 content-addressed in `instruction_blob`.
+:::
+
+:::card Full history is kept
+- Compaction only appends a completed compaction message.
+- History reads start from the latest compaction boundary while raw rows remain.
+:::
+
+:::detail Tables and read path in the persistence layer
 A session's message history is not a block of text, but a series of rows projected from events:
 
 | Table | Purpose |
@@ -28,9 +48,35 @@ A session's message history is not a block of text, but a series of rows project
 Read path `decodeMessageRows`: `withParts` → `SessionBlob.hydrate` → `decodeMessageRow` (uniformly upgrades old shapes via `SessionLegacy.message`) → `SessionBlob.noteStored` records which files are still references.
 
 **The full transcript is never deleted** (unless the user commits a revert or deletes the session). Compaction merely appends a message with `type = "compaction", status = "completed"`, and history reads treat it as a new starting point.
+:::
 
 ## 2. History Boundary `Boundary`
 
+:::card Three forms of Boundary
+- `"latest"`: both local summaries and native windows apply.
+- `"local"`: only local summaries apply; reads the raw transcript.
+- `{ ref, credentialID }`: a native window applies only when model and credential are replayable.
+:::
+
+:::card Native window replayability
+- A native checkpoint needs the same provider and model plus compatible credentials.
+- An unrecorded credential on either side or equal credentials counts as the same account.
+- A corrupted window only becomes non-replayable and never fails the session.
+:::
+
+:::card Boundary lookup and fallback
+- SQL first filters the newest completed compaction by model fields.
+- Credential and window-decode checks happen after fetching the row.
+- A non-replayable boundary row falls back to the previous compaction boundary.
+:::
+
+:::card Filtering and preview
+- System rows before a native window and old-epoch instruction updates are dropped.
+- Forked sessions prefer the parent's instruction state at the copy boundary.
+- `preview` only takes the settled prefix and commits no instruction deltas.
+:::
+
+:::detail Boundary definition, replayability and history reads
 ```ts
 type Boundary =
   | "latest"                         // Both local summary and native window apply (UI, store.context, context usage)
@@ -152,9 +198,40 @@ preview(db, sessionID, instructions, boundary):
 ```
 
 `preview` is used by manual compaction: it only previews the **already-settled prefix** (an unfinished assistant may carry unresolved tool calls and cannot go into the summary), and it does not commit new instruction deltas into the database.
+:::
 
 ## 3. How Messages Are Converted to `LLMRequest` Messages
 
+:::card Message type mapping
+- `agent-switched` and `idle` produce no message; `system` keeps the system role.
+- `user`, `synthetic`, `skill` and similar usually render as user messages.
+- Background shell results are skipped and enter once via the inbox at completion.
+:::
+
+:::card User messages and attachments
+- A user message joins skill text, user text and attachment content.
+- Text, directory and media attachments render into different blocks by MIME.
+- Inline media is deduplicated by tuple; attachments are normalized before storage.
+:::
+
+:::card Assistant replay
+- Replay provider state verbatim when possible, but never parts that break semantics.
+- Local tool results split into separate `tool` messages; hosted tools stay in assistant content.
+- A failed or cut stream replays only up to the last local tool that actually ran.
+:::
+
+:::card Compaction message rendering
+- Native checkpoints expand directly into window content.
+- Summary checkpoints become one user message with explanations.
+- `subagents` and `background-work` lists are read when compaction lands.
+:::
+
+:::card RecentText serialization
+- `<recent-context>` and old-message-to-text share one serialization.
+- Tool output is truncated by code point to 1250 chars with a truncation marker.
+:::
+
+:::detail Per-type conversion, attachments, Assistant replay and compaction rendering
 Per-type rules of `toLLMMessage(message, model, metadataKey, paths?, credentialID?)`:
 
 | `SessionMessage.type` | Conversion result |
@@ -308,9 +385,16 @@ The `<recent-context>` alongside the summary and the conversion of old messages 
 | `compaction`, `system`, `idle`, etc. | Empty (handled by other mechanisms) |
 
 `truncateToolOutput` truncates by **code point** to `TOOL_OUTPUT_MAX_CHARS = 1_250`, appending `\n[truncated]`, without splitting surrogate pairs.
+:::
 
 ## 4. Chapter Pseudocode Overview
 
+:::card Pseudocode main line
+- `entriesForRunner` runs boundary lookup, read, filtering and baseline rendering in one transaction.
+- `baseTranscript` builds two system parts and converts messages one by one.
+:::
+
+:::detail Chapter pseudocode
 ```text
 SessionHistory.entriesForRunner(sessionID, instructions, boundary):
   ┌─ transaction ─────────────────────────────────────────────────────┐
@@ -329,9 +413,11 @@ SessionModelRequest.baseTranscript(loaded):
   system = [agent.system || renderBasePrompt(toolNames), join(initial)].filter(nonempty)
   messages = loaded.messages.flatMap(m => toLLMMessages([m], model, metadataKey, paths, credentialID))
 ```
+:::
 
 ## 5. Chapter Source Index
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Boundary / replayable / sameCredential | `session/history.ts` L29–91 |
@@ -345,3 +431,4 @@ SessionModelRequest.baseTranscript(loaded):
 | RecentText serialization | `session/recent-text.ts` |
 | Compaction event projected into message | `session/message-updater.ts` "session.compaction.*" branch |
 | Compaction end advances instruction epoch | `session/projector.ts` `SessionEvent.Compaction.Ended` branch |
+:::

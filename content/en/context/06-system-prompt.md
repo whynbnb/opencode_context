@@ -13,12 +13,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # System Prompt: A Section-by-Section Analysis of the Default Prompt and Its Loading Mechanism
 
+:::card Scope of this chapter
+- Covers `system[0]`: the default harness prompt, tool guidance injection, and model specialisation.
+- Covers the full loading pipeline from template files to provider requests.
+:::
+
+:::detail Scope and source
 > Corresponding source: `packages/core/src/session/runner/prompt/system.txt`, `session/system-prompt.ts`, `session/model-request.ts`, `session/runner/llm.ts`, `session/compaction.ts`, `session/title.ts`, `session/generate.ts`, `plugin/optimize.ts`, `plugin/system-prompt/*.txt`, `plugin/identity.ts`, `plugin/agent.ts`, `plugin/plan.ts`, `config/plugin/agent.ts`, `tool/plugin/opencode.ts`, `plugin/hooks.ts`, `plugin/internal.ts`, `plugin/provider/claude-agent/*`, `session/context-usage.ts`, `packages/ai/src/protocols/*`, `packages/ai/src/cache-policy.ts`, `packages/core/script/build.ts`
 
 [Request Anatomy](open:02-request-assembly) laid out the `system` array built by `baseTranscript`, and the [Instruction System](open:05-instructions) covered the second part, the "instruction baseline" (environmental context placed at `system[1]`). This chapter fills in the first part, `system[0]`: a section-by-section analysis of the default harness prompt `system.txt`, the dynamic guidance injected according to the tool set, the model-specific prompt files, and the complete loading mechanism from template files to provider requests.
+:::
 
 ## 1. The Full Default System Prompt
 
+:::card The single static template
+- Every non-custom agent shares `system.txt` as `system[0]`.
+- The template is 16 lines and about 1 KB, with one tool-guidance placeholder.
+:::
+
+:::card Template structure
+- One identity line plus three sections: Harness, Communication, Working in codebases.
+- No project info, date, tool schemas, or model name.
+:::
+
+:::detail Full default prompt
 The default prompt has a single static template: `packages/core/src/session/runner/prompt/system.txt` (16 lines, 1,093 bytes, containing one unrendered placeholder, `${OPENCODE_TOOL_GUIDANCE}`). This is the raw `system[0]` text for every agent without a custom system prompt:
 
 ```text
@@ -41,9 +59,31 @@ ${OPENCODE_TOOL_GUIDANCE}
 ```
 
 Structurally it is just **one identity line + three sections (`# Harness` / `# Communication` / `# Working in codebases`) + one tool-guidance placeholder**. It contains no project information, no date, no tool schemas, and no model name — those are all injected elsewhere (see §2.3, §3, and §5).
+:::
 
 ## 2. Section-by-Section Analysis: What the Default Prompt Says and Why
 
+:::card Identity and Harness rules
+- Declares the OpenCode harness runtime and the goal of using available tools.
+- Harness sets Markdown rendering, system-update instructions, the background-result channel, parallel calls, and the tool-guidance placeholder.
+:::
+
+:::card Communication and codebase norms
+- Communication asks for clear paths, concise replies, and minimal jargon.
+- Working in codebases asks to match surrounding style and investigate before deleting or overwriting.
+:::
+
+:::card Syncing with overrides
+- The default keeps a cross-model minimum; finer rules go to model overrides.
+- Changing shared default rules requires updating every override prompt.
+:::
+
+:::card What the default prompt omits
+- Environment and instruction baseline, model identity, and tool schemas live elsewhere.
+- History, compaction prompts, and title/summary prompts are not in the template.
+:::
+
+:::detail Section-by-section analysis and differences
 ### 2.1 Opening Identity and the `# Harness` Section
 
 | Passage | Key text | Purpose and design intent |
@@ -77,9 +117,26 @@ Together these static lines take only about 1 KB, yet they carry the harness's *
 | Title/summary prompts | The `system` of the hidden `title` / `summary` agents | Standalone one-off requests unrelated to the main conversation prompt (§5.4) |
 
 The default prompt therefore depends only on the **fixed template + tool-name set + whether `full_codemode` is enabled**; all sessions with the same tool set receive exactly the same bytes — which is why it is the most stable prompt-cache prefix.
+:::
 
 ## 3. Dynamic Injection: Tool Guidance and the Code Mode Parallel Hint
 
+:::card Four conditional tool guidance lines
+- shell, write, edit, and question guidance appear only when that tool is in the snapshot.
+- Injection order is fixed regardless of the tools array order.
+:::
+
+:::card No leftover placeholder
+- When none of the four tools exists, the placeholder is replaced by an empty string.
+- The same render function expands placeholders in model override templates.
+:::
+
+:::card Code Mode parallel-line replacement
+- Requires `full_codemode` enabled and `execute` still in the tool set.
+- Replaces only the parallel-calls line inside `system[0]`; other parts stay untouched.
+:::
+
+:::detail Tool guidance injection and parallel-line replacement
 ### 3.1 The Four Conditional Guidance Lines in `${OPENCODE_TOOL_GUIDANCE}`
 
 `make(tools)` in `session/system-prompt.ts` simply calls `render(PROMPT, tools)`:
@@ -151,9 +208,27 @@ Key points:
 1. The condition requires both the `full_codemode` flag **and** an `execute` tool still present in the tool set after hooks run; if a hook removed the tool or the flag is off, nothing is replaced.
 2. Only that one line inside `system[0]` is replaced; the prompt is not rebuilt, and other system parts (identity, instruction baseline, worktree hint) are untouched.
 3. If a custom `agent.system` prompt does not contain that line, the replacement is a no-op. `session-model-request-hooks.test.ts` covers enabled, disabled, missing `execute`, and `execute` removed by a hook.
+:::
 
 ## 4. Model-Specific Prompts: OptimizePlugin
 
+:::card Matching preconditions and modes
+- Templates match by provider and model info; agents with their own `system` are skipped.
+- Three combination modes: override, append, after-first-line.
+:::
+
+:::card Rules per model family
+- OpenAI uses several id-based rules to pick override templates.
+- Anthropic, Arcee, Meta, and Kimi replace or append by their own rules.
+- Meta's two rules stack, so `muse-ember` receives both pieces.
+:::
+
+:::card Model prompt files
+- Nine plain-text templates, all expanded through the same render function.
+- Styles differ widely across model families; `gpt-6.2.txt` is the largest.
+:::
+
+:::detail Rule matching, combination modes, and each model prompt file
 ### 4.1 Matching and Combination Modes
 
 Every built-in rule plugin in `plugin/optimize.ts` registers the same handler on the three hooks `session.context` / `session.compaction` / `session.generate`:
@@ -207,9 +282,38 @@ There are 9 files under `plugin/system-prompt/` (plus an `AGENTS.md` maintenance
 | `meta-ember.txt` (7 / 845) | `id` contains `muse-ember`, after-first-line | Behavior - Scope, Communication - Final answer | Only two sections: Scope (a question or request for advice gets an answer, not a file change; when asked for a change, build the smallest one, pick the simplest option when a choice is open, and state the assumption in one line; do not add unrequested tests/docs/configuration/README; verify with existing tests or a one-off command and mention the rest as optional follow-ups in one line); Final answer (lead with the direct answer or outcome, keep the answer to about ten lines unless the user asks for depth, put detail in the code). Because it is inserted after the first line, the rest of the original prompt remains active |
 | `anthropic.txt` (2 / 300) | `id` contains `claude`, append | Code comments | A single commenting-style rule: match the surrounding comment density by default (add none where there are none), use comments sparingly and only where appropriate (such as behavior not obvious from the code itself), and treat user or project instructions as taking precedence over this guidance. Appended at the end; it does not replace the default prompt |
 | `kimi.txt` (1 / 226) | Kimi family, or id/name containing `kimi` when no family exists, append | (no sections, single paragraph) | A single subagent-usage preference: handle known lookups and brief checks yourself unless asked to use a subagent; once a subagent is started, wait for its result instead of repeating the same work; when unsure whether to delegate, do the work directly |
+:::
 
 ## 5. Loading Mechanism: From File to Request
 
+:::card Build-time inlining
+- Text templates are imported as ES module defaults and inlined into strings at build time.
+- At runtime the code reads module strings directly, with no disk reads or path probing.
+:::
+
+:::card Writers of the system array
+- `baseTranscript` first places the base prompt and instruction baseline.
+- Optimize rewrites `system[0]`; Identity inserts model identity at index 1.
+- OpenCodeTools appends the worktree hint locally with certain tools; `prepare` finishes.
+:::
+
+:::card Hooks and four request entry points
+- Hooks run in registration order and may rewrite system, tools, and options in place.
+- primary, compaction, and generate use regular hooks; title uses a separate hook without the default prompt.
+:::
+
+:::card Agent-specific prompts
+- `agent.system` replaces `system[0]` entirely and skips Optimize, but Identity and worktree still append.
+- `agent.instructions` enters the baseline as `core/agent`, preserving the cached prefix.
+:::
+
+:::card Provider serialization and cache
+- Each provider protocol lowers `SystemPart[]` into its own system field.
+- The default cache policy keeps the three system parts byte-stable, appending changes only to history.
+- The Claude Agent provider replaces `system[0]` with the Claude Code preset prompt while keeping role and baseline.
+:::
+
+:::detail File loading, writers, hooks, agent prompts, and provider protocols
 ### 5.1 Files and Build-Time Loading
 
 - Both the default template and the override templates are consumed as default ES module imports: `import PROMPT from "./runner/prompt/system.txt"`, `import PROMPT_GPT from "./system-prompt/gpt.txt"`, and so on.
@@ -294,9 +398,22 @@ The `system` accepted by `ai.request` is a `SystemPart[]` (each part has `text` 
 
 - The default cache policy `auto` (`packages/ai/src/cache-policy.ts`) places breakpoints on **the last tool definition, the first and last distinct system parts, and the conversation tail**; Anthropic's 4-breakpoint budget is allocated in invalidation order "tools → system → messages". So `system[0]` (prompt), `system[1]` (model identity), and `system[2]` (instruction baseline) each stay byte-stable as much as possible: for the same model and tool set, `system[0]` does not change; instruction source changes are appended to history as "instruction update" messages instead of rewriting the baseline (see [Caching and Provider Adaptation](open:11-caching-providers)).
 - **Special loading in the Claude Agent provider**: with the `claude-agent` provider, `ClaudeInstructions.register` hooks `context` / `generate` / `compaction` (filtered by `providerID: claude-agent`) and writes `agent.system` plus the instructions in `system[1:]` into SDK options (`claudeCodeAgent` / `claudeCodeInstructions`), skipping `core/date` and `core/environment` (Claude Code supplies those itself) and setting `CLAUDE_CODE_DISABLE_ARTIFACT=1` so Claude uses OpenCode's `core/temp-dir` instruction instead (since v2.6.3). The actual request is handled by the Claude Code preset prompt `preset: "claude_code"` with an appended `<runtime_info>You are running in OpenCode through the Claude Code harness…</runtime_info>`, plus a `# Agent role (from OpenCode)` section when `agent.system` exists; title requests use `utility()` instead (joining the system text, falling back to "You are a text generation helper. Return only the requested output." when empty). In other words, at the protocol layer this provider replaces OpenCode's `system[0]` with Claude Code's own prompt, while keeping OpenCode's agent role and instruction baseline content.
+:::
 
 ## 6. Design Trade-offs and FAQ
 
+:::card Environment separation and tool guidance
+- Environmental content uses instruction sources and hash diffs, avoiding prefix rewrites.
+- Tool guidance follows the final tool set to avoid inducing calls to missing tools.
+:::
+
+:::card Custom prompts and model specialisation
+- Custom `agent.system` fully takes over the prompt and skips Optimize.
+- Identity and worktree hints still append as runtime information.
+- Code Mode replaces only the parallel-calls line to keep the prefix consistent.
+:::
+
+:::detail FAQ and design trade-offs
 **Q: Why does the default prompt not include AGENTS.md, the date, or the environment directly?**
 A: Those change with the directory, time, user, and configuration. Putting them into `system[0]` would rewrite the cached prefix on every change; modeled as instruction sources, their initial values live in the baseline (`system[2]`) while runtime changes only append a system update message through a hash diff (see [Instruction System](open:05-instructions)).
 
@@ -311,9 +428,11 @@ A: The Meta plugin applies its two rules in order within the same hook: first `a
 
 **Q: Why does Code Mode replace only the "parallel tool calls" line?**
 A: The rest of the prompt (identity, communication, codebase norms) is the same as regular mode; keeping it maximizes prefix consistency with other requests for the same model. Only "run independent tool calls in parallel" has the wrong semantics in Code Mode (each call is a whole model turn), so it must become "batch calls into one `execute` script".
+:::
 
 ## 7. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Default prompt template | `packages/core/src/session/runner/prompt/system.txt` |
@@ -331,3 +450,4 @@ A: The rest of the prompt (identity, communication, codebase norms) is the same 
 | Provider protocols and cache policy | `packages/ai/src/protocols/anthropic-messages.ts`, `openai-chat.ts`, `open-responses.ts`, `gemini.ts`, `shared.ts` (`joinText`), `packages/ai/src/cache-policy.ts` |
 | Context-usage prompt breakdown | `packages/core/src/session/context-usage.ts` |
 | Related tests | `packages/core/test/session-system-prompt.test.ts`, `test/session-model-request-hooks.test.ts`, `test/plugin/optimize.test.ts` |
+:::

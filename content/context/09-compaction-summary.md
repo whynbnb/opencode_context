@@ -11,6 +11,17 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 总结式压缩：触发、摘要、收缩与落地
 
+:::card 总结式压缩
+- 2.x 默认压缩机制（`compaction.type` 为 `"summary"` 或未配置时）。
+- 让模型把旧对话压成固定结构的 Markdown 检查点。
+:::
+
+:::card 保留与落地
+- 保留最近 `keep` 个 token 的原文，用 `metadata.keepID` 引用而不是复制存储。
+- 结果作为一条完成的 `compaction` 消息写入历史，成为后续历史读取的边界。
+:::
+
+:::detail 概览与源码依据
 > 对应源码：`packages/core/src/session/compaction.ts`（主体 L286–1138）、`session/compaction-background.ts`、`session/compaction-subagents.ts`、`session/compaction.ts` 的 `buildPrompt` / `SUMMARY_TEMPLATE` / `deliver` / `flattenAndDropOldest`
 
 总结式压缩是 2.x 默认的压缩机制（模型 `compaction.type` 为 `"summary"` 或未配置时）。它做三件事：
@@ -18,9 +29,29 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 1. 让模型把旧对话压成一份**固定结构的 Markdown 检查点**（Objective / Requirements / Decisions / Work State / Next Move / Relevant Files / Important Context）；
 2. 保留摘要旁边**最近 `keep` 个 token 的原样文本**（`<recent-context>`），用引用 `metadata.keepID` 而不是复制存储；
 3. 把结果作为一条完成的 `compaction` 消息写入历史，从此历史读取只从这条消息开始，直到下一次压缩。
+:::
 
 ## 1. 设置与常量
 
+:::card 默认设置
+- `auto: true`：自动压缩开关，手动 `/compact` 不受此限制。
+- `keep: 15_000`：摘要旁原样保留的最近对话 token 数。
+- `background: true`：接近阈值时后台预写摘要；`buffer` 未设时用 15% / 至少 16k。
+:::
+
+:::card 收缩与窗口常量
+- `SHRINK_STEPS`：`0.85 / 0.7 / 0.5 / 0.35`，每次被拒后缩小重试目标。
+- 预留默认 15%、最小 `16_000`；窗口未知时按 `200_000` 计算。
+- 摘要输出尽量争取 `32_000`；转录退化共五级。
+:::
+
+:::card 估算与后台摘要
+- 转录截断每侧保留 1000 字符；图片/PDF 分别估 1500/2000 token。
+- 后台摘要提前 `60_000` token 启动；假定缓存寿命 5 分钟并留 30k 余量。
+- 换入预备摘要时尾部最多占 40%；累计失败 2 次后不再预计算。
+:::
+
+:::detail 默认设置与常量表
 ```ts
 // State 默认值（可被 config.compaction 覆盖，见 config/plugin/observers.ts）
 Settings = {
@@ -48,9 +79,35 @@ Settings = {
 | `CACHE_MARGIN` | `30_000` | 距缓存过期不足此时不启动后台摘要 |
 | `PRECOMPUTED_TAIL_SHARE` | `0.4` | 换入预备摘要时，保留尾部的最大占比 |
 | `PRECOMPUTE_MAX_FAILURES` | `2` | 累计失败达到 2 次后不再启动新的后台摘要（计数随持有的摘要条目沿用，直到下一次压缩清空） |
+:::
 
 ## 2. 触发与总控 `compact(trigger)`
 
+:::card 触发类型与门控
+- `Trigger` 分 `auto`、`overflow`、`manual` 三种。
+- 自动压缩关闭时只有手动可以压缩，`overflow` 也不行。
+- `auto` 还要再确认一次 `due()` 才真正执行。
+:::
+
+:::card 总控流程
+- 先取消空闲摘要定时器，取出并移除后台预备摘要。
+- 选择摘要模型并计算目标预算；`overflow` 首目标为被拒大小的 85%。
+- 依次分派：预备摘要 → 原生压缩 → `summarize`。
+:::
+
+:::card 结果发布与记账
+- 非手动压缩在等待任何东西之前先发布 `Started`。
+- `publish` 写入 `Ended` / `Failed`，可附带子代理与后台任务列表。
+- 每次模型调用都记账并发布 usage，失败的压缩也计费。
+:::
+
+:::card 事件投影为消息
+- `started` 投影为 running 的压缩消息。
+- `ended` 更新或追加 completed 消息，并推进指令纪元。
+- `failed` 仅标记失败，历史读取不把它当作边界。
+:::
+
+:::detail compact 总控与事件投影源码
 ```ts
 type Trigger =
   | { reason: "auto";     context: Loaded; estimate?: Estimate }
@@ -150,9 +207,34 @@ publish(trigger, outcome):
 然后 `projector.ts` 对同一事件调用 `InstructionState.advanceEpoch(db, sessionID, event.durable.seq)`（见指令章节）。从下一次历史读取开始，这条 completed 行就是新的边界。
 
 `session.compaction.failed` → 把 running 行更新为 `status: "failed"`（或追加失败行），历史读取不把它当边界。
+:::
 
 ## 3. 摘要请求的提示词
 
+:::card 摘要模板
+- 固定结构：Objective、Requirements、Decisions、Work State、Next Move、Relevant Files、Important Context。
+- Work State 再分 Completed / Active / Blocked；Relevant Files 最多 15 项。
+:::
+
+:::card 摘要规则
+- 每节使用单行短横线要点，不写散文段落或嵌套列表。
+- 保留精确的文件路径、符号、命令、错误串、URL 与标识符。
+- 只结转仍未解决的用户请求，保留原话，不提摘要过程。
+:::
+
+:::card 首次与更新提示词
+- 首次要求把对话总结成可交接的结构化摘要。
+- 更新要求合并成一份摘要，新历史优先于旧检查点。
+- 不重放旧的包装标签，并省略模型已知的指令与环境设置。
+:::
+
+:::card 校验与 NUDGE
+- 回复需包含模板中的任一标题行。
+- 未填模板时追加一条 `NUDGE` 再试一次。
+- 仍不满足则以模板不符或空摘要失败。
+:::
+
+:::detail 提示词模板、规则与校验
 ### 3.1 摘要模板 `SUMMARY_TEMPLATE`
 
 ```markdown
@@ -230,9 +312,35 @@ The previous response did not fill in the required summary template. Do not call
 ```
 
 仍不满足则失败：`compaction.failed`，消息为 `"Compaction summary did not match the required template"`（有回复文本但格式不对）或 `"Compaction produced no summary"`（空回复）。
+:::
 
 ## 4. `summarize`：拆分保留段、准备请求、投递
 
+:::card `summarize` 总览
+- 拆分保留段得到 `keepID`，并构造首次或更新提示词。
+- 非空闲的后台摘要不保留 recent，空闲摘要可保留。
+- 先 `prepare` 请求，再交给 `deliver` 执行收缩投递。
+:::
+
+:::card 保留段拆分
+- 跳过无文本消息，从最新往回累加 `Token.estimate + 1`。
+- 单条消息本身超过 `keep` 时会一起被摘要。
+- 全部放得下时只保留最近一次任务输入；仅一轮对话时按旧摘要决定保留或全摘要。
+:::
+
+:::card 滚动压缩示例
+- 摘要请求发送整段对话，再在末尾追加摘要提示词，可复用缓存前缀。
+- 新请求以 `<conversation-checkpoint>` 作为一条 user 消息开头。
+- 摘要旁保留的尾部会在下次滚动时被新摘要覆盖。
+:::
+
+:::card 摘要生成流与输出拟合
+- 聚合 `text-delta`；非后台时实时发布 `session.compaction.delta`。
+- `finish` 时先记账，再按 finish reason 分类成功或失败。
+- 发送前用 `fitOutput` 收紧 `maxTokens`，尽量保留输出空间。
+:::
+
+:::detail summarize 源码与保留段拆分
 ```ts
 summarize(trigger, budget, keep, background?):
   context  = trigger.context
@@ -360,9 +468,29 @@ fitOutput(request, limit, size?):
                           outputLimit(limit, { measured: total(input), estimated: 0 }))))  // 不留估算误差时的余量
   return maxTokens == request.maxTokens ? request : { ...request, maxTokens }
 ```
+:::
 
 ## 5. `deliver`：带反馈的收缩重试循环
 
+:::card deliver 收缩策略
+- 未被拒绝时尽量原样发送，以复用 prompt 缓存。
+- 被拒后按 `SHRINK_STEPS` 逐次缩小目标，并从零重新裁剪转录。
+- 体积或媒体限制只转文本不消耗拒绝次数；其他错误走重试策略。
+:::
+
+:::card 五级退化转录
+- 从完整 → 裁剪输出 → 去输出并裁剪输入 → 只留用户文本 → 省略。
+- 按级别从最老回合开始降级，最新一轮永不被完全省略。
+- 转录不带工具定义，包成单条 user 消息接在 lead 之后。
+:::
+
+:::card 钩子直供摘要
+- `session.compaction` 钩子可在事件中直接给出 `result`。
+- `deliver` 在进入循环前短路调用 `fromHook`。
+- 直接记账并返回摘要结果，不调用模型。
+:::
+
+:::detail deliver 收缩循环与五级退化
 这是压缩最复杂、也最能体现工程保守性的部分：**只要 provider 还没拒绝，就尽量原样发送以复用缓存；一旦被拒绝，就逐步把转录退化为纯文本并缩小目标。**
 
 ```ts
@@ -510,9 +638,17 @@ fromHook(context, supplied, background?):
   spend(context.session.id, usage, background?.usage)
   return { text: supplied.summary, native: supplied.native, metadata: supplied.metadata }
 ```
+:::
 
 ## 6. 完整流程伪代码（紧凑版）
 
+:::card 流程速览
+- 每 Step 前：开关与到期检查 → 换入预备摘要 → 原生或摘要压缩。
+- 失败分三类：媒体限制转文本，上下文溢出按比例缩小，其他走重试。
+- 发布事件后写 completed 消息并推进纪元，下次读取以此为边界。
+:::
+
+:::detail 完整流程伪代码
 ```text
 每 Step 前: compact({reason:"auto"})
    ├─ settings.auto?  due()?            ──否──▶ skip
@@ -539,9 +675,11 @@ publish → bus: session.compaction.ended { text, metadata{subagents?,background
    ▼
 下次历史读取: 以该消息为边界 → <conversation-checkpoint>…</conversation-checkpoint>
 ```
+:::
 
 ## 7. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | Settings / 类型 / 常量 | `session/compaction.ts` L57–204 |
@@ -556,3 +694,4 @@ publish → bus: session.compaction.ended { text, metadata{subagents?,background
 | 事件结构 | `packages/schema/src/session-event.ts` L613–662 |
 | 消息投影 | `session/message-updater.ts` `session.compaction.*` 分支 |
 | 子代理/后台列表 | `session/compaction-subagents.ts`、`session/compaction-background.ts` |
+:::

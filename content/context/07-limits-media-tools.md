@@ -11,12 +11,40 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 工具输出与媒体：截断、降级与自适应预算
 
+:::card 三个控制层次
+- 上下文被撑爆的常见原因是工具输出与内联媒体。
+- 三层控制：工具侧分页、统一输出截断、请求级媒体预算与学习式上限。
+:::
+
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/tool-output.ts`、`session/model-request.ts`（`unsupportedParts` / `boundMedia`）、`session/media-limit.ts`、`session/prompt.ts`、`tool/read-filesystem.ts`、`session/runner/step.ts`、`schema/config/compaction.ts`、`schema/config/media.ts`、`schema/config/flag.ts`
 
 模型上下文被撑爆的常见原因不是对话文字，而是**工具输出**与**内联媒体**。OpenCode 在三个层次上控制它们的大小：工具自身分页 → 统一输出截断 → 请求级媒体预算与按 provider 反馈学习。
+:::
 
 ## 1. 工具输出截断 `ToolOutput`
 
+:::card 统一截断入口
+- 每个工具结果进入历史前都经过 `ToolOutput.truncate`。
+- 默认超过 2000 行或 50 KiB 时触发截断。
+:::
+
+:::card 首尾各半与完整落盘
+- 从 v2.6.4 起头尾各保留一半，中间用标记说明起止行与大小。
+- 完整输出先写入全局数据目录的 tool-output 下，保留 7 天。
+:::
+
+:::card 幂等与非文本块
+- 已有 truncated 标记的结果直接放行。
+- 文本块合并为一条，文件等非文本块原位保留。
+:::
+
+:::card 工具侧分页
+- `read` 自身按 2000 行 / 50 KiB 分页并给出 next 游标。
+- `grep` 超限时截断并提示缩小范围；二者构成第一道闸门。
+:::
+
+:::detail 截断算法、要点与工具侧分页
 每个工具执行结果（包括 `Tool.Error` 的错误文本）在进入 `publisher` 成为历史之前都会经过 `ToolOutput.truncate`（见 `runner/step.ts`）：
 
 ```ts
@@ -58,9 +86,21 @@ truncate(result):
 ### 1.1 工具侧分页
 
 `read` 工具本身就按 **`MAX_READ_LINES = 2_000` 行 / `MAX_READ_BYTES = 50 KiB`** 分页（`tool/read-filesystem.ts`），超出时返回 `next` 游标并在文本末尾附 `[Output truncated. Continue reading with offset: N]`；单行超过 50 KiB 时只给出说明并展示该行开头 2,000 字符的摘录（Code Mode 脚本读取时改为直接报错，因为脚本需要精确文件文本）。`grep` 也会在结果超过 `ToolOutput.MAX_BYTES` 时截断并附"缩小搜索范围"的提示。这些是第一道闸门，`ToolOutput.truncate` 是第二道。读取媒体文件（图片、音频、视频、PDF）时，结果文本为 `<Image|Video|Audio|PDF> read successfully: <path> [<mime>]`（v2.6.4 起附上路径与 mime），文件块带 `name: path`。
+:::
 
 ## 2. 附件入库：大小限制与图片规范化
 
+:::card 附件大小与格式
+- 单个附件上限 20 MiB，目录返回排序后的条目列表。
+- 文本文件支持 start/end 行区间，目录 mime 记为目录类型。
+:::
+
+:::card 图片规范化与校验
+- 可解码图片经缩放器压缩或缩放，其余格式直接透传。
+- 请求装配时校验 base64 与真实格式，非法内容替换为错误说明。
+:::
+
+:::detail 附件入库流程与图片规范化
 `SessionPrompt.materializeAttachment`（`session/prompt.ts`）：
 
 - 单个附件上限 `MAX_ATTACHMENT_BYTES = 20 MiB`（data URL、文件、目录列表都受限）。
@@ -69,9 +109,21 @@ truncate(result):
 - **图片规范化**：可被缩放器解码的 mime（`image/png`、`image/jpeg`、`image/gif`、`image/webp`、`image/bmp`）经 `Image.Service.normalize` 压缩/缩放（受 `config/media` 的 `auto_resize`、`max_width`、`max_height`、`max_base64_bytes` 控制）；HEIC / AVIF 等直接透传。缩放器不可用时保留原始内容。
 - `media:` 引用（`media_blob` 开启时客户端读到的存储引用）会从 blob 表读回原字节再重新入库，不重复规范化。
 - 图片校验：请求装配时 `unsupportedMedia` 会检查 base64 是否有效、实际嗅探格式是否仍为图片，否则替换为明确的 `ERROR: Cannot read ...` 文本告诉模型和用户。
+:::
 
 ## 3. 模型能力降级：`unsupportedParts`
 
+:::card 不支持媒体的即时降级
+- 请求发出前遍历媒体部件与文件项，按模型能力检查。
+- 不支持或校验失败时替换为文字错误说明，或修正 MIME。
+:::
+
+:::card 结构共享与设计意图
+- 未变化的数组与消息保持原对象引用。
+- 原始媒体保持不变，只在每次请求时降级，避免永久性历史毒药。
+:::
+
+:::detail unsupportedParts 算法与设计意图
 请求发出前，`SessionModelRequest.prepare` 调用 `unsupportedParts(messages, capabilities, provider, api)`，用 `replaceMedia` 遍历所有 `media` 部件与工具结果中的文件项：
 
 ```ts
@@ -107,9 +159,21 @@ unsupportedMedia(media, capabilities, provider, api):
 返回字符串时，媒体部件被替换为纯 `TextPart` 错误说明；返回 `{ mime }` 时修正 MIME（内联 `data:` URI 重写 `data:` 前缀里的 MIME，没有 data URI 的文件项也改写 `item.mime`）。`replaceMedia` 通过 `mapChanged` 实现**结构共享**：没有发生变化的数组/消息保持原对象引用。
 
 > 设计意图：不让"某模型不支持某媒体"成为**永久性历史毒药**——库里存的原始媒体不变，但每次给不同模型的请求都即时降级为模型能理解的文字，避免后续每一轮都失败。
+:::
 
 ## 4. 媒体预算 `boundMedia`（默认阈值 + 滞回）
 
+:::card 默认阈值与目标
+- 图片 25 MiB 触发，裁到 15 MiB。
+- 音视频 60 MiB / 4 个触发，裁到 30 MiB / 2 个。
+:::
+
+:::card 滞回与缓存友好
+- 超过 trigger 才裁，且一次裁到 target。
+- 切割点不动则缓存前缀不动；远程媒体不占内联预算。
+:::
+
+:::detail boundMedia 算法、滞回与移除说明
 `model-request.ts` 在 `unsupportedParts` 之后调用 `boundMedia(messages, mediaLimits?.bounds(sessionID, model))`：
 
 ```ts
@@ -147,9 +211,21 @@ replaceMedia(messages, media => position < cut ? removedNote(media) : pass)
 - PDF / 音视频 / 其它：`[This PDF was removed ... Do not make claims about its contents from memory. If needed, read <name> again or ask the user to attach it again.]`
 
 注意：远程/平台引用的媒体（`source.type` 不是 `base64`/`bytes`）字节数计为 0，不占内联预算；当 `trigger.count` 未设置时，它们即使位于被裁前缀中也保留（裁它们无助于解决字节问题）。
+:::
 
 ## 5. 学习式媒体限制 `MediaLimit`
 
+:::card 从拒绝中学习上限
+- 按 provider 拒绝文本解析数量上限或 payload 字节上限。
+- 路由级跨会话共享，会话级处理折半与临时上限。
+:::
+
+:::card 恢复流程与生命周期
+- 尚未产生持久输出时捕获错误，记录上限后以 TrimMedia 重试。
+- 单个 Step 最多重试 4 次；学习状态在内存中，压缩后清理会话级值。
+:::
+
+:::detail 学习式媒体限制算法与恢复流程
 固定的 25 MiB / 60 MiB 预算不一定符合某个 provider/模型的实际限制（如"最多 5 张图"、"payload too large"）。`MediaLimit` 服务根据 provider 拒绝结果**在线学习**更严格的 cap：
 
 ```ts
@@ -195,18 +271,38 @@ clearSession(sessionID)   // 压缩完成后清空该会话的会话级学习值
 3. 返回 `true` → `Outcome.TrimMedia` → `runStep` 中 `mediaRecoveries--`（初始 `MAX_MEDIA_RECOVERIES = 4`）并重新装配请求重试；新预算会在 `boundMedia` 中裁掉更多旧媒体。
 
 该学习状态是**进程内内存态**（`Layer.sync` 的 Map），不落库；路由级数量上限在多会话间共享，会话级上限只在压缩完成后清理（`mediaLimits.clearSession`：手动/自动压缩成功、换入预备摘要以及 `Outcome.Compacted` 分支）；`TrimMedia` 只递减重试计数，不清理已学到的上限。
+:::
 
 ## 6. 与压缩的协作
 
+:::card 压缩后的清理与退化
+- 压缩成功后清理会话级媒体学习限制。
+- 压缩请求同样经过媒体校验与预算；仍超限时退化为纯文本转录。
+- 保留段序列化只留文本与媒体占位，不带媒体字节。
+:::
+
+:::detail 媒体预算与压缩的联动
 媒体预算与压缩在几个点上联动：
 
 - `compaction.compact` 成功（手动或自动）后，`runner/llm.ts` 调用 `mediaLimits.clearSession(sessionID)`，因为历史被压缩后旧的"发太多了"限制可能过严。
 - `Outcome.Compacted` 分支同样清理学习限制。
 - 摘要压缩的请求本身也经过 `prepare` → `boundMedia` 与 `unsupportedParts`（使用 `context.model`），因此不会因为旧媒体把压缩请求撑爆；`deliver` 中遇到 `PayloadTooLarge`/`MediaLimit` 时还会把整段对话退化为纯文本转录后重试（见「总结式压缩」一章）。
 - 压缩时保留段序列化 `recent-text.ts` 的 `serializeToolContent` 只保留文本与 `[Attached mime: name]` 占位，不带媒体字节；`flattenMessage` 中媒体渲染为 `[<mediaType> omitted]`。
+:::
 
 ## 7. 常量速查
 
+:::card 截断与附件
+- 工具结果与 `read` 单页上限都是 2000 行 / 50 KiB，落盘保留 7 天。
+- 单个附件上限 20 MiB。
+:::
+
+:::card 媒体预算与重试
+- 图片 25 MiB 触发、15 MiB 目标；音视频 60 MiB / 4 个触发、30 MiB / 2 个目标。
+- 单个 Step 媒体裁剪重试最多 4 次；保留段单个工具输出上限 1250 字符。
+:::
+
+:::detail 常量速查表
 | 常量 | 值 | 作用 |
 | --- | --- | --- |
 | `ToolOutput.MAX_LINES` | 2 000 | 单次工具结果最大行数 |
@@ -220,9 +316,11 @@ clearSession(sessionID)   // 压缩完成后清空该会话的会话级学习值
 | `AUDIO_VIDEO_TARGET` | 30 MiB / 2 个 | 音视频内联预算目标 |
 | `MAX_MEDIA_RECOVERIES` | 4 | 单个 Step 内媒体剪裁重试次数上限 |
 | `TOOL_OUTPUT_MAX_CHARS`（recent text） | 1 250 | `recent-context` 中单个工具输出的字符上限 |
+:::
 
 ## 8. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | 统一工具输出截断与落盘 | `packages/core/src/tool-output.ts` |
@@ -234,3 +332,4 @@ clearSession(sessionID)   // 压缩完成后清空该会话的会话级学习值
 | 媒体恢复接线 | `packages/core/src/session/runner/llm.ts` L433–444、`runner/step.ts` L252–297 |
 | 工具侧分页 | `packages/core/src/tool/read-filesystem.ts`、`tool/plugin/read.ts`、`tool/plugin/grep.ts` |
 | 配置 | `packages/schema/src/config/media.ts`、`config/tool_output`（见 `config/plugin/observers.ts`） |
+:::

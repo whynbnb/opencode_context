@@ -11,9 +11,29 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # OpenCode Feature Milestone Timeline: Predecessor, v0, v1 and v2
 
+:::detail Scope and source
 > This chapter is a historical appendix to the Release Diffs module, extending the timeline before **v2.0** as requested: it covers OpenCode's predecessor, the early Go versions and the whole v1 era. The architecture analysis in this documentation still focuses on **2.0+**; the facts below are checked against the git history of `sample/opencode` (tags, commits and dates) and official release notes, with untagged commits used only to explain transition points. The current baseline remains `v2.6.4` (`a448ad5c1c`).
+:::
 
 ## 1. Timeline Overview
+
+:::card Predecessor and v0
+- On 2025-03-21 Kujtim Hoxha committed the Go + Bubble Tea prototype; `v0.0.1` shipped as the first public release on 2025-04-21.
+- On 2025-05-30 `f3da73553c` started the TypeScript rewrite; `v0.1.0` on 2025-06-12 formed the Go TUI + TS backend transition.
+- v0.2–v0.15 added agent permissions, desktop/web packages, `opencode attach` and ACP support.
+:::
+
+:::card v1 era
+- On 2025-10-31 `v1.0.0` rewrote the TUI on OpenTUI; Tauri desktop and Agent Skills followed.
+- `v1.2` moved sessions to SQLite; `v1.3` embedded the Web UI and AI SDK v6; `v1.4–v1.14` brought OTLP and Effect migration.
+- `v1.15–v1.18` exposed the Native API and worked on v2 in parallel.
+:::
+
+:::card v2 era
+- On 2026-09-11 `v2.0.0` delivered the service-oriented rewrite; OpenCode 2.0 officially launched on 2026-10-12.
+- `v2.1–v2.4` added persistent terminals, shared MCP connections, background subagents by default, desktop browser and video generation.
+- On 2026-12-17 `v2.6.0` moved desktop and Web to Rune; `v2.6.4` on 2026-12-18 is the current docs baseline.
+:::
 
 :::timeline
 - 2025-03-21 | Predecessor | TermAI / original Go prototype | Kujtim Hoxha's initial commit `4b0ea68d7a`: a terminal coding agent in Go + Bubble Tea; the first LSP support arrived on 2025-04-03, and early config still carried the TermAI name.
@@ -36,6 +56,25 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 ## 2. Predecessor and v0: Go Prototype, Split and TypeScript Rewrite
 
+:::card The first project
+- On 2025-03-21 Kujtim Hoxha committed the initial baseline `4b0ea68d7a`, followed within days by the initial agent, tools and LSP.
+- `v0.0.1` (2025-04-21) was a Go 1.24 + Bubble Tea terminal TUI with multiple providers, SQLite sessions, LSP and file-change tracking.
+- From May 2025 the SST team pushed a TypeScript/Bun rewrite; models.dev arrived on 2025-06-05 and `opencode serve` on 2025-06-24.
+:::
+
+:::card The split: Crush and OpenCode
+- In mid-2025 a dispute over direction and branding arose: the original Go line continued with Kujtim and Charm and was renamed Crush on 2025-07-30.
+- SST (later Anomaly) kept the OpenCode name and completed the TypeScript rewrite; the two lines are separate continuations.
+- Predecessor keywords: Go + Bubble Tea, multi-provider terminal agent, early LSP.
+:::
+
+:::card v0 milestones
+- Early: first LSP (2025-04-03), custom commands (2025-05-09), MCP and models.dev (2025-06).
+- Middle: `opencode serve` (2025-06-24), auto-formatting and early hooks (2025-06-26), new message format and AI SDK v5 (2025-07).
+- Late: agent-level permissions (2025-08-12), desktop/web package (2025-09-15), `opencode attach` (2025-09-17), ACP (2025-10-20).
+:::
+
+:::detail Predecessor and v0 details
 ### 2.1 The First Project (2025-03 ~ 2025-06)
 
 - On 2025-03-21, Kujtim Hoxha committed `initial` at `4b0ea68d7a`, followed within days by the initial agent, tools and LSP; this is the starting point preserved in the history of today's `anomalyco/opencode` repository.
@@ -68,9 +107,29 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 2025-09-17 | v0.9.9 | `opencode attach` connects to a remote server | `40c206c2f9` |
 | 2025-10-20 | v0.15.10 | ACP (Agent Client Protocol) support | `f3f21194ae` |
 | 2025-10-31 | v0.15.31 | Last 0.x tag before 1.0 | tag `v0.15.31` |
+:::
 
 ## 3. v1: OpenTUI, Multi-client and Effect Migration (2025-10 ~ 2026-09)
 
+:::card v1 feature milestones
+- `v1.0.0` rewrote the TUI on OpenTUI (Zig + SolidJS); `v1.1.1` shipped Tauri desktop, MCP resources and Agent Skills.
+- `v1.2` added `db migrate` to SQLite; `v1.3` embedded the Web UI and AI SDK v6; `v1.4` brought OTLP and split out `packages/server` to start the Effect refactor.
+- `v1.15` moved core events to Effect; `v1.16` exposed the native API; `v1.18` worked on v2 in parallel; `v1.19.6` is the last 1.x tag.
+:::
+
+:::card Where v1 sits
+- v1 completed two key migrations: TUI from Go/Bubble Tea to OpenTUI, and the core toward a standalone server with multiple clients.
+- The v1 plugin system was underinvested; v2 made plugins a core mechanism with an incompatible new API.
+- v1 → v2 upgrade: rewrite plugins, old server API and client contracts were rebuilt, terminal settings move to global `cli.json`.
+:::
+
+:::card v2 groundwork in late v1
+- From 2026-04-15 `packages/server` was split out and an Effect-style service/event system appeared.
+- On 2026-05-14 core events moved to Effect; then the public native API, the v2 Effect plugin host, v2 subagent tool and v2 MCP appeared.
+- Groundwork ran on `dev` while `v1.18.x` and `v1.19.x` kept shipping patches; on 2026-09-11 `v2.0.0` became the mainline.
+:::
+
+:::detail v1 details
 ### 3.1 v1 Feature Milestones
 
 | Tag | Date | Commit | Feature milestone |
@@ -95,9 +154,29 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 - From 2026-04-15, `packages/server` was split out of the main package and an Effect-style service and event system began to appear.
 - On 2026-05-14, `Add Effect-native core event system (#27415)` moved the core event system to Effect; the public native API arrived on 2026-06-04, the v2 Effect plugin host (#33111) on June 21, the v2 subagent tool (#34320) on June 28 and v2 MCP (#34513) on June 30.
 - This groundwork ran in parallel on the `dev` branch while `v1.18.x` and `v1.19.x` kept shipping fixes and security patches; only when the `v2.0.0` tag was cut on 2026-09-11 did 2.0 become the mainline.
+:::
 
 ## 4. v2: Service-Oriented and Plugin-First Rewrite (2026-09 ~ 2026-12)
 
+:::card v2 architecture changes
+- One local service, many interfaces: a single authenticated background service by default; TUI/Web/Desktop/CLI/scripts connect to the same process.
+- `@opencode/client` discovers the service automatically; `@opencode/sdk` embeds the same engine in programs.
+- HTTP API and data layer rewritten; source split into `core`, `schema`, `ai`, `server`, `protocol`, `plugin` and other packages.
+:::
+
+:::card Plugins and Code Mode
+- 80+ built-in capabilities are internal plugins with hot reload; plugins transform registries and hook lifecycle points.
+- Code Mode turns MCP and OpenAPI endpoints into script functions composed in the `@opencode/codemode` interpreter.
+- Subagents and Shell can run in the background (subagents background by default since v2.3); context follows the assembly and compaction rules in the overview.
+:::
+
+:::card v2 feature milestones
+- `v2.0.0` (2026-09-11) service-oriented rewrite; OpenCode 2.0 officially launched on 2026-10-12.
+- `v2.1–v2.4` persistent terminals, shared MCP connections, background subagents by default, desktop browser and video generation.
+- `v2.5` one connection per remote MCP server and stricter `plugin.use`; `v2.6.0` desktop/Web on Rune and auto-compaction matching providers; `v2.6.4` is the current baseline.
+:::
+
+:::detail v2 details and milestone table
 ### 4.1 Architecture Changes in v2
 
 - **One local service, many interfaces**: 2.0 starts a single background service by default (loopback, authenticated); TUI, Web, Desktop, CLI and scripts all connect to the same process. `@opencode/client` discovers the service automatically, and `@opencode/sdk` embeds the same engine in programs.
@@ -118,18 +197,33 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `v2.5.0` | 2026-12-09 | One connection per remote MCP server, Copilot Auto tiers, home search across the server, stricter `plugin.use` policy |
 | `v2.6.0` | 2026-12-17 | Desktop and Web move to Rust/Rune (Electron → Rune), auto-compaction matching official providers, two levels of subagents by default, MCP server skills and gateways |
 | `v2.6.4` | 2026-12-18 | Current baseline: head/tail tool-output truncation, audio and image context for transcription, weak HTTP ETag / SSE compression / keep-alive; see [v2.6.0 → v2.6.4](open:versions-04-v2-6-4) |
+:::
 
 ## 5. How to Use This Timeline with the Docs
 
+:::card Reading paths by goal
+- Only want the current architecture: start at [Context Overview](open:01-overview); the timeline only explains "why it looks like this today".
+- Following v2.6.x details: start at [Release Node Overview](open:versions-01-overview) and read the three diff chapters, each keeping only architecture-relevant diffs.
+:::
+
+:::card Migration assessment and scope
+- Assessing v1 → v2 migration: read the architecture changes in §4.1 and incompatibilities in §3.1 first, then cross-check Config, HTTP API and SDK, and Security and Trust Boundaries.
+- `v0.x`/`v1.x` milestones are historical background; for executable facts, trust the `v2.6.4` 2.x chapters.
+:::
+
+:::detail Reading paths (original)
 - **Only want the current architecture**: start directly at [Context Overview](open:01-overview); this timeline only explains "why it looks like this today" and does not replace the 2.0+ module analysis.
 - **Following v2.6.x details**: start at [Release Node Overview](open:versions-01-overview) and read the three diff chapters: [v2.6.0 → v2.6.1](open:versions-02-v2-6-1), [v2.6.1 → v2.6.3](open:versions-03-v2-6-3) and [v2.6.3 → v2.6.4](open:versions-04-v2-6-4); each section keeps only architecture-relevant diffs.
 - **Assessing a v1 → v2 migration**: read the architecture changes in §4.1 and incompatibilities in §3.1 first, then cross-check [Configuration System](open:extend-01-config), [HTTP API and SDK](open:reference-04-http-api) and [Security and Trust Boundaries](open:security-01-trust-boundaries).
 - **Scope note**: the `v0.x`/`v1.x` milestones are historical background; v1 plugin hooks, config fields and APIs do not represent the current 2.x implementation. For executable facts, trust the 2.x chapters at `v2.6.4`.
+:::
 
 ## 6. Source Index
 
+:::detail Source locations
 - Reference repository: the full git history of `sample/opencode` (local reference, not distributed with this repository)
 - Predecessor and v0: `git -C sample/opencode log --reverse` (starting at `4b0ea68d7a`), `git -C sample/opencode show v0.0.1:README.md`, `git -C sample/opencode tag --sort=creatordate` (`v0.0.1`, `v0.1.0`, `v0.15.31`)
 - v1: `git -C sample/opencode log --oneline v1.0.0..v1.19.6`, `git -C sample/opencode show v1.0.0:packages/tui/go.mod` (the old Go package was still in the tree), `git -C sample/opencode log --oneline --grep="Effect-native core event system"`
 - v2: `git -C sample/opencode log --oneline v2.0.0..v2.6.4`, `git -C sample/opencode show -s v2.0.0`, plus the per-tag comparisons in `content/versions/02-v2-6-1.md` through `04-v2-6-4.md` in this repository
 - Note: GitHub release notes and the official 2.0 blog calibrate external nodes such as the official launch; verifiable repository facts (tag dates, commit IDs, file trees and CHANGELOG) take precedence.
+:::

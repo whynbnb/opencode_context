@@ -11,10 +11,36 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 参考：常量、不变量、全流程伪代码与源码索引
 
+:::detail 范围与源码依据
 > 本章是速查手册。常量均摘自 OpenCode v2.6.4（`sample/opencode`，提交 `a448ad5c1c`）；升级源码后请逐项核对本章常量。
+:::
 
 ## 1. 常量速查
 
+:::card 压缩与窗口默认值
+- `Settings` 默认 `{ auto: true, keep: 15_000, background: true }`；预留 15%（最少 16k），未知窗口 200k。
+- 收缩档位 `0.85 / 0.7 / 0.5 / 0.35`；空闲压缩门槛 200k 且 TTL ≥ 30 分钟。
+- 缓存常量：`CACHE_LIFETIME` 5 分钟、`CACHE_MARGIN` 30 秒、`PRECOMPUTE_LEAD` 60 秒。
+:::
+
+:::card 输出预算与估算
+- 估算 `CHARS_PER_TOKEN = 4`；输出回退 32k、最大 256k、最小 1024。
+- `ESTIMATE_ERROR = 0.15`，`WINDOW_HEADROOM = 0.01`。
+:::
+
+:::card 工具与媒体上限
+- 工具输出超过 2000 行 / 50 KiB 首尾各半截断，完整输出保留 7 天。
+- 图片触发 25 MiB / 目标 15 MiB；音视频触发 60 MiB / 4 个，目标 30 MiB / 2 个。
+- 媒体恢复最多 4 次；WebSocket 空闲超时 30 分钟。
+:::
+
+:::card Provider 上限与其他
+- OpenAI ChatGPT 旧窗口 272k、新窗口 500k，`gpt-6.1+` 切换；`astra` 恒 272k。
+- Claude 窗口上限 432k（触发点 367.2k）。
+- 通用重试初始 + 最多 10 次；续写最多 2 次。
+:::
+
+:::detail 常量完整表
 ### 1.1 压缩与窗口
 
 | 名称 | 值 | 位置 |
@@ -88,9 +114,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 续写次数上限 | 最近 3 条全是 assistant `finish == "length"` 即失败（即最多 2 次续写） | `session/runner/llm.ts` |
 | 通用重试 | 初始 + 最多 10 次（`Timeout` 最多 3 次；不可达网络另有 1 小时预算），抖动指数退避 | `model-retry.ts` |
 | 默认 `maxTokens`（title/generate） | 不设置；compaction 不设 `WINDOW_HEADROOM` | `session/model-request.ts` L493–499 |
+:::
 
 ## 2. 关键不变量（Invariants）
 
+:::card 持久化与重读
+- 完整历史持久化，活跃窗口只是读取投影；压缩 / 裁剪 / 截断不删原始消息。
+- 每步（每个物理尝试前）重新 `select` / `load` / 估算，不用跨步共享内存数组。
+- 压缩边界只认 `completed` 行；原生窗口仅由产生它的模型 + 凭据重放。
+:::
+
+:::card 前缀、预算与恢复
+- 前缀优先，变化用尾部追加、压缩重写或带滞回裁剪表达。
+- 主请求 `maxTokens` 与估算同一口径，`input + maxTokens` 不超过窗口 99%。
+- 溢出只重试一次；输出前才可恢复，已有输出先结算失败 assistant 再以新 ID 重试。
+:::
+
+:::card 指令、模板与工具媒体
+- 摘要需含模板至少一个 `##` 标题，否则 NUDGE 一次再失败。
+- 指令初始同步完整（`Unavailable` 阻塞）；更新单调追加，压缩是唯一折叠时机。
+- 工具输出幂等截断；媒体降级即时无损；每次模型调用结束即计费。
+- Step 即一次显式 `llm.stream`，无隐藏的多轮工具循环。
+:::
+
+:::detail 十五条关键不变量
 1. **完整历史持久化**：压缩、媒体裁剪、工具截断都不会删除数据库中的原始消息（除显式 revert/删除会话）。活跃窗口只是读取投影。
 2. **每步重读**：每个物理尝试之前都重新 `select`/`load`/估算，不使用跨步共享的内存消息数组。
 3. **前缀优先**：尽量不修改已发送过的前缀；变化通过尾部追加、压缩重写、或带滞回的裁剪表达。
@@ -106,9 +153,17 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 13. **媒体降级即时且无损**：不支持/超预算的媒体在请求装配时被替换成文本说明，库中原始数据不变；`boundMedia` 的切割点滞回保证缓存稳定。
 14. **费用诚实**：每次模型调用（含失败、中断、后台摘要）都在结束时记账，不因压缩失败或丢弃而漏计。
 15. **Step 即一次显式 `llm.stream`**：没有隐藏的进程内多轮工具循环；工具结果落库后由下一 Step 重新装配历史继续。
+:::
 
 ## 3. 全流程伪代码（单页版）
 
+:::card 单页流程
+- 准备上下文：`prepareContext` 选择并提交指令增量，`loadContext` 读取活跃历史。
+- `runStep` 估算、尝试自动压缩与后台预计算，再构造 `ModelRequest.primary`。
+- 物理尝试处理流、工具并发、失败分类与恢复，下一 Step 重新从数据库装配。
+:::
+
+:::detail 单页版全流程伪代码
 ```text
 ┌─────────────────────────────── 一个物理尝试 ───────────────────────────────┐
 │ prepareContext(sessionID):                                                │
@@ -166,9 +221,11 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 │ next step: 重新从数据库装配（压缩后从 compaction 行开始）→ 循环             │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
+:::
 
 ## 4. 源码索引（按目录）
 
+:::detail 源码位置
 | 文件 | 职责 |
 | --- | --- |
 | `session/context.ts` | `select` / `load` / `resolveModel` / `selectTitle`；指令与工具快照组装 |
@@ -209,9 +266,26 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `packages/ai/src/text.ts`、`packages/ai/src/route/client.ts` | `canCompact` / `compact` 原生压缩底层 |
 | `specs/v2/session.md` | 会话、Step、指令、压缩、恢复的语义契约 |
 | `AGENTS.md`（根） | Session Core 架构约束（各条 `Keep …`） |
+:::
 
 ## 5. 常见问答
 
+:::card 压缩与估算
+- 压缩完成后回到循环顶部重新装配，本质上是全新一轮物理尝试。
+- `estimatePrompt` 只从锚点起构建增量；后台摘要通过 `keepID` 保留 anchor 及之后的消息。
+:::
+
+:::card 边界与历史
+- `"local"` 只读原始 transcript，仅 `compactNatively` 触发用；不直接删旧消息，完整历史用于审计、revert、fork 与模型切换。
+- 压缩后指令通知消失，是因为 `advanceEpoch` 更新 `initial_values` 并过滤旧通知。
+:::
+
+:::card 系统提示词与恢复
+- 系统提示词模板构建期内联，按模型 override / append / after-first-line，再插入 `# Your Model`。
+- 溢出压缩只允许一次；换模型后旧会话仍可继续，本地摘要可移植、原生状态按模型 / 凭据重放。
+:::
+
+:::detail 常见问答全文
 **Q：为什么压缩完成后请求不做一次"立刻重新估算后继续发送"？**
 A：runner 在 `compaction.compact` 返回 `completed` 后 `continue` 回到循环顶部，重新 `prepareContext` + `loadContext`（从新边界读历史）再估算并装配请求——本质上就是这个动作，而且是全新的一轮物理尝试。
 
@@ -240,3 +314,4 @@ A：一次 overflow 压缩后会在同一逻辑 Step 重建请求；若压缩后
 A：能。本地摘要完全可移植；assistant 的 provider 专属状态（加密推理、签名、调用 ID）只在同模型同凭据时重放，否则退化为可读文本或丢弃；原生窗口仅在匹配模型/凭据时作为边界，否则回退到更早的可重放边界。
 
 > 更多症状型排障（溢出、媒体限制、压缩、日志与命令）见 [故障排查](open:reference-06-troubleshooting)。
+:::

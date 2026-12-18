@@ -11,10 +11,31 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 术语表：中英对照与概念索引
 
+:::detail 范围与源码依据
 > 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。每条只给一句话定义；“详见”直达展开讲解的章节。术语按模块归组，中英文共用同名章节。
+:::
 
 ## 1. 会话、存储与组织
 
+:::card 会话与事件
+- **Session / Message / Inbox**：会话是带持久事件历史的对话单元；输入先入 Inbox，投递后才成为消息。
+- **Durable / Ephemeral**：持久事件分配 seq 并同事务投影；短暂事件只做通知。
+- **Projection**：把持久事件应用到 SQLite 表的逻辑，与事件写入同事务。
+:::
+
+:::card 后台与持久化
+- **Job**：后台工作单元，支持重启恢复与合成通知结算。
+- **Revert**：`stage` 恢复文件、`clear` 撤销、`commit` 才真正删除历史。
+- **Blob / KV**：SHA-256 内容寻址对象与通用 JSON 键值表。
+:::
+
+:::card 位置与工作树
+- **Location**：会话或工具操作所处的工作目录上下文。
+- **Project**：工作目录所属项目记录，用于配置覆盖、快照与权限作用域。
+- **Worktree**：依附 Git 仓库的独立检出目录。
+:::
+
+:::detail 完整术语表
 | 术语（中 / EN） | 一句话定义 | 详见 |
 | --- | --- | --- |
 | 会话 Session | 一段带持久事件历史的对话单元，保存消息、用量、回退标记与模型选择。 | [事件流与投影](open:session-01-event-store) |
@@ -30,9 +51,28 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Location 位置 | 一个会话/工具操作所处的工作目录上下文，可带项目、工作区与远程机器信息。 | [会话如何落库](open:session-01-event-store) |
 | 项目 Project | 工作目录所属的项目记录，用于配置覆盖、快照、Blob 与权限作用域。 | [事件流与投影](open:session-01-event-store) |
 | Worktree 工作树 | 依附于 Git 仓库的独立检出目录，可在其中开启新会话而不影响主工作区。 | [客户端与自动化](open:server-02-clients-automation-runtime) |
+:::
 
 ## 2. 上下文与模型
 
+:::card 上下文与边界
+- **Context maintenance**：每个 Step 都从持久化历史重新装配只读请求。
+- **Boundary / Anchor**：边界是活动窗口起点；锚点提供已知用量以增量估算。
+- **Instruction source / Epoch**：指令来源构成基线，压缩后进入新纪元。
+:::
+
+:::card 压缩与缓存
+- **Tool snapshot / Compaction checkpoint**：单步工具集合；压缩后的新历史起点。
+- **Overflow / Native / Precompute**：溢出时步内压缩、Provider 原生替换窗口、提前生成摘要。
+- **Prompt cache**：稳定前缀复用，变更尽量后置。
+:::
+
+:::card 模型与接入
+- **Model.Ref / Variant**：`providerID / modelID` 引用与推理参数覆盖。
+- **Provider / Integration / Credential / Identity**：接入包、外部服务定义、密钥令牌与可共享身份。
+:::
+
+:::detail 完整术语表
 | 术语（中 / EN） | 一句话定义 | 详见 |
 | --- | --- | --- |
 | 上下文维护 Context maintenance | 每个 Step 都从持久化历史重新装配只读请求：投影、裁剪、预算、压缩与缓存。 | [上下文总览](open:01-overview) |
@@ -52,9 +92,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 集成 Integration | 外部服务的接入定义，声明可用登录方式（key / OAuth / command / external）。 | [凭据与身份](open:model-01-providers-models-auth) |
 | 凭据 Credential | 存在 credential 表里的密钥或 OAuth 令牌，同一集成可存多个、只有一个活跃。 | [凭据与身份](open:model-01-providers-models-auth) |
 | 身份 Identity | 可被多个集成共享的 OIDC/OAuth 身份，用同一账号下的令牌访问多个服务。 | [凭据与身份](open:model-01-providers-models-auth) |
+:::
 
 ## 3. 代理、工具与扩展
 
+:::card 代理与指令
+- **Agent / Subagent**：代理定义会话行为；子代理拥有独立上下文并对父会话回报。
+- **Command / Skill**：模板命令与按需加载的说明书。
+:::
+
+:::card 工具与权限
+- **Tool.Info / Code Mode**：工具定义；通过持久 REPL 脚本批量调用。
+- **Permission policy**：最后匹配者生效，决定 allow / ask / deny。
+- **Saved grant / Managed policy**：可撤销的已保存授权；最先求值的强制策略。
+:::
+
+:::card 扩展机制
+- **MCP / Plugin / Hook**：外部工具资源服务器、进程内扩展与运行期钩子。
+- **Formatter / Flags**：写入后的外部格式化命令；实验性功能开关。
+:::
+
+:::detail 完整术语表
 | 术语（中 / EN） | 一句话定义 | 详见 |
 | --- | --- | --- |
 | 代理 Agent | 会话行为的定义：系统提示、模型、权限、工具与指令来源。 | [Agent 模型](open:agent-01-agent-model) |
@@ -71,9 +129,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 钩子 Hook | 插件在特定时机插入的行为，如 `tool.execute.before`、`session.context`、`permission.evaluate`。 | [钩子域与触发时机](open:extend-02-plugins-mcp) |
 | 格式化器 Formatter | 文件写入成功后按扩展名运行的外部格式化命令。 | [格式化与 LSP](open:extend-02-plugins-mcp) |
 | 标志 Flags | 控制实验性功能开闭的开关，可来自构建默认值、配置 `experimental.<flag>` 或 `OPENCODE_FLAGS`。 | [Flags 与实验性开关](open:extend-01-config) |
+:::
 
 ## 4. 服务与运行时
 
+:::card 本地服务与发现
+- **Local server**：`opencode serve --service` 启动的后台 HTTP 服务，是各客户端的唯一事实来源。
+- **service.json / Pairing**：服务发现文件与一次性配对码接入。
+- **SSE / PTY**：`/api/event` 事件流与可跨重启接管的伪终端。
+:::
+
+:::card 远端与自动化
+- **Remote machine**：通过加入密钥接入同一服务的另一台机器。
+- **Automation**：由时间或事件触发的脚本/提示词任务。
+:::
+
+:::card 客户端与 SDK
+- **Client / SDK**：HTTP/SSE 客户端；`@opencode/sdk` 进程内宿主直接执行路由。
+- **HttpApi 分组**：协议层组合的 33 个组，OpenAPI 与各语言客户端都由它生成。
+:::
+
+:::detail 完整术语表
 | 术语（中 / EN） | 一句话定义 | 详见 |
 | --- | --- | --- |
 | 本地服务 Local server | 默认由 `opencode serve --service` 启动的后台 HTTP 服务，也是 TUI、Desktop、CLI 与自动化的唯一事实来源。 | [HTTP API 与事件流](open:server-01-http-api-events-sdk) |
@@ -86,9 +162,12 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 客户端 Client | 通过 HTTP/SSE 连接本地服务的界面或程序（TUI、Desktop、CLI、SDK）。 | [HTTP API 与 SDK](open:reference-04-http-api) |
 | SDK | `@opencode/sdk` 是进程内的 OpenCode 宿主，直接执行 Server 路由而不监听端口。 | [HTTP API 与 SDK](open:reference-04-http-api) |
 | HttpApi 分组 | `packages/protocol/src/api.ts` 组合的 33 个组，OpenAPI 与各语言客户端都由它生成。 | [HTTP API 与 SDK](open:reference-04-http-api) |
+:::
 
 ## 5. 源码索引
 
+:::detail 源码位置
 - 术语出处：本仓库各模块正文（每条「详见」直达）与 `sample/opencode` v2.6.4 源码
 - 跨模块 schema 与核心实现：`packages/schema/src/*.ts`、`packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`、`packages/server/src/{auth,cors,remote-access}.ts`、`packages/ai/src/{provider-error,schema/errors}.ts`
 - 术语一致性：维护术语表时同步更新中英文行，并核对各章中的常量与字段名
+:::

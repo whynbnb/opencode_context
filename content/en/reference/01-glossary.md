@@ -11,10 +11,31 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Glossary: Chinese–English Terms and Concept Index
 
+:::detail Scope and source
 > Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Each entry gives a one-line definition; “See” jumps straight to the chapter that explains the mechanism. Terms are grouped by module and share the same chapter anchors in both languages.
+:::
 
 ## 1. Sessions, Storage and Organization
 
+:::card Sessions and events
+- **Session / Message / Inbox**: a session is a conversation unit with durable event history; input enters the Inbox and becomes a message only after delivery.
+- **Durable / Ephemeral**: durable events get a seq and project in the same transaction; ephemeral events only notify.
+- **Projection**: applies durable events to SQLite tables in the same transaction as the write.
+:::
+
+:::card Background and persistence
+- **Job**: a unit of background work with restart recovery and synthetic-notice settlement.
+- **Revert**: `stage` restores files, `clear` undoes it, and only `commit` truly deletes history.
+- **Blob / KV**: SHA-256 content-addressed objects and a generic JSON key-value table.
+:::
+
+:::card Location and worktree
+- **Location**: the working-directory context of a session or tool operation.
+- **Project**: the project record used for config overlays, snapshots and permission scopes.
+- **Worktree**: a separate checkout attached to a Git repository.
+:::
+
+:::detail Full glossary
 | Term (EN / 中文) | One-line definition | See |
 | --- | --- | --- |
 | Session 会话 | A conversation unit with a durable event history, holding messages, usage, revert marks and model selection. | [Events and Projection](open:session-01-event-store) |
@@ -30,9 +51,28 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Location 位置 | The working-directory context a session or tool operation runs in, optionally carrying project, workspace and remote-machine information. | [How Sessions Land in the Database](open:session-01-event-store) |
 | Project 项目 | The project record a working directory belongs to, used for config overlays, snapshots, Blobs and permission scopes. | [Events and Projection](open:session-01-event-store) |
 | Worktree 工作树 | A separate checkout attached to a Git repository, where a new session can run without touching the main working tree. | [Clients and Automation](open:server-02-clients-automation-runtime) |
+:::
 
 ## 2. Context and Models
 
+:::card Context and boundaries
+- **Context maintenance**: every Step re-assembles a read-only request from persisted history.
+- **Boundary / Anchor**: the boundary starts the active window; the anchor provides known usage for incremental estimates.
+- **Instruction source / Epoch**: instruction sources form the baseline; compaction starts a new epoch.
+:::
+
+:::card Compaction and caching
+- **Tool snapshot / Compaction checkpoint**: the per-Step tool set; the new history start after compaction.
+- **Overflow / Native / Precompute**: in-Step compaction on overflow, provider-native window replacement, and advance summary generation.
+- **Prompt cache**: reuse of a stable prefix, with changes pushed toward the end.
+:::
+
+:::card Models and access
+- **Model.Ref / Variant**: `providerID / modelID` reference and reasoning-parameter overlays.
+- **Provider / Integration / Credential / Identity**: access package, external-service definition, key or token, and shareable identity.
+:::
+
+:::detail Full glossary
 | Term (EN / 中文) | One-line definition | See |
 | --- | --- | --- |
 | Context maintenance 上下文维护 | Every Step re-assembles a read-only request from persisted history: projection, trimming, budgeting, compaction and caching. | [Context Overview](open:01-overview) |
@@ -52,9 +92,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Integration 集成 | The access definition of an external service, declaring available sign-in methods (key / OAuth / command / external). | [Credentials and Identity](open:model-01-providers-models-auth) |
 | Credential 凭据 | A key or OAuth token stored in the credential table; one integration may hold several, with only one active. | [Credentials and Identity](open:model-01-providers-models-auth) |
 | Identity 身份 | An OIDC/OAuth identity shareable across integrations, letting one account's token serve several services. | [Credentials and Identity](open:model-01-providers-models-auth) |
+:::
 
 ## 3. Agents, Tools and Extensions
 
+:::card Agents and commands
+- **Agent / Subagent**: an agent defines session behaviour; a subagent has its own context and reports back to the parent.
+- **Command / Skill**: template-driven commands and on-demand instructions.
+:::
+
+:::card Tools and permissions
+- **Tool.Info / Code Mode**: tool definitions; batched calls through persistent REPL scripts.
+- **Permission policy**: last match wins, deciding allow / ask / deny.
+- **Saved grant / Managed policy**: revocable saved grants; mandatory policies evaluated first.
+:::
+
+:::card Extension mechanisms
+- **MCP / Plugin / Hook**: external tool/resource servers, in-process extensions and runtime hooks.
+- **Formatter / Flags**: external format commands after writes; experimental feature switches.
+:::
+
+:::detail Full glossary
 | Term (EN / 中文) | One-line definition | See |
 | --- | --- | --- |
 | Agent 代理 | The definition of session behavior: system prompt, model, permissions, tools and instruction sources. | [Agent Model](open:agent-01-agent-model) |
@@ -71,9 +129,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Hook 钩子 | A plugin behaviour at a specific point, such as `tool.execute.before`, `session.context` or `permission.evaluate`. | [Hook Domains and Triggers](open:extend-02-plugins-mcp) |
 | Formatter 格式化器 | An external formatting command run by file extension after a successful write. | [Formatter and LSP](open:extend-02-plugins-mcp) |
 | Flags 标志 | Switches for experimental features, coming from build defaults, `experimental.<flag>` config or `OPENCODE_FLAGS`. | [Flags and Experimental Switches](open:extend-01-config) |
+:::
 
 ## 4. Server and Runtime
 
+:::card Local service and discovery
+- **Local server**: the background HTTP service started by `opencode serve --service`, the single source of truth for clients.
+- **service.json / Pairing**: the discovery file and one-time pairing-code access.
+- **SSE / PTY**: the `/api/event` stream and pseudo-terminals that survive restarts.
+:::
+
+:::card Remote and automation
+- **Remote machine**: another machine joined to the same service with a join key.
+- **Automation**: script or prompt tasks triggered by time or events.
+:::
+
+:::card Clients and SDK
+- **Client / SDK**: HTTP/SSE clients; `@opencode/sdk` hosts routes in-process without a port.
+- **HttpApi groups**: the 33 groups composed in the protocol layer, generating OpenAPI and every language client.
+:::
+
+:::detail Full glossary
 | Term (EN / 中文) | One-line definition | See |
 | --- | --- | --- |
 | Local server 本地服务 | The background HTTP service started by `opencode serve --service` by default; the single source of truth for TUI, Desktop, CLI and automation. | [HTTP API and Event Stream](open:server-01-http-api-events-sdk) |
@@ -86,9 +162,12 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Client 客户端 | An interface or program connected to the local service over HTTP/SSE (TUI, Desktop, CLI, SDK). | [HTTP API and SDK](open:reference-04-http-api) |
 | SDK | `@opencode/sdk` is an in-process OpenCode host that executes Server routes without listening on a port. | [HTTP API and SDK](open:reference-04-http-api) |
 | HttpApi group | One of the 33 groups composed by `packages/protocol/src/api.ts`, from which OpenAPI and every language client are generated. | [HTTP API and SDK](open:reference-04-http-api) |
+:::
 
 ## 5. Source Index
 
+:::detail Source locations
 - Term sources: the module chapters in this repository (each “See” links directly) and `sample/opencode` v2.6.4 source
 - Cross-module schemas and core implementations: `packages/schema/src/*.ts`, `packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`, `packages/server/src/{auth,cors,remote-access}.ts`, `packages/ai/src/{provider-error,schema/errors}.ts`
 - Term consistency: when editing the glossary, update both Chinese and English rows and verify constants and field names against the chapters
+:::

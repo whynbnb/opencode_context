@@ -54,10 +54,10 @@ The whole site is a single HTML document; all views are statically rendered insi
 
 | hash route | view | Description |
 | --- | --- | --- |
-| `#/hub` (or empty hash) | `hub` | Module card grid + relations table + demo entry; the search box filters module cards |
+| `#/hub` (or empty hash) | `hub` | Card-based landing + module card grid + relations table + demo entry; the search box filters module cards |
 | `#/demo` | `demo` | Interactive context demo: 4 key points, 6 interactive widgets, entry by question, context chapter card directory |
 | `#/cheatsheet` | `cheatsheet` | Standalone cheatsheet (kept out of module chapters): three-step quick start + 4 groups / 15 topic cards (`:::widget cheatsheet`), each ending with “Continue reading” chips that jump to detailed chapter sections; the search box filters topic cards |
-| `#/m/<module>` | `module` | Sticky left table of contents + all chapters expanded directly; with difficulty filter and search |
+| `#/m/<module>` | `module` | Sticky left table of contents + chapters expanded directly (card summaries by default, `:::detail` blocks behind the "Details" button); with difficulty filter and search |
 | `#/split` | `split` | Side-by-side reading in the same page: `demo` on the left, `module-context` on the right, each scrolling independently |
 
 - Route suffixes may include an in-view anchor: `#/m/context/ch-05-instructions`, `#/m/context/h-d7218c57`, `#/demo/widget-pipeline`, `#/cheatsheet/cheat-agents`, `#/hub/modules`; trailing extra `/` characters are ignored and normalized.
@@ -91,6 +91,7 @@ The generator validates the following and reports `file:line` on failure:
 - Each file starts with `# Level-1 heading`; front matter syntax is valid; fenced code blocks are paired; table column counts match;
 - `:::widget <name>` may only appear in files with `layout: demo` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`;
 - `:::timeline` may only appear in module chapters; each entry is one line `- date | era | title | description`, closed by a standalone `:::` line, and renders a `.milestone-timeline` timeline;
+- `:::card [title]` and `:::detail [title]` are only allowed in module chapters and the hub landing, and cannot be nested; `:::card` accepts only paragraphs and lists (no headings, fenced code, tables, blockquotes or horizontal rules), while `:::detail` accepts paragraphs/lists/tables/code/blockquotes and headings below `###` (no `##` or `:::timeline`); every block must be non-empty and closed by a standalone `:::`; the `card` / `detail` directive sequence must match exactly between the Chinese and English versions of a chapter;
 - Other `:::` directives produce an error; chapter and section titles targeted by `open:` links must exist;
 - Source ids in `continue-links.json` have the form `<widget>.<name>`, the target chapter (in the context module) and section fragment must exist, and the same source must not point to the same anchor more than once;
 - Every technical-module chapter must declare `source:` in front matter containing `source.version` and the first 10 characters of `source.commit` from `doc.config.json` (rendered as a source badge in the chapter header); every chapter must include an H2 section whose title matches `源码索引` / `Source Index` (the `meta` module is exempt);
@@ -141,8 +142,9 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # required for technical modules; update 
 
 `questions` goes into `#doc-data` and is used for the demo page's scenario entry points and the chapter page's "Answered in this chapter" labels. English front matter under `content/en/` has the same fields; `level` is written as `beginner` / `advanced` / `deep` (the builder normalizes them and the UI label follows the language: 入门/进阶/深入 or Beginner/Advanced/Deep dive).
 
-### 4.3 Chapter Rendering (Fully Expanded)
+### 4.3 Chapter Rendering (Card-first with Collapsed Details)
 
+- Chapter bodies are primarily card-based segmented information: `:::card Title` … `:::` renders as `.info-card` (adjacent cards are grouped into `.card-grid`) and is visible by default; `:::detail Title` … `:::` renders as `<details class="section-detail">`, collapsed by default with a localised "详细 / Details" button as its `<summary>`; each chapter header has an "Expand all details" control that opens/closes every `:::detail` in the chapter;
 - The first `# ` is the chapter title; each `## ` is rendered as `<section class="doc-section" id="h-…">`, and `###` / `####` stay nested inside their section;
 - In the module view, each chapter is `<article class="chapter-doc" id="ch-<slug>">`, and the chapter number is its position within the module (`01`, `02`…);
 - Heading anchor ids are decided by the Chinese source: `h-` + first 8 characters of `sha1(chapter slug + "\0" + heading text)`; chapter ids are `ch-<slug>`. English translations reuse the same id sequence by heading position (instead of re-hashing English text), so anchors, chapter ids and deep links are identical in both languages; anchors do not change with chapter order, but changing a slug (file name) changes them;
@@ -178,7 +180,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # required for technical modules; update 
 
 ### 4.7 Markdown Subset
 
-Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget` and `:::timeline` (`- date | era | title | description`, module chapters only). **Raw HTML is not supported** (it is escaped).
+Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget`, `:::timeline` (`- date | era | title | description`, module chapters only), and `:::card` / `:::detail` (summary cards + collapsible details; module chapters and the hub landing only, no nesting). **Raw HTML is not supported** (it is escaped).
 
 ## 5. Interactive Widget Conventions
 
@@ -249,9 +251,9 @@ Page-level logic (top of `site/app.js`, shared by all views):
 ## 9. Writing Conventions (From Shallow to Deep)
 
 - **Required front matter in every chapter**: `level`, `minutes`, `summary`, `tags`, `questions`; `summary` is a one-sentence hook, and `questions` uses natural language a user would ask.
-- **Chapter structure**: an opening blockquote noting the corresponding source code and scope; an introduction explaining "why this module exists"; body text split into sections by `##`, with the first paragraph giving the conclusion/intuition before expanding into details and pseudocode.
+- **Chapter structure**: the default view presents each section as `:::card` summary cards (1–6 cards per section, 2–4 short points each); source-level explanations, tables, pseudocode, file paths and the source index live in collapsed `:::detail` blocks; lead text and `##` section headings stay stable for `open:` links and anchors.
 - **No stacking between modules**: a module only covers its own responsibilities; where it intersects with other modules, reference the other side with `open:` links rather than copying whole passages. The hub only contains the module map and relations table.
-- **Minimal words by default**: card summaries are one sentence (≤ 30 characters); inside demo widgets, use `<details>` to collapse formulas and details, while chapter views are fully expanded.
+- **Minimal words by default**: card summaries are concise and scannable (each point ideally ≤ 40 characters); inside demo widgets, use `<details>` to collapse formulas and details, while chapter source-level details go into `:::detail` and stay collapsed by default.
 - **Pseudocode**: use `ts` / `text` fenced code blocks; focus on control flow and invariants, with variable names matching the source code where possible.
 - **Referencing source code**: write repository-relative paths (e.g. `packages/core/src/session/compaction.ts`), with function names when necessary; line numbers drift across versions, so prioritize correct paths and symbols.
 - **Constants, error messages, event names, and tag names** are quoted precisely with inline code; when citing source code comments for design intent, state that it is the comment's view.

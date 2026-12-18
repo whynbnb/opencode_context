@@ -11,10 +11,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 请求解剖：System、Tools 与 Messages 如何装配
 
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/session/context.ts`、`session/model-request.ts`、`session/runner/to-llm-message.ts`、`session/system-prompt.ts`、`session/runner/prompt/system.txt`、`codemode/*`
+:::
 
 ## 1. 两阶段装配：`select` 与 `load`
 
+:::card 两阶段装配
+- `select`（Location 级、较便宜）固定 agent、指令源与工具快照。
+- `load`（较贵）解析模型，并在同一事务读历史与指令基线。
+- 标题生成、用量预览等辅助操作只需解析自己需要的能力。
+:::
+
+:::card 模型与标题选择
+- 主模型依次尝试 `session.model`、agent 模型、上次模型与 fallback。
+- 显式指定的模型不可用时直接报错，不落到后续候选。
+- 标题生成刻意避开持久推理，优先低档位或 small 模型。
+:::
+
+:::card 附件稳定路径
+- `media_blob` 开启时为粘贴附件生成稳定只读路径。
+- 同一历史每步映射一致，让 runner、压缩与 generate 共享缓存前缀。
+:::
+
+:::detail select 与 load 的完整流程
 `SessionContext` 把"一次请求需要什么"拆成两个阶段，目的是让"辅助操作"（标题生成、上下文用量预览、手动压缩预览等）只解析自己需要的能力，而不必完整加载历史：
 
 ```ts
@@ -74,9 +94,28 @@ load(selection):
 - **模型候选**：`SessionRunnerModel.select` 依次尝试 `session.model`、agent 的 `model`、上次运行用过的模型（`store.lastModel`）、最后是 resolver 的 fallback。若 `session.model` 已指定但模型不在目录里（例如带 `experimental.identity` 的 provider 尚未登录），它会尝试取 identity token，失败则抛授权错误（`Integration.AuthorizationError`），否则抛 `ModelUnavailableError`，不会再落到后面的候选。
 - **标题生成**的模型选择（`selectTitle`）会刻意避开持久推理：若 session 使用 `persistent` 变体则退化为普通变体；优先选 `title` agent 的模型、provider 的 small 模型或更低推理档位（`none`/`minimal`/`low`，且 `low` 只在排序低于当前选择时使用）。
 - **`attachmentPaths`** 在 `media_blob` 开启且 BlobStore 支持时，给每个粘贴附件一个稳定的只读路径；由于同一历史每步得到同样的路径映射，runner、压缩请求与 generate 共享可缓存的相同前缀。
+:::
 
 ## 2. System 提示词
 
+:::card 两段 system
+- 第一段来自 agent 自定义 `system`，否则由基础 harness 模板渲染。
+- 第二段是固定顺序拼接的指令基线。
+- 基础提示词只取决于工具名集合，字节稳定、利于缓存。
+:::
+
+:::card 工具引导与模型特化
+- `shell`、`write`、`edit`、`question` 按当前工具集注入引导语。
+- Code Mode 开启且存在 `execute` 时替换并行工具调用提示。
+- `session.context` 钩子按模型特化并插入模型身份段。
+:::
+
+:::card 指令基线
+- 来自 `instruction_state.initial_values`，各源按固定顺序拼接。
+- 压缩（epoch 推进）前保持稳定；运行期变化追加为更新消息。
+:::
+
+:::detail System 提示词与指令基线
 ### 2.1 基础 harness 提示词
 
 `SessionModelRequest.baseTranscript` 构造两个 `SystemPart`：
@@ -109,9 +148,23 @@ system = [
 `Instructions.join(initial)` 把 `instruction_state.initial_values` 中每个源按 `select` 时的顺序渲染并 `\n\n` 拼接。渲染规则（`Instructions.renderInitial`）：源存在且有值才输出；`initial` 渲染器返回 `undefined` 的源被跳过。各来源的值都是规范化 JSON（canonical JSON），内容寻址存储于 `instruction_blob`。
 
 这部分在每步开头都会出现，且**在一次压缩（epoch 推进）之前保持稳定**；运行期间发生变化的源不会修改这段基线，而是以"指令更新"的系统消息追加到历史（见「指令系统」一章）。
+:::
 
 ## 3. 工具快照
 
+:::card 影响快照的因素
+- 权限策略与模型工具能力共同裁剪工具集。
+- Code Mode 决定暴露原始工具还是只暴露 `execute`。
+- 子代理深度、MCP 状态与本地 `opencode://` API 也会影响。
+:::
+
+:::card 钩子与工具定义
+- 定义深拷贝后交给各 `session.*` 钩子，可按 key 改名或改 schema。
+- 钩子返回的定义按对象身份再按名称映射回真实工具。
+- 凭空发明的定义被丢弃，发给 provider 的定义都来自 hooked Map。
+:::
+
+:::detail 工具快照与钩子细节
 `select` 通过 `Tool.registry.snapshot(policy, options)` 生成 `Tool.Snapshot`（包含 `definitions` 和 `execute`）。影响快照的因素：
 
 1. **权限策略**：agent 权限 + session 级权限；
@@ -126,9 +179,17 @@ system = [
 - 对定义做深拷贝后交给钩子（`session.context` / `session.compaction` / `session.generate` / `session.title`），钩子可按 key 重命名或改动 schema；
 - 以对象身份（其次按名称）把钩子返回的定义映射回真实工具，钩子"凭空发明"的定义会被丢弃；
 - 发给 provider 的工具定义统一来自这个 `hooked` Map。
+:::
 
 ## 4. 消息列表
 
+:::card 逐条转换消息
+- `baseTranscript` 逐条调用 `toLLMMessages` 以保留每条消息 `metadata`。
+- 转换后 id 不变时把原始 metadata 带回，仅钩子可见。
+- `metadataKey` 取模型 API 或 provider，用于挂回原生元数据。
+:::
+
+:::detail 消息列表的逐条转换
 `baseTranscript` 将 `loaded.messages` 逐条交给 `toLLMMessages`（逐条转换，以便保留消息 `metadata` 供钩子读取）：
 
 ```ts
@@ -143,9 +204,29 @@ messages = input.messages.flatMap(message =>
 `metadataKey` 取 `model.api.metadataKey ?? model.provider`，用于把持久化的 `native` 元数据（Gemini thought signature、OpenAI encrypted reasoning 等）挂回对应 provider 字段。
 
 消息转换的完整规则见「消息投影与历史边界」一章。
+:::
 
 ## 5. 请求准备与输出预算
 
+:::card prepare 共用管线
+- 主请求、压缩、generate、title 共用 `SessionModelRequest.prepare`。
+- 依次经过形状钩子、重建请求、Code Mode 替换与选项拆分。
+- 请求链上再做媒体降级、预算裁剪、模型钩子与 HTTP/WS 拦截。
+:::
+
+:::card 输出上限拟合
+- `maxTokens` 受模型目录输出上限与动态余量双重约束。
+- 估算输入按实测加 15% 偏差保护，窗口预留 1% 余量。
+- 压缩请求 headroom 为 0，另有 16k 预留。
+:::
+
+:::card 会话亲和头
+- `affinity` 让子代理或 fork 共享父/源会话的缓存路由。
+- 请求头携带 session、父会话、项目与客户端标识。
+- `cache.ttl` 来自模型配置，未配置则不传。
+:::
+
+:::detail 请求准备、输出上限与亲和性
 `SessionModelRequest.prepare(kind, input, shape)` 是主请求、压缩、generate、title 共用的准备管线，步骤顺序如下：
 
 ```text
@@ -204,9 +285,17 @@ affinity = session.parentID ?? session.fork?.sessionID ?? session.id   // 见 se
 ```
 
 `affinity` 让**子代理共享父会话的缓存路由、fork 共享源会话的路由**。`ai.request` 的 `affinity` 字段仅当形如 `ses_<64 hex>` 时才取后 64 位；`cache.ttl` 来自模型配置（未配置则不传）。
+:::
 
 ## 6. 装配时序图
 
+:::card 装配主线
+- `prepareContext` 先 `select`，再 `InstructionState.prepare` 提交指令增量。
+- `load` 解析模型并读历史与初始基线。
+- `runStep` 依次估算、auto 压缩、预计算、构造 transcript 并尝试。
+:::
+
+:::detail 装配时序
 ```text
 prepareContext(sessionID)
    │
@@ -233,9 +322,11 @@ runStep:
    prepared   = SessionModelRequest.primary({ system, messages, inputTokens: estimate, webSocket: "session" })
    SessionStep.attempt(prepared)
 ```
+:::
 
 ## 7. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | `select` / `load` / 指令排序 | `packages/core/src/session/context.ts` L185–299 |
@@ -245,3 +336,4 @@ runStep:
 | `prepare` 管线 | `packages/core/src/session/model-request.ts` L464–669 |
 | 模型解析与标题模型 | `packages/core/src/session/runner/model.ts`、`session/context.ts` `selectTitle` |
 | 会话亲和 | `packages/core/src/session/affinity.ts` |
+:::

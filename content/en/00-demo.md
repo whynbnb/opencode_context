@@ -38,4 +38,4 @@ tagline: Start with the 3-minute overview, try two hands-on demos, then explore 
 
 ## Deep-dive chapters
 
-The deep-dive chapters are fully expanded in the Context Management module view — no folding. Clicking a card or "Continue reading" in a demo jumps straight to the matching spot in the current page; you can also click "Side-by-side" to put the demo and chapters next to each other, each side remembering its own scroll position; each section footer can jump back to the demo.
+The deep-dive chapters show card summaries by default, with source-level details behind "Details". Clicking a card or "Continue reading" in a demo jumps straight to the matching spot in the current page; you can also click "Side-by-side" to put the demo and chapters next to each other, each side remembering its own scroll position; each section footer can jump back to the demo.

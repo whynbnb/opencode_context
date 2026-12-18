@@ -30,16 +30,18 @@
 
 模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块视图显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一屏。
 
+**卡片优先的章节**：每章默认渲染简洁的分段摘要卡片（`.card-grid` / `.info-card`），源码级讲解、表格、伪代码、文件路径与源码索引收进默认折叠的 `:::detail`，由「详细 / Details」按钮展开；章节头的「展开全部详细」可批量展开或收起本章所有详细块。首页落地页的阅读路径与模块关系也采用同样的卡片布局。
+
 ## 阅读方式（单页路由）
 
 1. **首页 `#/hub`**：模块卡片网格、模块关系表与上下文演示入口；搜索框按标题/摘要/标签/问题/小节标题过滤模块。
-2. **模块视图 `#/m/<module>`**：每章与小节**全部直接展开、不再折叠**；左侧粘性章节目录随滚动高亮，支持难度筛选与搜索；「本章回答」列出本章解决的问题。
+2. **模块视图 `#/m/<module>`**：每章与小节**直接展开**，默认展示**卡片摘要**；源码级细节通过每节的「详细 / Details」按钮按需展开（或点章节头的「展开全部详细」批量展开）。左侧粘性章节目录随滚动高亮，支持难度筛选与搜索；「本章回答」列出本章解决的问题。指向折叠块内部内容的深链会自动展开对应详细块。
 3. **上下文互动演示 `#/demo`**：五步流水线、窗口预算计算器、压缩模拟器、前缀与撤销、子代理、按问题找答案；只显示 context 模块的问题入口。
 4. **同页并排阅读 `#/split`**：在演示视图点「并排阅读」（或在上下文模块视图点同名按钮），左栏为演示、右栏为上下文机制章节，两栏各自独立滚动；窄屏自动改为上下分栏；点「退出并排」回到演示视图。全程不打开新窗口或新标签。
 5. **滚动位置记忆**：每个视图（`hub` / `demo` / 各模块）与并排的两栏分别把滚动位置存入 `sessionStorage`，切换、刷新、前进后退后自动恢复；带锚点的深链优先定位。
 6. **路由与深链**：`#/m/context/h-…`、`#/m/context/ch-…`、`#/demo/widget-…`、`#/hub/modules` 可收藏/刷新；旧的纯锚点 `#ch-…`、`#h-…`、`#widget-…` 会自动映射到对应视图并规范化为 `#/…` 路由。
 7. **继续看**：演示组件里的「继续看」按 `continue-links.json` 多对多映射直达 `#/m/context/…` 小节，被引用小节末尾有「演示里提到」可切回 `#/demo/widget-…`。
-8. **打印**：模块视图整页打印（全部已展开）；演示视图打印前自动展开组件内折叠细节。
+8. **打印**：模块视图整页打印时卡片与所有折叠的详细内容都会自动展开；演示视图打印前自动展开组件内折叠细节。
 9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个演示组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
 10. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 15 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
 11. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引；模块内还附一条可视化功能里程碑时间线，覆盖前身（初代 Go agent / TermAI）、与 Crush 的分流、TypeScript 重写、v0、v1 与 v2。
@@ -57,7 +59,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 
 `npm run build` 与 `npm run check` 是同一命令的别名。修改 `content/`（中文源）、`content/en/`（英文镜像）、`doc.config.json`、`site/style.css`、`site/app.js`、`continue-links.json` 后请重新构建并提交 `docs/index.html`。
 
-双语构建校验：`content/en/` 必须镜像中文的根文件与每章文件名；英文每篇的标题层级序列（`##`/`###`/`####` 的数量与顺序）必须与中文完全一致，否则构建失败；`doc.config.json` 的 `en` 必须补齐全部模块文案与 relations；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`。
+双语构建校验：`content/en/` 必须镜像中文的根文件与每章文件名；英文每篇的标题层级序列（`##`/`###`/`####` 的数量与顺序）与 `:::card` / `:::detail` 指令序列必须与中文完全一致，否则构建失败；`doc.config.json` 的 `en` 必须补齐全部模块文案与 relations；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`。
 
 ## 目录结构
 
@@ -70,7 +72,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── doc.config.json       # 站点元数据 + 模块清单（id / title / tagline / relations / demo / kind）+ en 英文覆盖
 ├── continue-links.json   # 演示 ↔ 上下文小节的「继续看」多对多映射（构建期解析校验）
 ├── package.json
-├── build.mjs             # 零依赖生成器：front matter、单页全部视图、校验
+├── build.mjs             # 零依赖生成器：front matter、单页全部视图、卡片/详细指令、校验
 ├── site/
 │   ├── style.css         # 主题、单页视图、并排分栏、互动组件、打印
 │   └── app.js            # 单页 hash 路由、位置记忆、搜索筛选、深链 + 7 个互动组件
@@ -99,9 +101,9 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ## 长期维护
 
 - **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——拉取 tag，以 `doc.config.json` 记录的 tag 为起点逐个对比新 tag（`git diff <旧tag> <新tag>`），在 `content/versions/` 按 tag 记录与架构模块相关的差异与新增功能，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`source.tag`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
-- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.4 (a448ad5c1c)` 且与 `doc.config.json` 对齐）；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题结构、源码元数据与 JSONC 代码块语法。
+- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.4 (a448ad5c1c)` 且与 `doc.config.json` 对齐）；每个 `##` 小节用简洁的 `:::card` 摘要卡片 + 默认折叠的 `:::detail` 承载源码级内容；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与 `:::card` / `:::detail` 指令序列均与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题与指令结构、源码元数据与 JSONC 代码块语法。
 - **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
 - **新增互动组件**：在 `content/00-demo.md` 与 `content/en/00-demo.md` 的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
-- **双语同步**：英文源与中文源在文件名、标题层级、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。
-- **Markdown 子集**：标题、段落、列表、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<slug>|<小节片段>` 深链；不支持原始 HTML。
+- **双语同步**：英文源与中文源在文件名、标题层级、`:::card` / `:::detail` 指令布局、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。
+- **Markdown 子集**：标题、段落、列表、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<slug>|<小节片段>` 深链，以及卡片优先章节使用的 `:::card [标题]` / `:::detail [标题]`（不可嵌套，以单独一行 `:::` 结束）；不支持原始 HTML。
 - **可复现构建**：生成产物不写入当前时间，`--check` 可在 CI 中防止忘记重建页面。

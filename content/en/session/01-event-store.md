@@ -11,12 +11,26 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Event Stream and Projection: How Sessions Persist
 
+:::detail Scope and source
 > Corresponding source: `packages/core/src/bus.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/projector.ts`, `session/sql.ts`, `session/store.ts`, `database/schema.gen.ts`, `session.ts`
 
 Sessions in OpenCode 2.x use **event sourcing**: every mutation first becomes a durable event, which a projector then projects into query-friendly session tables within the **same transaction**. The read path (`SessionStore`) only reads projection tables and never replays events.
+:::
 
 ## 1. Two kinds of events: durable and ephemeral
 
+:::card Event sourcing and transactions
+- Every mutation first becomes a durable event, then a projector projects it into session tables.
+- Projection runs in the same transaction as event commit; any failure rolls both back.
+:::
+
+:::card Durable and ephemeral events
+- Durable events are projected into tables and receive an incrementing aggregate seq.
+- Ephemeral events are UI notifications only (streaming deltas, state, usage updates) and are not projected.
+- Raw payload rows are retained only when the Bus enables `persist`.
+:::
+
+:::detail Durable and ephemeral events and projection flow
 `packages/schema/src/session-event.ts` declares all session events using `Event.durable` / `Event.ephemeral`:
 
 | Category | Projected to tables? | Raw payload row retained? | Typical events |
@@ -32,9 +46,23 @@ Bus.publish(sessionEvent)
   ├─ run all projectors (synchronously write session_* tables)
   └─ after commit, notify subscribers (client SSE, plugins, side effects)
 ```
+:::
 
 ## 2. Session tables after projection
 
+:::card Session and message tables
+- `session_v2` stores the session header, cumulative usage, and staged revert.
+- `session_message` stores all history message rows visible to the model.
+- `session_part` splits assistant content so streaming updates only modify the changed row.
+:::
+
+:::card Input and attachment tables
+- `session_inbox` stores enqueued but not yet delivered inputs, control items, and synthetic items.
+- `session_asset` indexes attachments and media, pointing to `blob_v2` or external paths.
+- Instruction state tables hold values, hashes, and epoch state of the instruction system.
+:::
+
+:::detail Session table structure
 The tables in the database schema (`database/schema.gen.ts`) that are directly related to sessions:
 
 | Table | Primary key / key columns | Purpose |
@@ -47,9 +75,29 @@ The tables in the database schema (`database/schema.gen.ts`) that are directly r
 | `instruction_state` / `instruction_entry` / `instruction_blob` associated with `session_v2` | — | Values, hashes, and epoch state of the instruction system (see [Instruction System](open:05-instructions)) |
 
 `session_message.data` stores only the **message body**; `session_part` and `session_asset` keep it small and stable. History reads are handled by `SessionHistory`, which rehydrates rows (media references, reassembling part rows, externalizing blobs, etc.; see [Message Projection and History Boundaries](open:03-message-projection) for details).
+:::
 
 ## 3. Key projection branches
 
+:::card Session and selection events
+- `session.created` inserts the session header and throws on conflict as an idempotency guard.
+- `agent.selected` / `model.selected` update the session's agent and model.
+- `moved` updates directory, path, and project ownership.
+:::
+
+:::card Inbox, messages, and revert
+- `inbox.enqueued` writes an inbox row; `delivered` deletes the inbox row and writes the message row in one transaction.
+- Message and part events insert or incrementally rewrite table rows.
+- `revert.*` maintains the `revert` column; `committed` deletes messages and inbox rows at and after the revert point.
+:::
+
+:::card Usage, fork, and delete
+- `usage.recorded` accumulates cost and token statistics.
+- `forked` copies source session messages to the new session in batches of 500.
+- `deleted` releases blob and REPL resources, then deletes the session header and cascades the rest via foreign keys.
+:::
+
+:::detail Projection branches, pseudocode, and foreign key chain
 `projectSession` is a `switch` that dispatches by event type; common branches:
 
 | Event | Projection action |
@@ -84,9 +132,23 @@ switch (event.type) {
 ```
 
 > Foreign key chain: `session_message.session_id`, `session_inbox.session_id`, `session_part.session_id`, and `session_asset.session_id` all reference `session_v2(id) ON DELETE CASCADE`; `session_part.message_id` references `session_message(id)` with cascading deletes. So "deleting a session" only needs to release external resources in the projection and then delete the single session header row.
+:::
 
 ## 4. Read path: `SessionStore`
 
+:::card Queries and pagination
+- `SessionStore` is the read-only query layer and never replays events.
+- `get` reads `session_v2` and decodes it into `Session.Info`.
+- `messages` pages by `seq` cursor and hydrates parts and media.
+:::
+
+:::card Assistant message helper queries
+- `lastAssistantAfter` / `turnFinalAssistantsAfter` find the most recent completed assistant messages.
+- `lastModel` reads the model of the most recent assistant without loading the whole message.
+- `messagesWithRefs` retains `media:` references for clients that fetch media themselves.
+:::
+
+:::detail Query methods and real-time view
 `packages/core/src/session/store.ts` is the read-only query layer:
 
 - `get(sessionID)` reads `session_v2` and decodes it into `Session.Info` (`fromRow` handles legacy `revert` versions, cwd, etc.).
@@ -96,15 +158,35 @@ switch (event.type) {
 - `messagesWithRefs` returns messages that retain `media:` references for clients that fetch media themselves.
 
 The real-time view of session state (busy or not, recent errors, usage) is provided jointly by ephemeral events published during projection and `session_v2` columns; clients subscribe through the event stream (see [HTTP API, Event Stream, and SDK](open:server-01-http-api-events-sdk)).
+:::
 
 ## 5. Why it is designed this way
 
+:::card Single write entry point
+- Any state change must first become an event.
+- Plugins, HTTP, automation, and the UI share the same projection path, preventing direct UPDATEs that skip projection.
+:::
+
+:::card Transactional consistency and recovery
+- `inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop midway.
+- The executor can recover after a restart using `wake_on_restart`.
+:::
+
+:::card Replayability and clear cascades
+- Projection tables are read-optimized materialized views; with `events.persist`, the `event` table retains full payloads for replay.
+- Foreign key cascades plus explicit resource release make delete and fork behavior predictable.
+:::
+
+:::detail Design rationale
 - **Single write entry point**: any state change must first become an event; plugins, HTTP, automation, and the UI all go through the same projection path, so "somewhere did a direct UPDATE and skipped projection" cannot happen.
 - **Transactional consistency**: `session.inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop in an intermediate state; after a restart the executor can recover using `wake_on_restart`.
 - **Replayability and auditability**: events are the sole write entry point, and projection tables such as `session_message` are materialized views optimized for reads; `fork` copies `session_message`, `stats` reads the message table and the `event` table (compaction usage), and `EventLogger` listens to the live bus events. When `events.persist` is enabled, the `event` table also retains full durable event payloads for historical log reads and replay.
 - **Clear cascades**: foreign keys plus explicit resource release (blob, REPL) make delete and fork behavior predictable.
+:::
 
 ## 6. Source Index
 
+:::detail Source locations
 - Corresponding source: `packages/core/src/bus.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/projector.ts`, `session/sql.ts`, `session/store.ts`, `database/schema.gen.ts`, `session.ts`
 - Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+:::

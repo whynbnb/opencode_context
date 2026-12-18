@@ -11,12 +11,45 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Prompt Cache 亲和设计与 Provider 限制适配
 
+:::card 核心目标
+- 让每一步请求的前缀与上一步尽可能逐字节相同，从而命中 provider 的 prompt cache。
+- 只在必要时、且以最小代价改写前缀。
+:::
+
+:::detail 范围与源码依据
 > 对应源码：`session/context.ts`（指令排序注释）、`session/compaction.ts`、`session/model-request.ts`、`session/affinity.ts`、`session/usage.ts`、`session/thinking-signature.ts`、`session/history.ts`、`plugin/provider/openai-context-caps.ts`、`plugin/provider/claude-context-caps.ts`、`plugin/optimize.ts`、`plugin/host.ts`（`session.model.request` 等钩子）
 
 OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一个目标：**让每一步请求的前缀与上一步尽可能逐字节相同，从而命中 provider 的 prompt cache；同时只在必要时、且以最小代价改写前缀。**
+:::
 
 ## 1. 前缀友好的布局
 
+:::card 稳定前缀的排列
+- 前缀从上到下依次是基础 system、模型身份、指令基线、工具定义与历史消息。
+- 指令基线按"跨会话共享度"排序，`AgentInstructions` 永远放在最后。
+:::
+
+:::card 指令增量
+- 指令源变化时不修改基线，而是把 `system` 更新消息追加到历史尾部。
+- 只有压缩落地（纪元推进）时，基线才一次性更新为新值。
+:::
+
+:::card 压缩的缓存策略
+- 摘要请求复用上一步缓存，后台预计算只摘要 anchor 之前的前缀。
+- 后台摘要不立即换入；滚动压缩、媒体滞回与溢出逐级缩小都尽量保住前缀。
+:::
+
+:::card 会话亲和与缓存 TTL
+- 亲和标识取父会话 / fork 源 / 自身会话 ID，随 HTTP 头与 `affinity` 字段发送。
+- 从 provider usage 推断缓存 TTL，用于空闲摘要启动时刻与缓存余量判断。
+:::
+
+:::card 模型专属状态重放
+- 只有同模型、同凭据才重放 `native` 元数据；空签名被拒后路由级启用 `requireSignature`。
+- `toLLMMessages` 丢弃半截输出，确保重试不携带不可接受的内容。
+:::
+
+:::detail 前缀布局、指令排序与缓存策略
 一次请求的稳定前缀从上到下排列为：
 
 ```text
@@ -91,9 +124,36 @@ affinity(session) = session.parentID ?? session.fork?.sessionID ?? session.id
 - `ThinkingSignature` 在路由级（provider/model/baseURL）学习"必须带签名"：一旦因空签名被拒，之后该路由所有会话都启用 `requireSignature`，避免反复失败；
 - 切换模型时 `model-switched` 消息只产生 `effort` 变化提示（同模型同 provider 内的推理档切换），不伪造其他内容；
 - `toLLMMessages` 丢弃运行中/失败的半截输出（`cut` 规则），确保重试与后续请求不会携带 provider 无法接受的半块内容。
+:::
 
 ## 2. Provider 限制适配
 
+:::card 模型 limit 字段
+- 有效输入窗口由 `input` 与 `context` 决定：`inputWindow = min(input, context)`。
+- `outputLimit` 按输入大小拟合输出；不同 provider 插件可改写目录值。
+:::
+
+:::card OpenAI 上下文上限
+- ChatGPT 方案默认 272k，`gpt-6.1` 起为 500k，`astra` 恒为 272k。
+- 未登录时按价格档跳档点限制按量计费 GPT 模型的 input 上限。
+:::
+
+:::card Claude 上下文上限
+- Claude 模型 `inputWindow > 432_000` 时，把 `limit.context` 设为 432_000。
+- 默认留 15% 缓冲，432k × 0.85 = 367.2k，与原厂压缩点对齐。
+:::
+
+:::card 模型定制提示词
+- `OptimizePlugin` 按模型 id / family / name 改写 `system[0]`。
+- 支持 `override`、`append`、`after-first-line`；agent 自带 system 时跳过。
+:::
+
+:::card 请求传输与超时
+- `model.transport = "websocket"` 时，主请求与原生压缩可用有状态 WebSocket。
+- 空闲超时 30 分钟；http / ws 钩子族都会提供，`session.model.request` 可改 `baseURL` 与 `headers`。
+:::
+
+:::detail Provider 限制适配细节
 ### 2.1 模型 `limit` 字段
 
 ```ts
@@ -148,9 +208,20 @@ hook(event):
 - 空闲超时 `SessionModelTransport.IDLE_TIMEOUT_MS = 30 分钟`（或模型 `chunkTimeout`）；
 - ws 与 HTTP 两套钩子族（`session.http.request/response`、`session.experimental.ws.handshake/send/receive`）都会被提供，由实际路由决定使用哪条通道；
 - `session.model.request` 钩子可改写最终请求的 `baseURL` 与 `headers`（`model-request.ts` L561–574）。
+:::
 
 ## 3. 何时缓存会（刻意）失效
 
+:::card 不改写前缀
+- 指令源变化、新用户消息 / 工具结果、输出长度续写、工具输出截断都不改写前缀。
+:::
+
+:::card 刻意失效的场景
+- 媒体裁剪、普通自动压缩落地、空闲摘要冷恢复换入、overflow 压缩、切换模型与指令纪元推进。
+- 其中空闲摘要只在缓存已过期后换入，损失为零。
+:::
+
+:::detail 缓存失效事件表
 | 事件 | 是否改写前缀 | 是否可避免 |
 | --- | --- | --- |
 | 指令源变化 | 否（仅末尾追加 system 更新） | — |
@@ -163,9 +234,11 @@ hook(event):
 | 指令纪元推进（压缩结束） | 基线变为当前值，但历史已被压缩重写 | 与压缩同一次发生 |
 | 输出长度续写 | 否 | — |
 | 工具输出被统一截断 | 截断是工具结果入库时的既定内容，之后不变 | — |
+:::
 
 ## 4. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | 指令排序与设计注释 | `session/context.ts` L251–272 |
@@ -178,3 +251,4 @@ hook(event):
 | Claude caps | `plugin/provider/claude-context-caps.ts` |
 | 模型提示词优化 | `plugin/optimize.ts`、`plugin/system-prompt/*.txt` |
 | WebSocket 传输 | `session/model-transport.ts` |
+:::

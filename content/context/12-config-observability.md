@@ -11,12 +11,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 配置、Flags、事件与可观测性
 
+:::detail 范围与源码依据
 > 对应源码：`packages/schema/src/config/compaction.ts`、`packages/schema/src/config/flag.ts`、`packages/schema/src/config/media.ts`、`packages/core/src/config/normalize.ts`、`packages/core/src/config/plugin/observers.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/usage.ts`、`packages/core/src/session/context-usage.ts`、`packages/server/src/handlers/session.ts`、`packages/core/src/session/event.ts`
 
 本章只讲影响上下文的配置与观测；全部可配置项、默认值与调优配方见 [可配置项全景](open:config-01-overview) 与 [配置配方](open:config-02-examples)。
+:::
 
 ## 1. 配置项
 
+:::card compaction 配置
+- `auto`、`background`（默认 true）、`keep.tokens`（默认 15_000）、`buffer`（默认 15%，至少 16k）。
+- 旧字段 `preserve_recent_tokens` 归一化为 `keep.tokens`，`reserved` 归一化为 `buffer`。
+- 服务默认 `{ auto: true, keep: 15_000, background: true }`，配置或插件变化后 `reload` 重建。
+:::
+
+:::card 其他相关配置
+- `tool_output.max_lines` / `max_bytes` 覆盖 2000 行 / 50 KiB 默认值。
+- `media.*` 控制入库图片规范化；模型 `cache.ttl` 与 `limit.*` 影响缓存与窗口预算。
+- provider `compaction.type` 选择 `"summary"` 或 `"native"`。
+:::
+
+:::detail compaction 配置与其他配置项
 ### 1.1 `compaction`（`packages/schema/src/config/compaction.ts`）
 
 ```ts
@@ -59,9 +74,20 @@ compaction.transform(editor => {
 | 模型 `limit.input` / `limit.context` / `limit.output` | 窗口与输出预算 |
 | provider `compaction: { type: "summary" | "native" }` | 选择压缩机制 |
 | `experimental.*` flags | 见下节 |
+:::
 
 ## 2. 特性 Flags
 
+:::card Flags 读取与默认
+- 通过 `Flag.enabled("<key>")` 读取；本地 / dev 构建默认开启非 `optInOnly` flag，发布版默认关闭。
+:::
+
+:::card 上下文相关 Flag
+- `compaction_jobs`、`media_blob`、`full_codemode`、`codemode_repl`、`codemode_agents` 为非 opt-in。
+- `idle_compaction` 与 `env_secrets` 为 opt-in-only；`opencode_api` 仅本地可用。
+:::
+
+:::detail Flags 注册表与默认规则
 来自 `packages/schema/src/config/flag.ts`，读取方式 `Flag.enabled("<key>")`；本地/dev 构建默认开启非 `optInOnly` 的 flag，发布版默认关闭（规则见根 `AGENTS.md`）。与上下文直接相关的：
 
 | Flag | 默认 | 作用 |
@@ -74,9 +100,26 @@ compaction.transform(editor => {
 | `codemode_agents` | 非 opt-in | 允许 Code Mode 使用 `agent()` / `llm()` 子调用；可能启用 `OUTPUT_TOOL` 结束回合 |
 | `opencode_api` | local-only | `opencode://` API 访问（非本地环境不可用） |
 | `env_secrets` | opt-in-only | 环境密钥注入与输出擦除，`core/secrets` 指令源 |
+:::
 
 ## 3. 持久事件
 
+:::card 压缩事件
+- `started` / `ended` / `failed` 为 durable；`delta` 为 ephemeral 仅实时 UI。
+- `ended` 完成压缩消息并成为新历史边界，同时推进指令纪元。
+:::
+
+:::card 其他上下文事件
+- `instructions.updated` 产生 `system` 更新；`synthetic` 以 `user` 消息进入历史。
+- `step.*`、`tool.*`、`retry.scheduled`、`usage.recorded`、`revert.*`、`skill.activated` 等事件驱动投影与记账。
+:::
+
+:::card 流事件与持久化
+- 文本、推理、工具事件映射为 `session.*`，usage / finish 由 `session.step.ended` 承载。
+- 只有 durable 事件投影进 `session_message`；ephemeral delta 只服务实时 UI。
+:::
+
+:::detail 事件 schema、投影与流事件
 ### 3.1 压缩相关（`packages/schema/src/session-event.ts`）
 
 | 事件 | 性质 | 载荷要点 | 投影效果 |
@@ -110,9 +153,21 @@ compaction.transform(editor => {
 - usage 与 finish：`session.step.ended`。
 
 只有耐久事件会投影进 `session_message`；ephemeral 的 delta 只服务实时 UI，不参与历史读取。
+:::
 
 ## 4. 用量与成本记账
 
+:::card token 归一化
+- `tokens(usage)` 区分非缓存输入、可见输出、推理与 cache read / write。
+- `contextSizedTokens` 按 provider 报告的 `contextTokens` 调整 input 与 cache 比例。
+:::
+
+:::card 成本与计费
+- 目录价格按 context 大小选 tier，取 `size < context` 的最高档，否则基础价；provider 来源成本优先。
+- 每次模型调用结束即记账，失败的压缩也计费；另发布 `session.usage.recorded`。
+:::
+
+:::detail 用量、成本与计费语义
 `session/usage.ts`：
 
 ```ts
@@ -137,9 +192,28 @@ record(usage, costs):
 - 每条 assistant 消息持久化的 `tokens` 就是 `record(...).tokens`；`estimatePrompt` 用它作"实测锚点"。
 - 压缩（含后台摘要的多次调用、失败/中断调用）、标题生成、generate 都会发布 `session.usage.recorded` 并计入会话累计；`compaction.ended/failed` 事件自身也携带本次压缩的 `cost/tokens` 供客户端显示。
 - `SessionCompaction.spent` 的语义："每次模型调用一结束就记账，因此失败的压缩也被计费；压缩消息显示所有调用的总和；同一会话不会同时跑两次压缩，后台摘要保留自己的合计直到被某次压缩换入。"
+:::
 
 ## 5. 可观测性
 
+:::card 观测 HTTP 接口
+- `session.contextUsage`：窗口、桶分解、最近最多 200 步、cache 与媒体统计。
+- `session.contextRaw`：按 provider wire 顺序的轻量片段索引；`session.context`：活跃历史原始视图。
+- `GET /api/experimental/flag` 返回 5 个 UI 标志状态；`compacted` / `compactionCount` / `throughSeq` 标明当前边界。
+:::
+
+:::card 日志与 Span
+- `runStep` / `attempt` 标注 `gen_ai.*`、`opencode.*` 与 `error.type`。
+- 关注后台压缩 replaced / discarded / failed 及媒体、超长、空签名等拒绝日志。
+:::
+
+:::card 典型排障入口
+- 上下文异常大：看 `session.contextUsage` 的 `buckets`、`steps` 与实测差距。
+- 压缩慢或频繁失败：检查 `background`、丢弃 / 替换日志与 `deliver` 收缩日志。
+- 缓存命中差或指令未更新：看 `cache.misses`、模型 / 凭据切换与 `session.instructions.updated`。
+:::
+
+:::detail HTTP 接口、日志 Span 与排障路径
 ### 5.1 HTTP 接口
 
 | 路由 | 实现 | 返回 |
@@ -175,9 +249,11 @@ record(usage, costs):
 | 媒体反复被拒 | `MediaLimit` 学习值是否被压缩清空；错误文本是否包含 `per turn/per message`（决定作用域是会话还是路由） |
 | 缓存命中不佳 | `cache.misses`、`cacheRead / prompt`；检查是否频繁切换模型/凭据、媒体切割点是否频繁移动、是否手动频繁压缩 |
 | 指令没更新 | 检查指令源是否处于 `Unavailable`（初始同步会阻塞、已有基线会保留旧值）；`session.instructions.updated` 事件以及 `instruction_state` 的 `through_seq` / `epoch_start` |
+:::
 
 ## 6. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | 压缩配置 schema | `packages/schema/src/config/compaction.ts` |
@@ -190,3 +266,4 @@ record(usage, costs):
 | HTTP handler | `packages/server/src/handlers/session.ts`（`session.contextUsage`、`session.contextRaw`、`session.context`） |
 | 流事件发布 | `packages/core/src/session/runner/publish-stream-event.ts` |
 | 投影 | `packages/core/src/session/projector.ts`、`message-updater.ts` |
+:::

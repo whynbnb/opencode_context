@@ -12,12 +12,33 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Clients, Automation, and Runtime Forms
 
+:::detail Scope and source
 > Corresponding source: `packages/cli/src/{index,commands/commands}.ts`, `cli/src/commands/handlers/*`, `packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`, `packages/desktop/ARCHITECTURE.md`, `packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`, `packages/schema/src/automation.ts`
 
 By default, OpenCode 2.x places its capabilities in a **local background service** (`opencode serve --service`), and the terminal interface, desktop app, scripts, and automation are all just clients connected to it. This split lets the same session be observed and operated simultaneously by TUI, Desktop, and HTTP clients, and provides a unified entry point for automation and remote machines.
+:::
 
 ## 1. CLI: A Scriptable Entry Point
 
+:::card Global entry and flags
+- The root command takes a directory, continue/session/prompt arguments, and enters the TUI client by default.
+- `--standalone` uses a private in-process service; `--server` connects to a specified server.
+- `--auto` automatically approves permissions not explicitly denied.
+:::
+
+:::card Subcommand groups
+- Service: `serve` and `service` management (secrets such as passwords are redacted).
+- Session and model: `run`, `mini`, `models`, `stats`, `session`, etc.
+- Auth and integration: `auth`, `pair`, `mcp`, `plugin`, `machine`.
+- Debug and interop: `api`, `acp`, `debug`, `upgrade`, `uninstall`.
+:::
+
+:::card On-demand loading
+- Commands dynamically import handlers via `Runtime.handlers`, so startup only loads modules needed by the current command.
+- Service discovery and launch logic live in the client and CLI service config modules.
+:::
+
+:::detail Global flags, subcommand table, and dynamic import
 The root `opencode` command can take a directory, `-c/--continue`, `-s/--session`, `-p/--prompt` to directly continue a session or send a prompt, and enters the TUI client by default; global flags include:
 
 - `--standalone`: use a private service within the current process (do not connect to the background service);
@@ -34,21 +55,74 @@ Subcommands cover the full surface of operations and integration:
 | Debug and interop | `api` (call the service by OpenAPI operation ID or `METHOD path`), `acp` (run as an Agent Client Protocol server), `debug agents/config/heap-dump/paths`, `upgrade`, `uninstall` |
 
 CLI commands dynamically import specific handlers on demand via `Runtime.handlers`, so the startup path only loads modules needed for the current command; the discovery/launch logic for `service.json` lives in `packages/client/src/service*.ts` and `cli/src/services/service-config.ts` (see [HTTP API, Event Streams, and SDK](open:server-01-http-api-events-sdk)).
+:::
 
 ## 2. TUI and Desktop
 
+:::card TUI
+- A Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`.
+- Routes are split into home and session; it supports feature plugins, theme tokens, and keybindings.
+- Commands such as `/undo`, `/redo`, `/compact` ultimately turn into Core/HTTP calls.
+:::
+
+:::card Desktop
+- An independent Rust/Rune workspace containing the native desktop app, a WebGPU browser version, and the Windows installer bootstrap.
+- Organized into four layers by progressive disclosure: plugins, features, crates, apps.
+- Discovers the local service via `service.json` and supports multiple servers and remote machines.
+:::
+
+:::detail TUI and Desktop implementation
 - **TUI** (`packages/tui`): a Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`; routes are split into home and session, and the `feature-plugins` directory hosts feature plugins for home / prompt / sidebar / system as well as storybook test entries; it supports feature plugins, theme tokens, and keybinding configuration. Commands such as `/undo`, `/redo`, `/compact` in the TUI ultimately turn into Core/HTTP calls (for example, `/undo` calls `revert.stage` and waits for idle).
 - **Desktop** (`packages/desktop`, OpenCode Rune): an independent Rust/Rune workspace containing the native desktop app, a WebGPU browser version, and the Windows installer bootstrap. It is organized into four layers by "progressive disclosure": `plugins/` (built-in Psychoscript JS plugins, hot-reloadable), `features/` (mutually independent Rust feature crates such as composer-input, files, history, inbox, mcp, review, settings, subagents, terminal-surface, workspace-tools…), `crates/` (kernel/UI foundation, storage, session timeline `session-view`, terminal, HTTP/SSE client `opencode-kit`, plugin runtime and contracts), and `apps/` (desktop / web / installer and other hosts). It discovers the local service via `service.json` and supports multiple servers and remote machines.
+:::
 
 ## 3. Remote Machines and Workspaces
 
+:::card Machine
+- Abstracts another paired computer as a `Machine` with encrypted transport, multiplexing, and a worker protocol.
+- Tool paths like `gpu:/work/train.py` resolve and execute on the remote machine.
+- The `machine` tool handles port forwarding, and remote path case rules feed permission evaluation.
+:::
+
+:::card Workspace and Worktree
+- The `workspace` table records remote/workspace bindings.
+- The `worktree` service creates managed Git worktrees for projects, enabling multiple isolated branch sessions.
+:::
+
+:::card PTY and Push
+- Ordinary PTY retains at most 2 MiB output per terminal and the 25 most recent exits.
+- Persistent PTY is managed by a daemon and can be reattached after a server restart.
+- `push` sends notifications after the plugin hook edits or drops them, and cleans up after they are handled.
+:::
+
+:::detail Remote machines, Workspace/Worktree, PTY, and Push
 - **Machine** (`packages/core/src/machine/*`, `machines` flag): abstracts another paired computer as a `Machine`, providing encrypted transport (Noise / X25519 handshake, Iroh binding), multiplexing, and a worker protocol; tool paths can be written as `gpu:/work/train.py` to resolve and execute on the remote machine, and the `machine` tool handles port forwarding. HTTP endpoints such as `machine.file.*` / `machine.link` / `machine.update` are exposed to clients; permission evaluation incorporates the remote machine's path case rules into `Permission.evaluateOptions` (see [Shell and Permission Engine](open:tools-02-shell-permissions)).
 - **Workspace / Worktree**: the `workspace` table records remote/workspace bindings; the `worktree` service creates managed Git worktrees for projects (`Worktree.Service` validates the source directory, target directory, and policy, and records them in the `worktree` table), letting one project run multiple isolated branch sessions at once.
 - **PTY and persistent terminals**: `pty` manages ordinary terminal buffers (at most 2 MiB of output retained per terminal, and the 25 most recent exits); `persistent-pty` hands terminals to a daemon and provides them to clients via reconnectable tokens, so running terminals can be reattached after a server restart (`persistent-pty/{id}/connect`, `/snapshot`, etc.); when created without a `command`, the configured shell is resolved for the session's Location (falling back to `$SHELL` on failure, since v2.6.3); when `opencode run` exits it cancels the persistent shell jobs it started with `quiet` (v2.6.4).
 - **Push**: the `push` module supports sending notifications to phones and other devices (the `push` plugin hook can edit or drop notifications before sending); `PushWatcher` starts with the server and subscribes to bus events (form creation, permission requests, session delivery, etc.), and on each event sends it after passing through the `push.send` hook for editing or dropping, and clears notifications when a permission is answered, a form is handled, or a session is archived/deleted.
+:::
 
 ## 4. Automation
 
+:::card Triggers and scheduling
+- Supports one-shot, periodic, cron, and MCP event triggers; `automations: false` disables automation entirely.
+- A KV Leader lease ensures only one scheduling instance at a time.
+- Supports pause/resume/manual runs; missed and expired runs record their states.
+:::
+
+:::card Three action types
+- prompt: delivers to an existing session, or spawns a subsession per run that does not report to the parent.
+- code: restricted Code Mode script with no model calls, no fetch, and a 32 KB output limit.
+- shell: directly runs a fixed command without going through a model.
+:::
+
+:::card Permission and timeout constraints
+- `timeout` applies only to code / shell actions; a timeout stops the run and records it as `failed`.
+- Static `tools.<path>(...)` calls in a script are permission-checked once at automation creation.
+- Automation runs in an unattended context, where `ask` permissions must be resolved by `Unattended` rules.
+:::
+
+:::detail Automation type definition, scheduling, actions, and permissions
 `packages/core/src/automation.ts` + `packages/schema/src/automation.ts` let projects automatically execute actions on a schedule or on events; setting `automations: false` disables this entirely (enabled by default).
 
 ```ts
@@ -76,9 +150,17 @@ type Info = {
 - **Code action**: executes a script in a restricted Code Mode runtime (no models, no `fetch`, 32 KB output limit); `tools.<path>(...)` calls written statically in the script are permission-checked once at automation creation time (running in unattended mode, see [Shell and Permission Engine](open:tools-02-shell-permissions)); the script receives `{ state, now, runs, args }` (plus `event` for event triggers) and may return a new `state`, `done: true`, and at most one `send` (sending a message to the creating session, or spawning a subagent that does not report back).
 - **Shell action**: runs a fixed command directly without going through a model; `timeout` applies only to code / shell actions, and a timeout stops the run and records it as `failed`.
 - **Scheduling and permissions**: automation runs in an unattended context, where `ask`-type permission requests must be resolved by `Unattended` rules or else they are denied outright (see the permissions chapter). Automation also migrates `project_id` when a project moves (see the `Worktree.Event.Resolved` handling in event projection).
+:::
 
 ## 5. The Client Path of a Request
 
+:::card Request path and layered diagnosis
+- TUI/Desktop/CLI connect over HTTP to a local or remote background service; the Core service graph lives inside the service.
+- `run`/`api`/SDK use the same HTTP API and `/api/event`; automation calls directly inside the server.
+- Diagnose by layer: client → protocol/auth → Core.
+:::
+
+:::detail Client path of a request
 ```text
 User
   ├─ TUI / Desktop / CLI ──HTTP──▶ opencode serve (local or remote background service)
@@ -88,8 +170,11 @@ User
 ```
 
 Therefore, when troubleshooting, you can locate issues layer by layer along this chain: for client issues look at TUI/Desktop or the HTTP client; for protocol and authentication issues look at `server/` and `protocol/`; session, tool, model, and context issues all live in Core — corresponding to the chapters of this page and other modules.
+:::
 
 ## 6. Source Index
 
+:::detail Source locations
 - Corresponding source: `packages/cli/src/{index,commands/commands}.ts`, `cli/src/commands/handlers/*`, `packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`, `packages/desktop/ARCHITECTURE.md`, `packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`, `packages/schema/src/automation.ts`
 - Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+:::

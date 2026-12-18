@@ -6,31 +6,74 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 
 ## 怎么读这份文档
 
-- **先选模块**：11 个技术模块各自成视图，全部在同一页面内切换，不打开新文档
-- **版本差异单独成模块**：以 git tag 为节点，从 v2.6.0 起看每个版本改了什么、新增了什么；再配合 [发展时间线](open:versions-05-milestones) 了解前身、v0 与 v1 的功能里程碑
-- **参考手册随查随用**：术语表、环境变量与路径、CLI、HTTP API / SDK 与错误分类集中在参考手册，按需跳转
-- **安全边界单独成模块**：信任边界、鉴权、密钥脱敏、数据落盘与隐私范围集中在安全与隐私模块
-- **模块可连接**：每个模块都有「相关模块」和交叉链接，概念互相引用而不是堆在一起
-- **上下文演示单独成视图**：想动手试，切到「上下文机制」的互动演示，可与章节左右并排阅读
-- **按问题找答案**：每个模块视图都能搜索章节与问题，章节头的「本章回答」列出它解决的问题
-- **原理为主**：这是一份原理导向的架构说明书，只配少量上手说明（速查卡）与配置配方（配置手册），不写逐步操作教程
+:::card 先选模块
+- 11 个技术模块各自成视图，全部在同一页面内切换，不打开新文档。
+- 每个模块的章节默认展示卡片摘要，需要源码级细节时再点「详细」展开。
+:::
+
+:::card 版本与参考
+- 版本差异以 git tag 为节点，从 v2.6.0 起看每个版本改了什么；[发展时间线](open:versions-05-milestones) 补充前身、v0 与 v1 的功能里程碑。
+- 术语表、环境变量与路径、CLI、HTTP API / SDK 与错误分类集中在参考手册，按需跳转。
+:::
+
+:::card 演示与速查
+- 想动手试，切到「上下文机制」的互动演示，可与章节左右并排阅读。
+- 只想知道怎么用，先看独立的速查卡视图；每个模块也能按章节与问题过滤。
+:::
+
+:::card 原理为主
+- 安全边界单独成模块：信任边界、鉴权、密钥脱敏、数据落盘与隐私范围。
+- 这是一份原理导向的架构说明书，只配少量上手说明与配置配方，不写逐步操作教程。
+:::
 
 ## 阅读路径
 
 不知道从哪开始，可以按角色选一条线性路径；每一步都能点进对应章节或视图，章节底部还有「上一章 / 下一章」（快捷键 `[` / `]`）继续顺着读。
 
-| 路径 | 适合谁 | 建议顺序 | 约需 |
-| --- | --- | --- | --- |
-| 先上手再理解 | 第一次接触 OpenCode | [速查卡](#/cheatsheet) → [上下文总览](open:01-overview) → [互动演示](#/demo) → [请求解剖](open:02-request-assembly) | 20 分钟 |
-| 架构通读 | 想完整理解一次请求怎么走 | [请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry) | 90 分钟 |
-| 配置与权限管理员 | 要落地项目/团队配置 | [可配置项全景](open:config-01-overview) → [配置配方](open:config-02-examples) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [Agent 模型](open:agent-01-agent-model) → [Provider 与模型解析](open:model-01-providers-models-auth) → [安全与信任边界](open:security-01-trust-boundaries) | 70 分钟 |
-| 扩展开发者 | 要写插件、工具或 Provider | [插件扩展与 MCP](open:extend-02-plugins-mcp) → [扩展开发入门](open:extend-03-extension-guide) → [工具注册](open:tools-01-tool-registry) → [Provider 与模型解析](open:model-01-providers-models-auth) → [HTTP API 与 SDK](open:reference-04-http-api) | 55 分钟 |
-| 升级与维护 | 跟进版本、了解历史与排障 | [发展时间线](open:versions-05-milestones) → [版本节点总览](open:versions-01-overview) → [故障排查](open:reference-06-troubleshooting) | 50 分钟 |
-| 安全与隐私评审 | 评估暴露面与数据边界 | [信任边界](open:security-01-trust-boundaries) → [数据落盘与隐私](open:security-02-data-privacy) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [HTTP API 与事件流](open:server-01-http-api-events-sdk) → [环境变量与路径](open:reference-02-env-paths) | 45 分钟 |
+:::card 先上手再理解 · 约 20 分钟
+- **适合谁**：第一次接触 OpenCode。
+- **建议顺序**：[速查卡](#/cheatsheet) → [上下文总览](open:01-overview) → [互动演示](#/demo) → [请求解剖](open:02-request-assembly)。
+:::
+
+:::card 架构通读 · 约 90 分钟
+- **适合谁**：想完整理解一次请求怎么走。
+- **建议顺序**：[请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry)。
+:::
+
+:::card 配置与权限管理员 · 约 70 分钟
+- **适合谁**：要落地项目 / 团队配置。
+- **建议顺序**：[可配置项全景](open:config-01-overview) → [配置配方](open:config-02-examples) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [Agent 模型](open:agent-01-agent-model) → [Provider 与模型解析](open:model-01-providers-models-auth) → [安全与信任边界](open:security-01-trust-boundaries)。
+:::
+
+:::card 扩展开发者 · 约 55 分钟
+- **适合谁**：要写插件、工具或 Provider。
+- **建议顺序**：[插件扩展与 MCP](open:extend-02-plugins-mcp) → [扩展开发入门](open:extend-03-extension-guide) → [工具注册](open:tools-01-tool-registry) → [Provider 与模型解析](open:model-01-providers-models-auth) → [HTTP API 与 SDK](open:reference-04-http-api)。
+:::
+
+:::card 升级与维护 · 约 50 分钟
+- **适合谁**：跟进版本、了解历史与排障。
+- **建议顺序**：[发展时间线](open:versions-05-milestones) → [版本节点总览](open:versions-01-overview) → [故障排查](open:reference-06-troubleshooting)。
+:::
+
+:::card 安全与隐私评审 · 约 45 分钟
+- **适合谁**：评估暴露面与数据边界。
+- **建议顺序**：[信任边界](open:security-01-trust-boundaries) → [数据落盘与隐私](open:security-02-data-privacy) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [HTTP API 与事件流](open:server-01-http-api-events-sdk) → [环境变量与路径](open:reference-02-env-paths)。
+:::
 
 ## 模块之间怎么联系
 
-- **一次请求是主线**：上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去
-- **会话与存储是地基**：所有模块的状态最终都通过事件投影进 SQLite，或落在 Blob / KV 里
-- **代理与扩展决定边界**：Agent 选择模型、权限与指令；插件、MCP 与配置决定这些从哪里来；想直接改配置，从「配置手册」查可配置项与配方
-- **服务与客户端是外壳**：TUI、Desktop、CLI 与自动化都是本地服务的客户端，共享同一套 HTTP API 与事件流
+:::card 一次请求是主线
+上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去。
+:::
+
+:::card 会话与存储是地基
+所有模块的状态最终都通过事件投影进 SQLite，或落在 Blob / KV 里。
+:::
+
+:::card 代理与扩展决定边界
+Agent 选择模型、权限与指令；插件、MCP 与配置决定这些从哪里来；想直接改配置，从「配置手册」查可配置项与配方。
+:::
+
+:::card 服务与客户端是外壳
+TUI、Desktop、CLI 与自动化都是本地服务的客户端，共享同一套 HTTP API 与事件流。
+:::

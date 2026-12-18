@@ -54,10 +54,10 @@ questions:
 
 | hash 路由 | 视图 | 说明 |
 | --- | --- | --- |
-| `#/hub`（或空 hash） | `hub` | 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
+| `#/hub`（或空 hash） | `hub` | 卡片式落地页 + 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
 | `#/demo` | `demo` | 上下文互动演示：4 句要点、6 个互动组件、按问题入口、context 章节卡片目录 |
 | `#/cheatsheet` | `cheatsheet` | 独立速查卡（不混入模块章节）：三步上手 + 4 组 15 张主题卡片（`:::widget cheatsheet`），每张卡片底部用「继续看」直达详细章节小节；搜索框过滤主题卡片 |
-| `#/m/<module>` | `module` | 左侧粘性目录 + 全部章节直接展开；带难度筛选与搜索 |
+| `#/m/<module>` | `module` | 左侧粘性目录 + 章节直接展开（默认卡片摘要，`:::detail` 折叠由「详细」按钮展开）；带难度筛选与搜索 |
 | `#/split` | `split` | 同页左右并排阅读：左 `demo`、右 `module-context`，各自独立滚动 |
 
 - 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/cheatsheet/cheat-agents`、`#/hub/modules`；尾部多余的 `/` 会被忽略并规范化。
@@ -91,6 +91,7 @@ node build.mjs --check
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
 - `:::widget <name>` 只能出现在 `layout: demo` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
 - `:::timeline` 只能出现在模块章节中，每项一行 `- 日期 | 阶段 | 标题 | 说明`，以单独一行 `:::` 结束，用于渲染 `.milestone-timeline` 时间线；
+- `:::card [标题]` 与 `:::detail [标题]` 仅用于模块章节与首页 landing，不可嵌套；`:::card` 内只允许段落与列表（不允许标题、代码块、表格、引用块、分隔线），`:::detail` 内允许段落/列表/表格/代码块/引用块及 `###` 以下标题（不允许 `##` 与 `:::timeline`）；每个块必须以单独一行 `:::` 结束且非空；中英文同章的 `card` / `detail` 指令序列必须完全一致；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
 - `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点；
 - 技术模块每章的 front matter 必须声明 `source:` 且包含 `doc.config.json` 的 `source.version` 与 `source.commit` 前 10 位（章节头显示为源码徽标）；每章必须包含标题匹配 `源码索引` / `Source Index` 的 H2 小节（`meta` 模块豁免）；
@@ -141,8 +142,9 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.jso
 
 `questions` 会进入 `#doc-data` 并用于演示页的场景入口与章节页「本章回答」标签。`content/en/` 的英文 front matter 字段相同，`level` 写 `beginner` / `advanced` / `deep`（构建器统一归一化，界面标签随语言显示为 入门/进阶/深入 或 Beginner/Advanced/Deep dive）。
 
-### 4.3 章节渲染（全部展开）
+### 4.3 章节渲染（卡片优先 + 详细折叠）
 
+- 章节正文以卡片式分段信息为主：`:::card 标题` … `:::` 渲染为 `.info-card`（相邻卡片自动合并为 `.card-grid`），默认只展示摘要；`:::detail 标题` … `:::` 渲染为 `<details class="section-detail">`，默认折叠，`<summary>` 里是本地化的「详细 / Details」按钮；每个章节头部的「展开全部详细」可批量展开/收起本章所有 `:::detail`；
 - 第一个 `# ` 是章节标题；每个 `## ` 渲染为 `<section class="doc-section" id="h-…">`，`###` / `####` 在所属小节内部；
 - 模块视图里每章是 `<article class="chapter-doc" id="ch-<slug>">`，章节编号是模块内序号（`01`、`02`…）；
 - 标题锚点 id 由中文源决定：`h-` + `sha1(章节 slug + "\0" + 标题文本)` 前 8 位；章节 id 为 `ch-<slug>`；英文译文按标题出现顺序复用同一组 id（不按英文文本重新哈希），因此两种语言的锚点、章节 id 与深链完全一致；anchor 不随章节顺序变化，但改 slug（文件名）会变；
@@ -178,7 +180,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.jso
 
 ### 4.7 Markdown 子集
 
-支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget` 与 `:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）。**不支持原始 HTML**（会被转义）。
+支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget`、`:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）、`:::card` 与 `:::detail`（卡片摘要 + 可折叠详细；仅模块章节与 landing，不可嵌套）。**不支持原始 HTML**（会被转义）。
 
 ## 5. 交互组件约定
 
@@ -249,9 +251,9 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.jso
 ## 9. 写作约定（由浅入深）
 
 - **每章 front matter 必填**：`level`、`minutes`、`summary`、`tags`、`questions`；`summary` 一句话钩子，`questions` 用用户会问的自然语言。
-- **每章结构**：开头引用块注明对应源码与范围；导语讲"为什么有这个模块"；正文按 `##` 分节，第一段先给结论/直觉，再展开细节与伪代码。
+- **每章结构**：默认视图以 `:::card` 卡片摘要分段呈现（每节 1–6 张卡，每卡 2–4 条短要点）；源码级讲解、表格、伪代码、文件路径与源码索引放进默认折叠的 `:::detail`；导语与 `##` 小节标题保持稳定，便于 `open:` 链接与锚点复用。
 - **模块不堆叠**：一个模块只讲自己的职责；与其它模块的交叉处用 `open:` 链接引用对方，不复制整段内容。首页只放模块地图与关系表。
-- **默认少字**：卡片摘要一句话（≤ 30 字）；演示组件内部用 `<details>` 收起公式与细节，章节视图完全展开。
+- **默认少字**：卡片摘要简洁可扫读（每条要点尽量 ≤ 40 字）；演示组件内部用 `<details>` 收起公式与细节，章节的源码级细节统一放进 `:::detail`，默认不展开。
 - **伪代码**：用 `ts` / `text` 围栏代码块；重在控制流与不变量，变量名尽量与源码一致。
 - **引用源码**：写仓库相对路径（如 `packages/core/src/session/compaction.ts`），必要时附函数名；行号会随版本漂移，优先保证路径与符号正确。
 - **常量、错误文案、事件名、标签名**用行内代码精确引用；设计意图引用源码注释时说明是注释观点。

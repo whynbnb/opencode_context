@@ -12,10 +12,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 执行生命周期：Drain、Step 与恢复分支
 
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/session/runner/llm.ts`、`runner/step.ts`、`runner/retry.ts`、`runner/index.ts`、`session/session.ts`、`session/inbox.ts`
+:::
 
 ## 1. 从输入到一次模型调用
 
+:::card 从输入到执行
+- 用户输入先作为持久事件投影进 Inbox，再唤醒执行器。
+- 执行器合并唤醒并串行化同一会话。
+- `drain` 是 Turn 的边界循环，反复推进直到 `Ready` 或结束。
+:::
+
+:::card 启动时清理
+- `drain` 先把遗留运行中压缩结算为失败。
+- 把遗留流式或运行中工具结算为中止。
+:::
+
+:::card 边界循环 advanceToStep
+- 处理手动压缩与移动控制项，必要时触发空闲钩子。
+- 新输入提升前尝试换入已就绪的空闲摘要。
+- 每步重新准备上下文并提交指令增量。
+:::
+
+:::detail 从入队到模型调用的完整流程
 ```text
 Session.prompt(...) ──▶ session.inbox.enqueued（持久事件）
                            │ 投影插入 session_inbox 行（尚未进入模型可见历史）
@@ -102,9 +122,23 @@ advanceToStep():
 `loadContext` 额外处理 Code Mode REPL 的一个细节：若 `replModeKey` 存在、`CodeModeRepl.needsEmptyNotice(messages)` 为真且 `repl.isEmpty(db, sessionID, replModeKey)` 成立（当前 REPL 里没有任何绑定，提示不是重复的），会先写入一条 synthetic 的 `EMPTY_NOTICE` 再重新加载历史，保证模型知道 REPL 绑定已丢失。
 
 `prepareContext` 每步都执行 `InstructionState.prepare`（读取全部指令源并与当前值做哈希 diff，提交增量）。初始时只建立基线不产生更新消息；初始同步若被"不可用源"阻塞（`Instructions.InitializationBlocked`），会让已投递的输入保持 pending。
+:::
 
 ## 2. `runStep`：逻辑 Step 的循环
 
+:::card 每轮 Step 流程
+- 重新准备上下文并尝试 auto 压缩，完成则重读历史。
+- 压缩后给实验钩子写入上下文的机会，再启动后台预计算。
+- 构造 transcript 与主请求，执行一次物理尝试。
+:::
+
+:::card 结果分派
+- 完成时按需继续下一步或回到空闲边界。
+- 重试不消耗 step 配额，也不重新投递用户输入。
+- 输出超长插入续写提示；溢出压缩每步最多一次。
+:::
+
+:::detail runStep 主循环与结果分派
 一个逻辑 Step 由外层的 `while (true)` 驱动；循环每轮重新准备上下文、检查压缩、装配请求并执行一次物理尝试：
 
 ```ts
@@ -211,9 +245,34 @@ runStep(first, stepNumber, interruption, stopReason):
 ```
 
 > 注意：`compaction.precompute` 在正常路径上**每轮**都会以当前 `loaded` 和 `estimate` 调用（内部根据阈值与缓存条件自行决定是否真的启动后台任务），而不是只在末尾调用；末尾带 `{ idle }` 的调用额外负责"空闲摘要定时器"。
+:::
 
 ## 3. 物理尝试 `SessionStep.attempt`
 
+:::card 流与工具执行
+- 后台捕获 git 快照，不阻塞请求发出。
+- 流事件发布为持久事件，本地工具并发执行并截断输出。
+- 等待流真正结束，保证下一次请求可复用缓存。
+:::
+
+:::card 可恢复失败
+- 未产生输出时按 `MediaLimit`、`ContextOverflow`、`InvalidReasoning` 分支恢复。
+- 通用重试最多 10 次，退避与 provider 延迟取更长者。
+- 证书失败不重试，插件可通过 `session.retry` 修改决策。
+:::
+
+:::card 结束条件
+- agent 可配置 step 上限，最后一步追加助手角色提示。
+- `endsTurnTool` 成功调用可直接结束回合。
+- 完成判定会看是否仍有本地工具结果需要下一步交付。
+:::
+
+:::card 陈旧状态清理
+- 每次 `drain` 把中断的压缩结算为失败。
+- 把遗留运行中工具结算为中止并结束对应助手。
+:::
+
+:::detail attempt 流处理、错误分类与恢复分支
 ```text
 attempt(input):
   pendingStartSnapshot = 后台捕获 git 快照（不阻塞请求发出）
@@ -287,9 +346,17 @@ attempt(input):
 
 - `settleStaleCompactions`：把仍为 `running` 的压缩消息（进程死亡时未执行 finalizer）发布 `Compaction.Failed`，错误为 `{ type: "compaction.interrupted" }`，按新旧倒序结算。
 - `settleStaleToolCalls`：对未完成的 assistant 中仍为 `streaming` 或 `running` 的工具发布 `Tool.Failed(aborted)`（携带原 `assistantMessageID`、工具名、子代理 sessionID 等），并结束该 assistant。这样"事件投影"不会留下永远运行中的工具。
+:::
 
 ## 4. 时序总结
 
+:::card 执行主线
+- 唤醒后 `drain` 清理陈旧状态并进入边界循环。
+- `advanceToStep` 处理控制项、空闲或准备就绪的一步。
+- `runStep` 在压缩、预计算、请求与结果间循环直到完成。
+:::
+
+:::detail 时序总结图
 ```text
 Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(compact) ─▶ compact(manual) ─┐
                                                    ├─ Control(move)    ─▶ Moved            │
@@ -306,9 +373,35 @@ Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(c
                                                 ├─ OutputLimit ─▶ 续写 synthetic 提示   │
                                                 └─ Completed ─▶ precompute(idle) ───────┘
 ```
+:::
 
 ## 5. 子代理（Subagent）的上下文
 
+:::card 独立子会话
+- 子代理是 `parentID` 指向父会话的独立 Session。
+- 父历史不进子会话，子会话完整历史也不回流父会话。
+- 父会话只收到一条很小的合成报告。
+:::
+
+:::card 派发与隔离
+- `subagent` 工具只对允许的非 primary agent 暴露，受深度限制。
+- 子会话继承位置、项目与权限，但历史为空、独立装配。
+- 子会话不做空闲压缩，仍可自动、手动或溢出压缩。
+:::
+
+:::card 结果回报
+- 子代理空闲时把最后助手文本渲染为合成消息发给父会话。
+- 合成消息只含结果与仍在运行的后台项，不含历史与工具调用。
+- 父会话可用同一 `sessionID` 再次调用续聊。
+:::
+
+:::card 压缩后的子代理列表
+- `compaction_jobs` 开启时生成 `<subagents>` 块。
+- 列出运行中子会话并补充最近空闲者，总计最多 20 个。
+- 每行含会话 ID、agent、状态与标题，便于继续派活。
+:::
+
+:::detail 子代理的隔离、派发与回报
 子代理不是父会话里的一段循环，而是一个**独立的子 Session**（`parentID` 指向父会话）：父会话历史不进入子会话，子会话的完整 transcript 也不会回流父会话，父会话只收到一条很小的合成报告。
 
 ### 5.1 派发：`subagent` 工具
@@ -365,9 +458,11 @@ subagent({ agent, description, prompt, model?, sessionID? }):
 ### 5.3 父会话压缩后的 `<subagents>` 列表
 
 `compaction_jobs` flag 开启时，父会话压缩落地时由 `SessionCompactionSubagents.collect` 生成 `<subagents>` 块（见第 9 章）：列出父会话的直接非归档子会话——运行中（有 outstanding 或 `time.busy > time.idle`）的全列，再加最多 10 个最近空闲，总计最多 20 个；排除 automation 与 Code Mode `agent()` 子会话（除非正作为 `subagent` 被追踪）。每行 `- <sessionID> (<agent>, <running|idle>): <title>`，所以父会话压缩后仍知道子代理的 ID 与状态，可以继续派活。
+:::
 
 ## 6. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L91–306 |
@@ -380,3 +475,4 @@ subagent({ agent, description, prompt, model?, sessionID? }):
 | 子代理工具 / 深度 / 后台 Job / 回报 | `tool/plugin/subagent.ts`、`session/subagent-depth.ts`、`session/subagent-job.ts`、`session/subagent-completion.ts` |
 | 父会话压缩中的子代理列表 | `session/compaction-subagents.ts` |
 | 契约说明 | `specs/v2/session.md`「One Step May Have Several Physical Attempts」「Retry Is Narrow And Observable」 |
+:::

@@ -11,10 +11,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 消息投影与历史边界
 
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/session/history.ts`、`session/runner/to-llm-message.ts`、`session/recent-text.ts`、`session/message.ts`、`session/sql.ts`、`session/instruction-state.ts`
+:::
 
 ## 1. 持久层的数据形态
 
+:::card 事件投影为行
+- 历史由事件投影出的行组成，按 `seq` 单调递增存储。
+- `session_message` 存消息，`session_part` 拆分存储助手内容块。
+- 读取时合并分片并还原媒体引用。
+:::
+
+:::card 媒体与指令存储
+- 媒体经 `SessionBlob` 去重，读取时水合为内联内容。
+- 指令状态记录纪元起点、初始值与当前值。
+- 指令值以 SHA-256 内容寻址存于 `instruction_blob`。
+:::
+
+:::card 完整历史不删除
+- 压缩只是追加一条已完成的压缩消息。
+- 历史读取从最近一次压缩边界开始，原始记录仍保留。
+:::
+
+:::detail 持久层的表与读取路径
 Session 的消息历史不是一段文本，而是事件投影出的一系列行：
 
 | 表 | 作用 |
@@ -28,9 +48,35 @@ Session 的消息历史不是一段文本，而是事件投影出的一系列行
 读取路径 `decodeMessageRows`：`withParts` → `SessionBlob.hydrate` → `decodeMessageRow`（统一经 `SessionLegacy.message` 升级旧形状）→ `SessionBlob.noteStored` 记录哪些文件仍是引用。
 
 **完整 transcript 永不删除**（除非用户提交 revert 或删除会话）。压缩只是追加一条 `type = "compaction", status = "completed"` 的消息，历史读取把它当作新的起点。
+:::
 
 ## 2. 历史边界 `Boundary`
 
+:::card Boundary 的三种形态
+- `"latest"`：本地摘要与原生窗口都生效。
+- `"local"`：只看本地摘要，读原始 transcript。
+- `{ ref, credentialID }`：原生窗口仅在模型与凭据可重放时生效。
+:::
+
+:::card 原生窗口可重放性
+- 原生 checkpoint 需同 provider、同模型且凭据兼容。
+- 任一凭据未记录或相同时视为同账户。
+- 窗口损坏只导致不可重放，不会让会话失败。
+:::
+
+:::card 边界查找与回退
+- SQL 先按模型字段筛出最新已完成压缩。
+- 取行后再做凭据与窗口解码的完整可重放检查。
+- 边界行不可重放时回退到上一个压缩边界重读。
+:::
+
+:::card 过滤与预览
+- 原生窗口之前的系统消息与旧纪元指令更新被丢弃。
+- fork 会话优先复用父会话在拷贝边界的指令状态。
+- `preview` 只取稳定前缀且不提交指令增量。
+:::
+
+:::detail Boundary 定义、可重放性与历史读取
 ```ts
 type Boundary =
   | "latest"                         // 本地摘要 + 原生窗口都生效（UI、store.context、上下文用量）
@@ -152,9 +198,40 @@ preview(db, sessionID, instructions, boundary):
 ```
 
 `preview` 供手动压缩使用：只预览**已经稳定的前缀**（未完成的 assistant 可能带着未解析的工具调用，不能进摘要），并且不会把新的指令增量提交进库。
+:::
 
 ## 3. 消息如何转换为 `LLMRequest` 消息
 
+:::card 消息类型映射
+- `agent-switched` 与 `idle` 不产生消息；`system` 保持系统角色。
+- `user`、`synthetic`、`skill` 等通常渲染为用户消息。
+- 后台 shell 结果跳过，仅在完成时通过 inbox 进入一次。
+:::
+
+:::card 用户消息与附件
+- 用户消息由技能文本、用户文本与附件内容拼接。
+- 文本、目录与媒体附件按 MIME 渲染为不同内容块。
+- 内联媒体按元组去重，附件入库前已规范化。
+:::
+
+:::card Assistant 重放
+- 尽量原样重放 provider 状态，但绝不重放会破坏语义的部分。
+- 本地工具结果拆成独立 `tool` 消息，hosted 工具留在助手内容。
+- 失败或截断的流只重放到最后实际运行的本地工具。
+:::
+
+:::card 压缩消息渲染
+- 原生 checkpoint 直接展开为窗口内容。
+- 摘要 checkpoint 包成一条带说明的用户消息。
+- `subagents` 与 `background-work` 列表在压缩落地时读取。
+:::
+
+:::card RecentText 序列化
+- `<recent-context>` 与旧消息转文本共用同一序列化规则。
+- 工具输出按码点截断到 1250 字符并标注截断。
+:::
+
+:::detail 逐类型转换、附件、Assistant 重放与压缩渲染
 `toLLMMessage(message, model, metadataKey, paths?, credentialID?)` 的逐类型规则：
 
 | `SessionMessage.type` | 转换结果 |
@@ -308,9 +385,16 @@ compaction(message):
 | `compaction`、`system`、`idle` 等 | 空（由别的机制处理） |
 
 `truncateToolOutput` 按 **code point** 截断到 `TOOL_OUTPUT_MAX_CHARS = 1_250`，追加 `\n[truncated]`，不拆分代理对。
+:::
 
 ## 4. 本章伪代码总览
 
+:::card 伪代码主线
+- `entriesForRunner` 在事务中完成边界查找、读取、过滤与基线渲染。
+- `baseTranscript` 生成两段 system 并逐条转换消息。
+:::
+
+:::detail 伪代码总览
 ```text
 SessionHistory.entriesForRunner(sessionID, instructions, boundary):
   ┌─ 事务 ────────────────────────────────────────────────────────────┐
@@ -329,9 +413,11 @@ SessionModelRequest.baseTranscript(loaded):
   system = [agent.system || renderBasePrompt(toolNames), join(initial)].filter(nonempty)
   messages = loaded.messages.flatMap(m => toLLMMessages([m], model, metadataKey, paths, credentialID))
 ```
+:::
 
 ## 5. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | Boundary / replayable / sameCredential | `session/history.ts` L29–91 |
@@ -345,3 +431,4 @@ SessionModelRequest.baseTranscript(loaded):
 | RecentText 序列化 | `session/recent-text.ts` |
 | 压缩事件投影为消息 | `session/message-updater.ts`「session.compaction.*」分支 |
 | 压缩结束推进指令纪元 | `session/projector.ts` `SessionEvent.Compaction.Ended` 分支 |
+:::

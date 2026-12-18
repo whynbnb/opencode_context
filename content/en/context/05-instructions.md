@@ -12,14 +12,33 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Instruction System: Value Deltas, Hash Blobs, and Epochs
 
+:::card Core of the instruction system
+- Instructions are all environmental context beyond history, tools, and the base prompt.
+- Each instruction source is a keyed value stored by content hash; each step compares hashes only.
+- Initial values are replayed in the system baseline; changes append an update message.
+:::
+
+:::detail Scope and source
 > Corresponding source: `packages/core/src/instructions/index.ts`, `instructions/builtins.ts`, `instructions/agent.ts`, `session/instruction-state.ts`, `session/instruction-entry.ts`, `session/context.ts`, `session/projector.ts`, `session/message-updater.ts`, `packages/core/src/instruction-discovery.ts`
 
 "Instructions" are all the **environmental context** the model needs to keep seeing besides the conversation history, tool definitions, and the `system[0]` base prompt: the system date, the runtime environment (directory, git, platform), AGENTS.md / CLAUDE.md, MCP usage guidance, the skill catalog, reference sources, machine descriptions, environment secret guidance, Code Mode guidance, the current agent's dedicated instructions, and session-level dynamic entries (`api/<key>`). For the default harness prompt in `system[0]`, model specialisation, and the loading mechanism, see [System Prompt](open:06-system-prompt).
 
 OpenCode 2.x does not concatenate these into one big string and resend it every step. Instead, it models them as **a set of keyed instruction sources (Sources)**, where each source's value is canonical JSON stored by content hash; each step only compares hashes, and when something changes it appends a piece of "update text" to the history as a system message — while the initial values are replayed each step in the request's system section as a stable baseline.
+:::
 
 ## 1. Data Model
 
+:::card Instruction source
+- Each source has a key and read, initial, changed, and removed callbacks.
+- A read result is a value, unavailable, or removed.
+:::
+
+:::card Hashes and state row
+- Values are content-addressed with SHA-256 and stored once in the blob table.
+- `instruction_state` stores the epoch start, folded sequence, and initial/current hashes.
+:::
+
+:::detail Data model and content addressing
 ```ts
 interface Source {
   key: Key                       // e.g. "core/date", "core/cwd-instructions", "core/instructions", "api/todo"
@@ -63,9 +82,26 @@ Every referenced value is stored once in `instruction_blob(hash, value)` (`inser
 | `through_seq` | Sequence number of the latest `instructions.updated` event folded into `current_values` |
 | `initial_values` | The baseline for this epoch: `{ key → hash }`, rendered into the second system section of the request |
 | `current_values` | Latest known values: `{ key → hash }`, used for the next step's diff |
+:::
 
 ## 2. The Complete Flow of One Sync
 
+:::card Observe and commit
+- Before each physical attempt, read all sources concurrently and diff against current values.
+- Empty delta skips commit; initial sync produces no update text.
+:::
+
+:::card Initial sync and later changes
+- Initial sync only establishes the baseline and produces no history message.
+- Later changes render update text and project it as one system message in history.
+:::
+
+:::card Unavailable sources and unknown keys
+- Unavailable sources are skipped and keep their old hash.
+- Delta keys absent from the current source list are not rendered.
+:::
+
+:::detail Sync flow, projection, and update text
 ```text
 Before each physical attempt (prepareContext):
   InstructionState.prepare(db, bus, instructions, sessionID)
@@ -135,9 +171,31 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 ```
 
 `requireText` guarantees that any rendered result is non-empty, throwing otherwise (to prevent producing an "empty system update").
+:::
 
 ## 3. Instruction Source List and Order
 
+:::card Ordering principle
+- More stable and more shared sources go earlier to reuse the cached prefix.
+- Date and environment come late; the current agent's instructions come last.
+:::
+
+:::card The core/agent source
+- Its value holds active, inactive, and changed text pieces.
+- One key covers all agents, so switching agents produces a single update.
+:::
+
+:::card Date, environment, and cwd instructions
+- Date, environment, and temp-dir each have initial and change texts.
+- cwd instructions re-render in full on change and announce removal.
+:::
+
+:::card Session-level dynamic entries
+- `api/<key>` lets plugins and automation write session-level context.
+- Supports put and remove, errors when too large, and keeps a tombstone on removal.
+:::
+
+:::detail Source order and details of each source
 The order of `Instructions.combine([...])` in `SessionContext.select` is the baseline rendering order (`combine` rejects duplicate keys):
 
 ```text
@@ -209,9 +267,31 @@ The context under "<key>" changed and supersedes the previous value:
 ```
 
 On removal: `The context under "<key>" no longer applies. Disregard it.`
+:::
 
 ## 4. Epoch: Connecting Compaction and Instructions
 
+:::card Compaction advances the epoch
+- After compaction the epoch start advances to the compaction event, and current values become the baseline.
+- History reads filter instruction update notices from before the epoch.
+:::
+
+:::card Revert and baseline rebuild
+- After a revert commit, instruction deltas are replayed to the boundary or state is cleared.
+- When the epoch start and initial baseline survive, the cache stays reusable.
+:::
+
+:::card Undo / Redo stages
+- stage only hides messages and restores files; clear resets the marker without touching history or cache.
+- commit actually deletes messages and compaction checkpoints, so context may grow again.
+:::
+
+:::card Preview
+- Reads current sources and diffs against stored values without committing.
+- The returned update text is shown for preview; manual compaction reuses the epoch baseline.
+:::
+
+:::detail Epoch advance, rewind, Undo/Redo, and preview
 Instruction updates are appended to history **in chronological order**. Once compaction happens, old history is replaced by a summary; keeping old update notices in history would both waste tokens and repeat the narrative. So compaction and instructions are connected through "epochs":
 
 ```text
@@ -259,9 +339,17 @@ Undo / Redo has three stages on this mechanism (`session/revert.ts`, `projector.
 ### 4.2 Preview `InstructionState.preview`
 
 Manual compaction and context preview use `preview`: it reads the current sources and diffs them against stored `current_values`, but **does not commit**; the returned `update` text is "the update that would be rendered if committed now", used for preview display. The `initial` returned by `SessionHistory.preview` is used as the instruction baseline for manual compaction requests: when state exists it takes the current epoch's `initial_values` (consistent with normal requests); when no state exists yet (a session that has never run instruction sync) it takes the just-observed current values. Uncommitted pending updates appear only in the `instructionUpdate` preview; when there is no `instruction_state` row yet, `preview` renders `initial` directly from the just-observed values and `update` is empty. When manual compaction completes, epoch advancement copies `current_values` into the new `initial_values`.
+:::
 
 ## 5. Pseudocode: One Instruction from File to Model
 
+:::card Path from file to model
+- After a file changes, it is read before the next attempt and compared with current values.
+- A hash change publishes an instruction update event, projected into new values and a system message.
+- When compaction completes, the epoch advances and the new baseline replaces old notices.
+:::
+
+:::detail Full-flow pseudocode
 ```text
 AGENTS.md modified
    │
@@ -290,9 +378,11 @@ Compaction.Ended → advanceEpoch(seq)
    ▼ (subsequent history reads)
 messageEntries filters out instructions notices with seq < epoch_start; system[1] renders the new baseline
 ```
+:::
 
 ## 6. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Source / make / combine / diff / render | `packages/core/src/instructions/index.ts` |
@@ -307,3 +397,4 @@ messageEntries filters out instructions notices with seq < epoch_start; system[1
 | Event projection | `packages/core/src/session/projector.ts` `InstructionsUpdated` / `Compaction.Ended` branches |
 | Update message projection | `packages/core/src/session/message-updater.ts` L151–170 |
 | Contract | `specs/v2/session.md` "Instructions Are Value Deltas" |
+:::

@@ -11,12 +11,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Config, Flags, Events, and Observability
 
+:::detail Scope and source
 > Corresponding source: `packages/schema/src/config/compaction.ts`, `packages/schema/src/config/flag.ts`, `packages/schema/src/config/media.ts`, `packages/core/src/config/normalize.ts`, `packages/core/src/config/plugin/observers.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/usage.ts`, `packages/core/src/session/context-usage.ts`, `packages/server/src/handlers/session.ts`, `packages/core/src/session/event.ts`
 
 This chapter covers only the config and observability that affect context; for every configurable item, defaults, and tuning recipes see [Configuration Landscape](open:config-01-overview) and [Configuration Cookbook](open:config-02-examples).
+:::
 
 ## 1. Config Options
 
+:::card compaction config
+- `auto`, `background` (default true), `keep.tokens` (default 15_000), `buffer` (default 15%, at least 16k).
+- Legacy `preserve_recent_tokens` normalizes to `keep.tokens`, and `reserved` to `buffer`.
+- Service defaults are `{ auto: true, keep: 15_000, background: true }`; `reload` rebuilds after config or plugin changes.
+:::
+
+:::card Other related config
+- `tool_output.max_lines` / `max_bytes` override the 2000-line / 50 KiB defaults.
+- `media.*` controls image normalization at ingestion; model `cache.ttl` and `limit.*` affect caching and window budgets.
+- Provider `compaction.type` selects `"summary"` or `"native"`.
+:::
+
+:::detail compaction config and other config options
 ### 1.1 `compaction` (`packages/schema/src/config/compaction.ts`)
 
 ```ts
@@ -59,9 +74,20 @@ compaction.transform(editor => {
 | Model `limit.input` / `limit.context` / `limit.output` | Window and output budgets |
 | provider `compaction: { type: "summary" | "native" }` | Selects the compaction mechanism |
 | `experimental.*` flags | See the next section |
+:::
 
 ## 2. Feature Flags
 
+:::card Reading flags and defaults
+- Read via `Flag.enabled("<key>")`; local/dev builds enable non-`optInOnly` flags by default, release builds disable them by default.
+:::
+
+:::card Context-related flags
+- `compaction_jobs`, `media_blob`, `full_codemode`, `codemode_repl`, `codemode_agents` are non opt-in.
+- `idle_compaction` and `env_secrets` are opt-in-only; `opencode_api` is local-only.
+:::
+
+:::detail Flags registry and default rules
 From `packages/schema/src/config/flag.ts`, read via `Flag.enabled("<key>")`; local/dev builds enable non-`optInOnly` flags by default, release builds disable them by default (rules in root `AGENTS.md`). Those directly related to context:
 
 | Flag | Default | Effect |
@@ -74,9 +100,26 @@ From `packages/schema/src/config/flag.ts`, read via `Flag.enabled("<key>")`; loc
 | `codemode_agents` | non opt-in | Allows Code Mode to use `agent()` / `llm()` subcalls; may enable `OUTPUT_TOOL` to end turns |
 | `opencode_api` | local-only | `opencode://` API access (unavailable in non-local environments) |
 | `env_secrets` | opt-in-only | Environment secret injection and output redaction, the `core/secrets` instruction source |
+:::
 
 ## 3. Durable Events
 
+:::card Compaction events
+- `started` / `ended` / `failed` are durable; `delta` is ephemeral for the live UI only.
+- `ended` completes the compaction message and becomes the new history boundary, also advancing the instruction epoch.
+:::
+
+:::card Other context events
+- `instructions.updated` produces a `system` update; `synthetic` enters history as a `user` message.
+- `step.*`, `tool.*`, `retry.scheduled`, `usage.recorded`, `revert.*`, `skill.activated` and others drive projection and accounting.
+:::
+
+:::card Stream events and persistence
+- Text, reasoning and tool events map to `session.*`; usage / finish are carried by `session.step.ended`.
+- Only durable events project into `session_message`; ephemeral deltas serve only the live UI.
+:::
+
+:::detail Event schemas, projection, and stream events
 ### 3.1 Compaction-related (`packages/schema/src/session-event.ts`)
 
 | Event | Nature | Key payload | Projection effect |
@@ -110,9 +153,21 @@ From `packages/schema/src/config/flag.ts`, read via `Flag.enabled("<key>")`; loc
 - Usage and finish: `session.step.ended`.
 
 Only durable events are projected into `session_message`; ephemeral deltas only serve the live UI and do not participate in history reads.
+:::
 
 ## 4. Usage and Cost Accounting
 
+:::card Token normalization
+- `tokens(usage)` separates non-cached input, visible output, reasoning, and cache read / write.
+- `contextSizedTokens` adjusts input and cache proportions against the provider-reported `contextTokens`.
+:::
+
+:::card Cost and billing
+- Catalog pricing selects a tier by context size: the highest tier with `size < context`, otherwise base price; provider-sourced cost takes precedence.
+- Booking happens as soon as each model call ends, so failed compactions are billed too; `session.usage.recorded` is also published.
+:::
+
+:::detail Usage, cost, and billing semantics
 `session/usage.ts`:
 
 ```ts
@@ -137,9 +192,28 @@ record(usage, costs):
 - The `tokens` persisted on each assistant message is exactly `record(...).tokens`; `estimatePrompt` uses it as the "measured anchor".
 - Compaction (including multiple calls of a background summary, failed/interrupted calls), title generation, and generate all publish `session.usage.recorded` and count toward the session total; `compaction.ended/failed` events themselves also carry this compaction's `cost/tokens` for client display.
 - The semantics of `SessionCompaction.spent`: "booking happens as soon as each model call finishes, so failed compactions are also billed; the compaction message shows the sum of all calls; the same session never runs two compactions concurrently, and a background summary keeps its own total until it is swapped in by a compaction."
+:::
 
 ## 5. Observability
 
+:::card Observability HTTP endpoints
+- `session.contextUsage`: window, bucket breakdown, at most the last 200 steps, cache and media stats.
+- `session.contextRaw`: lightweight segment index in provider wire order; `session.context`: raw view of active history.
+- `GET /api/experimental/flag` returns the 5 UI flags; `compacted` / `compactionCount` / `throughSeq` identify the current boundary.
+:::
+
+:::card Logs and spans
+- `runStep` / `attempt` annotate `gen_ai.*`, `opencode.*` and `error.type`.
+- Watch background compaction replaced / discarded / failed and rejection logs for media, too-long requests and empty signatures.
+:::
+
+:::card Typical troubleshooting entry points
+- Unexpectedly large context: look at `buckets`, `steps` and the measured gap in `session.contextUsage`.
+- Slow or failing compaction: check `background`, discard/replace logs and `deliver` shrink logs.
+- Poor cache hit rate or stale instructions: check `cache.misses`, model/credential switches and `session.instructions.updated`.
+:::
+
+:::detail HTTP endpoints, logs and spans, and troubleshooting paths
 ### 5.1 HTTP Endpoints
 
 | Route | Implementation | Returns |
@@ -175,9 +249,11 @@ record(usage, costs):
 | Media is repeatedly rejected | Whether the learned `MediaLimit` values were cleared by compaction; whether the error text contains `per turn/per message` (determines whether the scope is session or route) |
 | Cache hit rate is poor | `cache.misses`, `cacheRead / prompt`; check whether model/credential switches are frequent, whether the media cut point moves often, and whether manual compaction happens frequently |
 | Instructions are not updated | Check whether the instruction source is `Unavailable` (initial sync blocks, and an existing baseline keeps old values); the `session.instructions.updated` event and `instruction_state`'s `through_seq` / `epoch_start` |
+:::
 
 ## 6. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Compaction config schema | `packages/schema/src/config/compaction.ts` |
@@ -190,3 +266,4 @@ record(usage, costs):
 | HTTP handler | `packages/server/src/handlers/session.ts` (`session.contextUsage`, `session.contextRaw`, `session.context`) |
 | Stream event publishing | `packages/core/src/session/runner/publish-stream-event.ts` |
 | Projection | `packages/core/src/session/projector.ts`, `message-updater.ts` |
+:::

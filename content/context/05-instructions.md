@@ -12,14 +12,33 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 指令系统：值增量、哈希 Blob 与纪元
 
+:::card 指令系统的核心
+- 指令是对话历史、工具定义与基础提示词之外的全部环境性上下文。
+- 每个指令源是有 key 的值，按内容哈希存储，每步只比较哈希。
+- 初始值作为 system 基线每步重放；变化时追加一条更新说明消息。
+:::
+
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`
 
 "指令"是除对话历史、工具定义与 `system[0]` 基础提示词之外，模型需要持续看到的全部**环境性上下文**：系统日期、运行环境（目录、git、平台）、AGENTS.md / CLAUDE.md、MCP 使用说明、技能目录、引用源、机器说明、环境密钥说明、Code Mode 说明、当前 agent 的专属指令，以及会话级动态条目（`api/<key>`）。`system[0]` 的默认 harness 提示词、模型特化与加载机制见 [系统提示词](open:06-system-prompt)。
 
 OpenCode 2.x 不把这些拼成一个大字符串每步重发，而是把它们建模为**一组有 key 的指令源（Sources）**，每个源的值是规范化 JSON，按内容哈希存储；每步只需对比哈希，发生变化时才把一段"更新说明"作为系统消息追加进历史——而初始值则在每步请求的 system 段重放为稳定基线。
+:::
 
 ## 1. 数据模型
 
+:::card 指令源 Source
+- 每个源有 key 与读取、初始、变化、移除四类回调。
+- 读取结果可能是正常值、暂不可用或已移除。
+:::
+
+:::card 哈希与状态行
+- 值经 SHA-256 内容寻址，只存一份到 blob 表。
+- `instruction_state` 记录纪元起点、已折叠序号以及初始/当前值哈希。
+:::
+
+:::detail 数据模型与内容寻址
 ```ts
 interface Source {
   key: Key                       // 如 "core/date"、"core/cwd-instructions"、"core/instructions"、"api/todo"
@@ -63,9 +82,26 @@ diff(observed, previous?):
 | `through_seq` | 已折叠进 `current_values` 的最新 `instructions.updated` 事件序号 |
 | `initial_values` | 本纪元基线：`{ key → hash }`，请求 system 第二段由它渲染 |
 | `current_values` | 最新已知值：`{ key → hash }`，用于下一步 diff |
+:::
 
 ## 2. 一次同步的完整流程
 
+:::card 观察与提交
+- 每个物理尝试前并发读取所有源，并与已存当前值做 diff。
+- delta 为空则跳过提交；初始同步不生成更新文本。
+:::
+
+:::card 初始同步与后续变更
+- 初始同步只建立基线，不产生任何历史消息。
+- 之后的变化渲染更新文案并投影成一条 system 消息追加进历史。
+:::
+
+:::card 不可用源与未知 key
+- 不可用源被跳过，当前值保持旧哈希。
+- 不在当前源列表中的 delta key 不会被渲染。
+:::
+
+:::detail 同步流程、投影与更新文案
 ```text
 每个物理尝试前（prepareContext）:
   InstructionState.prepare(db, bus, instructions, sessionID)
@@ -135,9 +171,31 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 ```
 
 `requireText` 保证任何渲染结果非空，否则抛错（防止产生"空的系统更新"）。
+:::
 
 ## 3. 指令源清单与顺序
 
+:::card 排序原则
+- 越稳定、跨会话越共享的源越靠前，以复用缓存前缀。
+- 日期与环境尽量靠后；当前 agent 的指令放在最后。
+:::
+
+:::card core/agent 源
+- 值由 active、inactive 与 changed 三段文本组成。
+- 同一个 key 覆盖所有 agent，切换 agent 只产生一条更新。
+:::
+
+:::card 日期、环境与 cwd 指令
+- 日期、环境与临时目录各自有初始和变化文案。
+- cwd 指令变化时重渲染全文，移除时声明不再适用。
+:::
+
+:::card 会话级动态条目
+- `api/<key>` 供插件与自动化写入会话级上下文。
+- 支持 put 与 remove，超限报错，移除保留墓碑以生成通知。
+:::
+
+:::detail 指令源顺序与各源细节
 `SessionContext.select` 中的 `Instructions.combine([...])` 顺序即基线渲染顺序（`combine` 会拒绝重复 key）：
 
 ```text
@@ -209,9 +267,31 @@ The context under "<key>" changed and supersedes the previous value:
 ```
 
 移除时：`The context under "<key>" no longer applies. Disregard it.`
+:::
 
 ## 4. 纪元（Epoch）：压缩与指令的衔接
 
+:::card 压缩推进纪元
+- 压缩完成后纪元起点推进到压缩事件，当前值直接成为新基线。
+- 历史读取会过滤纪元前的指令更新通知，避免重复发送。
+:::
+
+:::card 回滚与重建基线
+- revert 提交后按边界重放指令增量，或清空状态重建基线。
+- 保留纪元起点与初始基线时，缓存仍可复用。
+:::
+
+:::card Undo / Redo 三阶段
+- stage 只隐藏消息并恢复文件；clear 撤销标记，历史与缓存都不变。
+- commit 才真正删除消息与压缩 checkpoint，上下文可能重新变大。
+:::
+
+:::card 预览 preview
+- 读取当前源并与已存值做 diff，但不提交。
+- 返回的更新文本用于预览展示，手动压缩沿用当前纪元基线。
+:::
+
+:::detail 纪元推进、回滚、Undo/Redo 与预览
 指令更新是**按时间顺序**追加在历史里的。一旦发生压缩，旧历史被摘要替换，如果继续把旧的更新通知放在历史里，既浪费 token 又会重复叙述。于是压缩与指令通过"纪元"衔接：
 
 ```text
@@ -259,9 +339,17 @@ Undo / Redo 在这个机制上分三个阶段（`session/revert.ts`、`projector
 ### 4.2 预览 `InstructionState.preview`
 
 手动压缩与上下文预览使用 `preview`：它读取当前源并与已存 `current_values` 做 diff，但**不提交**；返回的 `update` 文本是"如果现在提交会渲染出的更新"，用于预览展示。`SessionHistory.preview` 返回的 `initial` 用于手动压缩请求的指令基线：已有状态时取当前纪元的 `initial_values`（与正常请求一致），尚无状态（从未运行过指令同步的会话）时取刚观察到的当前值。未提交的 pending 更新只体现在 `instructionUpdate` 预览里；尚无 `instruction_state` 行时，`preview` 直接用刚观察到的值渲染 `initial` 且 `update` 为空。手动压缩完成时纪元推进会把 `current_values` 复制为新的 `initial_values`。
+:::
 
 ## 5. 伪代码：一条指令从文件到模型
 
+:::card 从文件到模型的路径
+- 文件修改后在下一次尝试前被读取，并与当前值对比。
+- 哈希变化时发布指令更新事件，投影为新值与一条系统消息。
+- 压缩完成后纪元推进，新基线取代旧的更新通知。
+:::
+
+:::detail 完整流程伪代码
 ```text
 AGENTS.md 修改
    │
@@ -290,9 +378,11 @@ Compaction.Ended → advanceEpoch(seq)
    ▼ (之后的历史读取)
 messageEntries 过滤 seq < epoch_start 的 instructions 通知；system[1] 渲染新基线
 ```
+:::
 
 ## 6. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | Source / make / combine / diff / render | `packages/core/src/instructions/index.ts` |
@@ -307,3 +397,4 @@ messageEntries 过滤 seq < epoch_start 的 instructions 通知；system[1] 渲�
 | 事件投影 | `packages/core/src/session/projector.ts` `InstructionsUpdated` / `Compaction.Ended` 分支 |
 | 更新消息投影 | `packages/core/src/session/message-updater.ts` L151–170 |
 | 契约 | `specs/v2/session.md`「Instructions Are Value Deltas」 |
+:::

@@ -11,6 +11,17 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Summarizing Compaction: Trigger, Summary, Shrinking, and Landing
 
+:::card Summarizing compaction
+- The default 2.x mechanism (when `compaction.type` is `"summary"` or unconfigured).
+- Has the model compress old conversation into a fixed-structure Markdown checkpoint.
+:::
+
+:::card Retention and landing
+- Keeps the recent `keep` tokens verbatim, referenced by `metadata.keepID` rather than copied and stored.
+- Writes the result as a completed `compaction` message that becomes the boundary for subsequent history reads.
+:::
+
+:::detail Scope and overview
 > Source: `packages/core/src/session/compaction.ts` (main body L286–1138), `session/compaction-background.ts`, `session/compaction-subagents.ts`, and `buildPrompt` / `SUMMARY_TEMPLATE` / `deliver` / `flattenAndDropOldest` in `session/compaction.ts`
 
 Summarizing compaction is the default compaction mechanism in 2.x (when the model's `compaction.type` is `"summary"` or unconfigured). It does three things:
@@ -18,9 +29,29 @@ Summarizing compaction is the default compaction mechanism in 2.x (when the mode
 1. Have the model compress old conversation into a **fixed-structure Markdown checkpoint** (Objective / Requirements / Decisions / Work State / Next Move / Relevant Files / Important Context);
 2. Keep **the recent `keep` tokens of verbatim text** beside the summary (`<recent-context>`), referenced via `metadata.keepID` rather than copied and stored;
 3. Write the result into history as a completed `compaction` message; from then on history reads start only from this message until the next compaction.
+:::
 
 ## 1. Settings and constants
 
+:::card Default settings
+- `auto: true`: auto-compaction switch; manual `/compact` is not subject to it.
+- `keep: 15_000`: recent conversation tokens kept verbatim beside the summary.
+- `background: true`: pre-write summaries near the threshold; unset `buffer` uses 15% / at least 16k.
+:::
+
+:::card Shrinking and window constants
+- `SHRINK_STEPS`: `0.85 / 0.7 / 0.5 / 0.35`, shrinking the retry target after each rejection.
+- Default reserve 15%, minimum `16_000`; unknown windows assume `200_000`.
+- Summary output tries for `32_000`; transcripts degrade through five levels.
+:::
+
+:::card Estimates and background summary
+- Transcript clips keep 1000 characters per side; images/PDFs estimate 1500/2000 tokens.
+- Background summary starts `60_000` tokens out; assumed cache lifetime 5 min with a 30k margin.
+- Held-summary tail share is at most 40%; precompute stops after 2 cumulative failures.
+:::
+
+:::detail Default settings and constants table
 ```ts
 // State defaults (overridable via config.compaction, see config/plugin/observers.ts)
 Settings = {
@@ -48,9 +79,35 @@ Settings = {
 | `CACHE_MARGIN` | `30_000` | Do not start a background summary when less than this remains before cache expiry |
 | `PRECOMPUTED_TAIL_SHARE` | `0.4` | Maximum share of the retained tail when swapping in a held summary |
 | `PRECOMPUTE_MAX_FAILURES` | `2` | After 2 cumulative failures, no new background summaries are started (the count carries over with the held summary entry until cleared by the next compaction) |
+:::
 
 ## 2. Trigger and master control `compact(trigger)`
 
+:::card Triggers and gating
+- `Trigger` has three forms: `auto`, `overflow`, `manual`.
+- With auto compact off, only manual can compact, not even `overflow`.
+- `auto` confirms `due()` once more before it actually runs.
+:::
+
+:::card Master control flow
+- Cancel the idle summary timer, then take and remove any held summary.
+- Select the summary model and budget; `overflow` starts at 85% of the rejected size.
+- Dispatch in order: held summary → native compaction → `summarize`.
+:::
+
+:::card Publishing and accounting
+- Non-manual compaction publishes `Started` before waiting for anything.
+- `publish` emits `Ended` / `Failed`, optionally with subagent and background lists.
+- Every model call records usage; failed compactions are billed too.
+:::
+
+:::card Event projection to messages
+- `started` projects to a running compaction message.
+- `ended` updates or appends a completed message and advances the instruction epoch.
+- `failed` only marks failure; history reads do not treat it as a boundary.
+:::
+
+:::detail Master control and event projection source
 ```ts
 type Trigger =
   | { reason: "auto";     context: Loaded; estimate?: Estimate }
@@ -150,9 +207,34 @@ publish(trigger, outcome):
 Then `projector.ts` calls `InstructionState.advanceEpoch(db, sessionID, event.durable.seq)` for the same event (see the instructions chapter). From the next history read onward, this completed row is the new boundary.
 
 `session.compaction.failed` → updates the running row to `status: "failed"` (or appends a failed row); history reads do not treat it as a boundary.
+:::
 
 ## 3. Prompt for the summary request
 
+:::card Summary template
+- Fixed structure: Objective, Requirements, Decisions, Work State, Next Move, Relevant Files, Important Context.
+- Work State splits into Completed / Active / Blocked; Relevant Files lists at most 15 items.
+:::
+
+:::card Summary rules
+- Use single-line hyphen bullets per section; no prose paragraphs or nested lists.
+- Keep exact file paths, symbols, commands, error strings, URLs and identifiers.
+- Carry over only unresolved user requests in the original wording; never mention summarization.
+:::
+
+:::card First-time vs update prompt
+- First time: summarize the conversation into a structured handoff summary.
+- Update: consolidate into one summary where newer history takes precedence over the old checkpoint.
+- Do not replay old wrapper tags; omit instructions and setup the model already receives.
+:::
+
+:::card Validation and NUDGE
+- The reply must contain at least one template heading line.
+- If it misses the template, append a `NUDGE` and retry once.
+- If still invalid, fail with template-mismatch or empty-summary errors.
+:::
+
+:::detail Prompt template, rules and validation
 ### 3.1 Summary template `SUMMARY_TEMPLATE`
 
 ```markdown
@@ -230,9 +312,35 @@ The previous response did not fill in the required summary template. Do not call
 ```
 
 If still unsatisfied, fail: `compaction.failed`, with message `"Compaction summary did not match the required template"` (reply text exists but the format is wrong) or `"Compaction produced no summary"` (empty reply).
+:::
 
 ## 4. `summarize`: split the retained suffix, prepare the request, deliver
 
+:::card `summarize` overview
+- Split the retained suffix to get `keepID`, then build the first or update prompt.
+- Non-idle background summaries keep no recent tail; idle ones may keep it.
+- `prepare` builds the request, then `deliver` performs shrinking delivery.
+:::
+
+:::card Retained suffix split
+- Skip textless messages and accumulate `Token.estimate + 1` from newest backwards.
+- A single message over `keep` is summarized along with the rest.
+- When all fits, keep only the latest task input; for one exchange, decide by the old summary.
+:::
+
+:::card Rolling compaction example
+- The summary request sends the whole conversation plus the prompt at the end, reusing the cached prefix.
+- New requests start with `<conversation-checkpoint>` as one user message.
+- The kept tail beside the summary is superseded by the new summary on the next roll.
+:::
+
+:::card Summary stream and output fitting
+- Aggregates `text-delta`; non-background runs publish `session.compaction.delta` to the UI.
+- On `finish`, record usage first, then branch on finish reason.
+- Before sending, `fitOutput` tightens `maxTokens` to preserve output room.
+:::
+
+:::detail summarize source and retained suffix splitting
 ```ts
 summarize(trigger, budget, keep, background?):
   context  = trigger.context
@@ -360,9 +468,29 @@ fitOutput(request, limit, size?):
                           outputLimit(limit, { measured: total(input), estimated: 0 }))))  // margin when no estimation error is left
   return maxTokens == request.maxTokens ? request : { ...request, maxTokens }
 ```
+:::
 
 ## 5. `deliver`: shrinking retry loop with feedback
 
+:::card deliver shrinking strategy
+- While not rejected, send unchanged as much as possible to reuse the prompt cache.
+- After rejection, shrink the target per `SHRINK_STEPS` and re-trim the transcript from scratch.
+- Size/media limits switch to text without consuming a rejection; other errors use the retry policy.
+:::
+
+:::card Five-level degraded transcript
+- Full → clip outputs → remove outputs and clip inputs → user text only → omit.
+- Degrade from the oldest exchange per level; the newest exchange is never fully omitted.
+- The transcript carries no tool definitions and is wrapped as one user message after `lead`.
+:::
+
+:::card Hook-supplied summary
+- The `session.compaction` hook can return `result` directly in its event.
+- `deliver` short-circuits to `fromHook` before entering the loop.
+- It records usage and returns the summary without calling the model.
+:::
+
+:::detail deliver shrinking loop and five-level degradation
 This is the most complex part of compaction and the one that best embodies engineering conservatism: **as long as the provider has not rejected, send unchanged as much as possible to reuse cache; once rejected, progressively degrade the transcript to plain text and shrink the target.**
 
 ```ts
@@ -510,9 +638,17 @@ fromHook(context, supplied, background?):
   spend(context.session.id, usage, background?.usage)
   return { text: supplied.summary, native: supplied.native, metadata: supplied.metadata }
 ```
+:::
 
 ## 6. Full flow pseudocode (compact version)
 
+:::card Flow at a glance
+- Before each Step: gate checks → swap in a held summary → native or summary compaction.
+- Three failure classes: media limit switches to text, overflow shrinks by ratio, others retry.
+- Publishing writes the completed message and advances the epoch; the next read starts there.
+:::
+
+:::detail Full flow pseudocode
 ```text
 Before each Step: compact({reason:"auto"})
    ├─ settings.auto?  due()?            ──no──▶ skip
@@ -539,9 +675,11 @@ publish → bus: session.compaction.ended { text, metadata{subagents?,background
    ▼
 Next history read: boundary at that message → <conversation-checkpoint>…</conversation-checkpoint>
 ```
+:::
 
 ## 7. Source index for this chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Settings / types / constants | `session/compaction.ts` L57–204 |
@@ -556,3 +694,4 @@ Next history read: boundary at that message → <conversation-checkpoint>…</co
 | Event structures | `packages/schema/src/session-event.ts` L613–662 |
 | Message projection | `session/message-updater.ts` `session.compaction.*` branches |
 | Subagent/background lists | `session/compaction-subagents.ts`, `session/compaction-background.ts` |
+:::

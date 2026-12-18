@@ -11,12 +11,45 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Prompt Cache Affinity Design and Provider Limit Adaptation
 
+:::card Core goal
+- Make each step's request prefix as byte-for-byte identical to the previous step as possible, hitting the provider's prompt cache.
+- Rewrite the prefix only when necessary and at minimal cost.
+:::
+
+:::detail Scope and source
 > Corresponding source: `session/context.ts` (instruction ordering comment), `session/compaction.ts`, `session/model-request.ts`, `session/affinity.ts`, `session/usage.ts`, `session/thinking-signature.ts`, `session/history.ts`, `plugin/provider/openai-context-caps.ts`, `plugin/provider/claude-context-caps.ts`, `plugin/optimize.ts`, `plugin/host.ts` (`session.model.request` and other hooks)
 
 Many details of OpenCode's context maintenance that look like "over-engineering" serve the same goal: **make the prefix of each step's request byte-for-byte identical to the previous step as much as possible, thereby hitting the provider's prompt cache; at the same time, rewrite the prefix only when necessary and at minimal cost.**
+:::
 
 ## 1. Prefix-Friendly Layout
 
+:::card Layout of the stable prefix
+- From top to bottom: base system, model identity, instruction baseline, tool definitions, and history messages.
+- The instruction baseline is ordered by "cross-session shareability", with `AgentInstructions` always last.
+:::
+
+:::card Instruction deltas
+- When an instruction source changes, the baseline is not modified; a `system` update message is appended at the tail.
+- Only when compaction lands (epoch advances) does the baseline update to the new values at once.
+:::
+
+:::card Compaction cache strategy
+- Summary requests reuse the previous step's cache, and background precompute summarizes only the prefix before the anchor.
+- Background summaries are not swapped in early; rolling compaction, media hysteresis and overflow shrink steps all preserve the prefix.
+:::
+
+:::card Session affinity and cache TTL
+- The affinity key is the parent session / fork source / own session ID, sent via HTTP headers and the `affinity` field.
+- Cache TTL is inferred from provider usage and used for idle summary start time and cache margin checks.
+:::
+
+:::card Model-specific state replay
+- Only the same model and credential replay `native` metadata; after an empty-signature rejection the route enables `requireSignature`.
+- `toLLMMessages` drops partial output so retries never carry content the provider cannot accept.
+:::
+
+:::detail Prefix layout, instruction ordering, and cache strategy
 A request's stable prefix is arranged from top to bottom as:
 
 ```text
@@ -91,9 +124,36 @@ Cache hits rely on "the provider being able to recognize this is the same conver
 - `ThinkingSignature` learns "signature required" at the route level (provider/model/baseURL): once rejected for an empty signature, all sessions on that route enable `requireSignature` thereafter, avoiding repeated failures;
 - On model switch, the `model-switched` message produces only an `effort` change notice (reasoning-level switch within the same model and provider), not fabricating other content;
 - `toLLMMessages` drops in-progress/failed partial output (`cut` rule), ensuring retries and subsequent requests do not carry half-baked content the provider cannot accept.
+:::
 
 ## 2. Provider Limit Adaptation
 
+:::card Model limit field
+- The effective input window is decided by `input` and `context`: `inputWindow = min(input, context)`.
+- `outputLimit` fits output by input size; provider plugins can rewrite catalog values.
+:::
+
+:::card OpenAI context caps
+- ChatGPT plans default to 272k, 500k from `gpt-6.1`, and `astra` stays at 272k.
+- When not signed in, pay-as-you-go GPT models are capped at the price-tier jump point.
+:::
+
+:::card Claude context caps
+- For Claude models with `inputWindow > 432_000`, `limit.context` is set to 432_000.
+- The default 15% reserve gives 432k × 0.85 = 367.2k, aligning with the vendor's compaction point.
+:::
+
+:::card Model-customized prompts
+- `OptimizePlugin` rewrites `system[0]` by model id / family / name.
+- Merge modes are `override`, `append`, `after-first-line`; an agent's own system is skipped.
+:::
+
+:::card Request transport and timeout
+- With `model.transport = "websocket"`, the main request and native compaction can use a stateful WebSocket.
+- Idle timeout is 30 minutes; both http and ws hook families are provided, and `session.model.request` can rewrite `baseURL` and `headers`.
+:::
+
+:::detail Provider limit adaptation in detail
 ### 2.1 Model `limit` Field
 
 ```ts
@@ -148,9 +208,20 @@ hook(event):
 - Idle timeout `SessionModelTransport.IDLE_TIMEOUT_MS = 30 minutes` (or the model's `chunkTimeout`);
 - Both ws and HTTP hook families (`session.http.request/response`, `session.experimental.ws.handshake/send/receive`) are provided, and the actual route decides which channel is used;
 - The `session.model.request` hook can rewrite the final request's `baseURL` and `headers` (`model-request.ts` L561–574).
+:::
 
 ## 3. When the Cache (Deliberately) Invalidates
 
+:::card Does not rewrite the prefix
+- Instruction source changes, new user messages / tool results, output length continuation and tool output truncation never rewrite the prefix.
+:::
+
+:::card Deliberate invalidation
+- Media trimming, regular automatic compaction landing, idle summary swap-in on cold recovery, overflow compaction, model switches and instruction epoch advance.
+- The idle summary swaps in only after the cache has expired, so the loss is zero.
+:::
+
+:::detail Cache invalidation event table
 | Event | Rewrites prefix? | Avoidable? |
 | --- | --- | --- |
 | Instruction source changes | No (only a system update appended at the tail) | — |
@@ -163,9 +234,11 @@ hook(event):
 | Instruction epoch advances (compaction ends) | The baseline becomes the current value, but history has already been rewritten by compaction | Occurs in the same compaction |
 | Output length continuation | No | — |
 | Tool output uniformly truncated | Truncation is the fixed content when the tool result is stored; unchanged afterwards | — |
+:::
 
 ## 4. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | Instruction ordering and design comment | `session/context.ts` L251–272 |
@@ -178,3 +251,4 @@ hook(event):
 | Claude caps | `plugin/provider/claude-context-caps.ts` |
 | Model prompt optimization | `plugin/optimize.ts`, `plugin/system-prompt/*.txt` |
 | WebSocket transport | `session/model-transport.ts` |
+:::

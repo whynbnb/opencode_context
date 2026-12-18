@@ -11,10 +11,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Request Anatomy: How System, Tools, and Messages Are Assembled
 
+:::detail Scope and source
 > Corresponding source: `packages/core/src/session/context.ts`, `session/model-request.ts`, `session/runner/to-llm-message.ts`, `session/system-prompt.ts`, `session/runner/prompt/system.txt`, `codemode/*`
+:::
 
 ## 1. Two-Stage Assembly: `select` and `load`
 
+:::card Two-stage assembly
+- `select` (Location-level, cheaper) pins the agent, instruction sources and tool snapshot.
+- `load` (more expensive) resolves the model and reads history plus the instruction baseline in one transaction.
+- Auxiliary operations such as title generation and usage preview only resolve the capabilities they need.
+:::
+
+:::card Model and title selection
+- The primary model tries `session.model`, the agent model, the last used model, then the resolver fallback.
+- An explicitly set but unavailable model errors out instead of falling through to later candidates.
+- Title generation avoids persistent reasoning and prefers lower tiers or the small model.
+:::
+
+:::card Stable attachment paths
+- With `media_blob` enabled, pasted attachments get stable read-only paths.
+- The same history maps to the same paths each step, so the runner, compaction and generate share cacheable prefixes.
+:::
+
+:::detail Full select and load flow
 `SessionContext` splits "what a request needs" into two stages, so that "auxiliary operations" (title generation, context usage preview, manual compaction preview, etc.) only resolve the capabilities they need without fully loading history:
 
 ```ts
@@ -74,9 +94,28 @@ Additional details:
 - **Model candidates**: `SessionRunnerModel.select` tries in order `session.model`, the agent's `model`, the model used by the last run (`store.lastModel`), and finally the resolver's fallback. If `session.model` is explicitly set but the model is not in the catalog (for example, a provider with `experimental.identity` is not yet logged in), it tries to obtain an identity token; on failure it throws an authorization error (`Integration.AuthorizationError`), otherwise it throws `ModelUnavailableError`, and does not fall through to later candidates.
 - The model selection for **title generation** (`selectTitle`) deliberately avoids persistent reasoning: if the session uses the `persistent` variant it degrades to the normal variant; it prefers the `title` agent's model, the provider's small model, or a lower reasoning tier (`none`/`minimal`/`low`, and `low` is used only when it ranks below the current choice).
 - **`attachmentPaths`**, when `media_blob` is enabled and BlobStore supports it, gives each pasted attachment a stable read-only path; since the same history yields the same path mapping on every step, the runner, compaction requests, and generate share the same cacheable prefix.
+:::
 
 ## 2. System Prompt
 
+:::card Two system parts
+- The first part is the agent's own `system`, otherwise rendered by the base harness template.
+- The second part is the instruction baseline joined in a fixed order.
+- The base prompt depends only on the set of tool names, so its bytes stay stable for caching.
+:::
+
+:::card Tool guidance and model specialisation
+- `shell`, `write`, `edit` and `question` inject guidance for the current tool set.
+- With Code Mode and the `execute` tool, the parallel tool-call line is replaced.
+- `session.context` hooks specialise per model and insert the model identity part.
+:::
+
+:::card Instruction baseline
+- Rendered from `instruction_state.initial_values`, with sources concatenated in a fixed order.
+- Stable until compaction (epoch advance); runtime changes are appended as update messages.
+:::
+
+:::detail System prompt and instruction baseline
 ### 2.1 Base Harness Prompt
 
 `SessionModelRequest.baseTranscript` constructs two `SystemPart`s:
@@ -109,9 +148,23 @@ The above is only the raw pair of parts produced by `baseTranscript`. When `Sess
 `Instructions.join(initial)` renders each source in `instruction_state.initial_values` in the order used at `select` time and joins them with `\n\n`. Rendering rules (`Instructions.renderInitial`): a source is output only if it exists and has a value; sources whose `initial` renderer returns `undefined` are skipped. Each source's value is canonical JSON, content-addressed and stored in `instruction_blob`.
 
 This part appears at the start of every step and **stays stable until a compaction (epoch advance)**; sources that change during a run do not modify this baseline, but are appended to history as "instruction update" system messages (see the "Instruction System" chapter).
+:::
 
 ## 3. Tool Snapshot
 
+:::card Factors affecting the snapshot
+- Permission policy and model capabilities trim the tool set.
+- Code Mode decides whether raw tools or only `execute` are exposed.
+- Subagent depth, MCP state and the local `opencode://` API also matter.
+:::
+
+:::card Hooks and tool definitions
+- Definitions are deep-copied for `session.*` hooks to rename or alter schemas.
+- Hook-returned definitions map back to real tools by object identity, then by name.
+- Invented definitions are discarded; provider definitions come from the hooked Map.
+:::
+
+:::detail Tool snapshot and hook details
 `select` generates a `Tool.Snapshot` (containing `definitions` and `execute`) via `Tool.registry.snapshot(policy, options)`. Factors affecting the snapshot:
 
 1. **Permission policy**: agent permissions + session-level permissions;
@@ -126,9 +179,17 @@ During request preparation, `SessionModelRequest.prepare` also:
 - deep-copies definitions before handing them to hooks (`session.context` / `session.compaction` / `session.generate` / `session.title`), so hooks can rename by key or alter the schema;
 - maps hook-returned definitions back to real tools by object identity (then by name); definitions "invented out of thin air" by hooks are discarded;
 - tool definitions sent to the provider all come from this `hooked` Map.
+:::
 
 ## 4. Message List
 
+:::card Per-message conversion
+- `baseTranscript` calls `toLLMMessages` one by one to keep each message's `metadata`.
+- If the converted id is unchanged, original metadata is carried back for hooks only.
+- `metadataKey` uses the model API or provider to attach native metadata.
+:::
+
+:::detail Per-message conversion details
 `baseTranscript` passes `loaded.messages` one by one to `toLLMMessages` (converting individually so message `metadata` is preserved for hooks to read):
 
 ```ts
@@ -143,9 +204,29 @@ messages = input.messages.flatMap(message =>
 `metadataKey` is `model.api.metadataKey ?? model.provider`, used to attach persisted `native` metadata (Gemini thought signature, OpenAI encrypted reasoning, etc.) back to the corresponding provider field.
 
 See the "Message Projection and History Boundary" chapter for the full message conversion rules.
+:::
 
 ## 5. Request Preparation and Output Budget
 
+:::card Shared prepare pipeline
+- Primary, compaction, generate and title share `SessionModelRequest.prepare`.
+- It runs the shape hook, rebuilds the request, replaces Code Mode lines and splits options.
+- The chain then degrades media, trims to budget, runs model hooks and adds HTTP/WS interceptors.
+:::
+
+:::card Output limit fitting
+- `maxTokens` is bounded by the catalog output limit and dynamic remaining room.
+- Input estimates use measured plus a 15% safety factor and a 1% window headroom.
+- Compaction requests use zero headroom and have their own 16k reserve.
+:::
+
+:::card Session affinity headers
+- `affinity` lets subagents or forks share the parent/source cache route.
+- Headers carry session, parent, project and client identifiers.
+- `cache.ttl` comes from the model config and is omitted when unset.
+:::
+
+:::detail Prepare pipeline, output limit and affinity
 `SessionModelRequest.prepare(kind, input, shape)` is the shared preparation pipeline for primary requests, compaction, generate, and title. The step order is as follows:
 
 ```text
@@ -204,9 +285,17 @@ affinity = session.parentID ?? session.fork?.sessionID ?? session.id   // see se
 ```
 
 `affinity` makes **subagents share the parent session's cache routing and forks share the source session's routing**. The `affinity` field of `ai.request` takes the last 64 characters only when it has the form `ses_<64 hex>`; `cache.ttl` comes from the model config (not passed when unconfigured).
+:::
 
 ## 6. Assembly Sequence Diagram
 
+:::card Assembly main line
+- `prepareContext` runs `select`, then `InstructionState.prepare` commits instruction deltas.
+- `load` resolves the model and reads history plus the initial baseline.
+- `runStep` estimates, runs auto compaction and precompute, builds the transcript and attempts.
+:::
+
+:::detail Assembly sequence
 ```text
 prepareContext(sessionID)
    │
@@ -233,9 +322,11 @@ runStep:
    prepared   = SessionModelRequest.primary({ system, messages, inputTokens: estimate, webSocket: "session" })
    SessionStep.attempt(prepared)
 ```
+:::
 
 ## 7. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | `select` / `load` / instruction ordering | `packages/core/src/session/context.ts` L185–299 |
@@ -245,3 +336,4 @@ runStep:
 | `prepare` pipeline | `packages/core/src/session/model-request.ts` L464–669 |
 | Model resolution and title model | `packages/core/src/session/runner/model.ts`, `session/context.ts` `selectTitle` |
 | Session affinity | `packages/core/src/session/affinity.ts` |
+:::

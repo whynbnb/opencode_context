@@ -12,10 +12,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Execution Lifecycle: Drain, Step, and Recovery Branches
 
+:::detail Scope and source
 > Corresponding source: `packages/core/src/session/runner/llm.ts`, `runner/step.ts`, `runner/retry.ts`, `runner/index.ts`, `session/session.ts`, `session/inbox.ts`
+:::
 
 ## 1. From Input to a Single Model Call
 
+:::card From input to execution
+- User input first projects as a durable event into the Inbox, then wakes the executor.
+- The executor coalesces wakeups and serializes the same session.
+- `drain` is the Turn boundary loop, advancing until `Ready` or completion.
+:::
+
+:::card Startup cleanup
+- `drain` first settles leftover running compactions as failed.
+- It settles leftover streaming or running tools as aborted.
+:::
+
+:::card Boundary loop advanceToStep
+- Handles manual compaction and move control items, and triggers the idle hook when needed.
+- Before promoting new input it tries to swap in a ready idle summary.
+- Each step re-prepares context and commits instruction deltas.
+:::
+
+:::detail Full flow from enqueue to model call
 ```text
 Session.prompt(...) ──▶ session.inbox.enqueued (durable event)
                            │ projection inserts a session_inbox row (not yet in model-visible history)
@@ -102,9 +122,23 @@ advanceToStep():
 `loadContext` additionally handles one detail of the Code Mode REPL: if `replModeKey` exists, `CodeModeRepl.needsEmptyNotice(messages)` is true, and `repl.isEmpty(db, sessionID, replModeKey)` holds (there are no bindings in the current REPL and the notice is not a duplicate), it first writes a synthetic `EMPTY_NOTICE` and then reloads history, ensuring the model knows the REPL bindings are lost.
 
 `prepareContext` runs `InstructionState.prepare` on every step (reads all instruction sources and hash-diffs them against current values, committing deltas). Initially it only establishes the baseline without producing update messages; if the initial sync is blocked by an "unavailable source" (`Instructions.InitializationBlocked`), delivered input is kept pending.
+:::
 
 ## 2. `runStep`: The Logical Step Loop
 
+:::card Per-round Step flow
+- Re-prepare context and try auto compaction; if it completes, reread history.
+- After compaction give the experimental hook a chance to write context, then start background precompute.
+- Build the transcript and primary request, then perform one physical attempt.
+:::
+
+:::card Outcome dispatch
+- On completion continue to the next step or return to the idle boundary.
+- Retries do not consume the step quota or redeliver user input.
+- Overlong output inserts a continuation hint; overflow compaction happens at most once per step.
+:::
+
+:::detail runStep main loop and outcome dispatch
 A logical Step is driven by an outer `while (true)`; each iteration re-prepares context, checks compaction, assembles the request, and performs one physical attempt:
 
 ```ts
@@ -211,9 +245,34 @@ runStep(first, stepNumber, interruption, stopReason):
 ```
 
 > Note: on the normal path, `compaction.precompute` is called **every round** with the current `loaded` and `estimate` (internally it decides based on thresholds and cache conditions whether to actually start a background job), not only at the end; the final call with `{ idle }` additionally manages the "idle summary timer".
+:::
 
 ## 3. Physical Attempt `SessionStep.attempt`
 
+:::card Streaming and tool execution
+- Capture a git snapshot in the background without blocking the request.
+- Stream events publish as durable events; local tools run concurrently and truncate output.
+- Wait until the stream really ends so the next request can reuse the cache.
+:::
+
+:::card Recoverable failures
+- Before output starts, recover via the `MediaLimit`, `ContextOverflow` or `InvalidReasoning` branches.
+- Generic retry does at most 10 tries, using the longer backoff or provider delay.
+- Certificate failures are not retried; plugins can alter decisions via `session.retry`.
+:::
+
+:::card Termination conditions
+- An agent can configure a step limit; the last step appends an assistant-role hint.
+- A successful `endsTurnTool` call can end the turn directly.
+- Completion checks whether local tool results still need delivery on the next step.
+:::
+
+:::card Stale state cleanup
+- Every `drain` settles interrupted compactions as failed.
+- It settles leftover running tools as aborted and ends their assistants.
+:::
+
+:::detail attempt stream handling, error classification and recovery branches
 ```text
 attempt(input):
   pendingStartSnapshot = capture git snapshot in background (does not block sending the request)
@@ -287,9 +346,17 @@ At the start of every `drain`:
 
 - `settleStaleCompactions`: compactions still `running` (whose finalizer did not run when the process died) publish `Compaction.Failed` with error `{ type: "compaction.interrupted" }`, settled in reverse chronological order.
 - `settleStaleToolCalls`: for tools still `streaming` or `running` in an unfinished assistant, publish `Tool.Failed(aborted)` (carrying the original `assistantMessageID`, tool name, subagent sessionID, etc.), and end that assistant. This way "event projection" never leaves tools that run forever.
+:::
 
 ## 4. Sequence Overview
 
+:::card Execution main line
+- After wakeup, `drain` cleans stale state and enters the boundary loop.
+- `advanceToStep` handles control items, idle, or the ready step.
+- `runStep` loops through compaction, precompute, request and outcome until done.
+:::
+
+:::detail Sequence overview diagram
 ```text
 Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(compact) ─▶ compact(manual) ─  ┐
                                                    ├─ Control(move)    ─▶ Moved             │
@@ -306,9 +373,35 @@ Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(c
                                                 ├─ OutputLimit ─▶ synthetic continuation    │
                                                 └─ Completed ─▶ precompute(idle) ─          ┘
 ```
+:::
 
 ## 5. Subagent Context
 
+:::card Independent child session
+- A subagent is a separate Session whose `parentID` points to the parent session.
+- Parent history never enters the child, and the child's full transcript never flows back.
+- The parent only receives one very small synthetic report.
+:::
+
+:::card Dispatch and isolation
+- The `subagent` tool is exposed only to allowed non-primary agents and is depth-limited.
+- The child inherits location, project and permissions but starts with empty, independently assembled history.
+- The child does no idle compaction, but can still do auto, manual or overflow compaction.
+:::
+
+:::card Reporting results
+- When the subagent goes idle, its last assistant text becomes a synthetic message to the parent.
+- The synthetic message contains only result text and still-running background items, no history or tool calls.
+- The parent can call `subagent` again with the same `sessionID` to continue.
+:::
+
+:::card Subagent list after compaction
+- With `compaction_jobs` on, a `<subagents>` block is generated.
+- It lists running child sessions plus the most recent idle ones, at most 20 total.
+- Each line has session ID, agent, state and title for assigning more work.
+:::
+
+:::detail Subagent isolation, dispatch and reporting
 A subagent is not a loop inside the parent session, but a **separate child Session** (`parentID` points to the parent session): the parent session's history does not enter the child session, the child session's full transcript does not flow back to the parent either, and the parent only receives one very small synthetic report.
 
 ### 5.1 Dispatch: The `subagent` Tool
@@ -365,9 +458,11 @@ subagent finishes a turn and goes idle:
 ### 5.3 The `<subagents>` List After Parent Session Compaction
 
 When the `compaction_jobs` flag is on, when the parent session's compaction lands, `SessionCompactionSubagents.collect` generates a `<subagents>` block (see chapter 9): it lists the parent session's direct non-archived child sessions — all running ones (with outstanding work or `time.busy > time.idle`) are listed, plus up to 10 most recently idle ones, at most 20 in total; automation and Code Mode `agent()` child sessions are excluded (unless currently tracked as `subagent`). Each line is `- <sessionID> (<agent>, <running|idle>): <title>`, so after compaction the parent session still knows subagent IDs and statuses and can keep assigning work.
+:::
 
 ## 6. Chapter Source Index
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L91–306 |
@@ -380,3 +475,4 @@ When the `compaction_jobs` flag is on, when the parent session's compaction land
 | Subagent tool / depth / background Job / reporting back | `tool/plugin/subagent.ts`, `session/subagent-depth.ts`, `session/subagent-job.ts`, `session/subagent-completion.ts` |
 | Subagent list in parent session compaction | `session/compaction-subagents.ts` |
 | Contract description | `specs/v2/session.md` "One Step May Have Several Physical Attempts" "Retry Is Narrow And Observable" |
+:::

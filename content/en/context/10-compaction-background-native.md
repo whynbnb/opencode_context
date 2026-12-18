@@ -11,10 +11,57 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Background Precompute, Idle Compaction, and Native Compaction
 
+:::card Three compaction paths
+- **Background precompute**: writes and "holds" the summary in the background near the threshold, swapping it in directly when due without blocking the main flow.
+- **Idle compaction**: generates a summary before the cache expires, then swaps it in when the user returns to a cold session.
+- **Native compaction**: hands the replacement window to the provider's own context management capability; only the original model and credential can replay it.
+:::
+
+:::detail Scope and source
 > Corresponding source: `packages/core/src/session/compaction.ts` L94–108, L338–380, L425–594, L713–765, L1140–1170, L1300–1316; `session/history.ts`; `packages/ai/src/text.ts`, `packages/ai/src/route/client.ts`; `packages/schema/src/config/flag.ts`
+:::
 
 ## 1. Background Summary Precompute (`precompute`)
 
+:::card Core idea
+- Writing the summary only after reaching the threshold takes 30–60 seconds, during which the session can only wait idle.
+- 2.x writes and holds the summary in the background when **approaching** the threshold, swapping it in directly when it actually becomes due.
+- Generation does not block the main flow, and the summary request hits the just-written prompt cache, so the incremental cost is mainly the summary output.
+:::
+
+:::card Trigger timing
+- `runStep` calls `precompute` (with `estimate`) every round after the compaction check passes.
+- It is called once more when the session is about to go idle, carrying the response's cache information.
+- It starts when less than `PRECOMPUTE_LEAD`(60k) from `ceiling`; in small windows the lead is capped at half of this cycle's available space.
+:::
+
+:::card Summary scope and keepID
+- The background summary takes only the prefix before the anchor (`slice(0, anchorIndex)`), hitting the cache.
+- `keepID = anchor.id`; on swap-in the anchor and later messages become exactly the `<recent-context>` kept alongside the summary.
+- Non-idle summaries get `metadata.keepID` filled by `usePrecomputed`; idle summaries keep `split.keepID` themselves.
+- The held summary is not swapped in immediately, or rewriting the prefix would invalidate the cache for every later step.
+:::
+
+:::card Pre-start validation
+- If a valid, fresh-enough summary already exists, only update the idle window without recomputing.
+- After a model switch, wait until the new model has produced at least one response; the anchor's model must exactly match the current one.
+- Do not start when less than `CACHE_MARGIN`(30s) remains until cache expiry, to avoid rewriting the prefix alongside the next request.
+- Give up when the held summary already covers the same anchor or the failure count reached the limit.
+:::
+
+:::card Swap-in and discard
+- `heldIndex` checks that the first message is unchanged and the anchor is found by `keepID`.
+- Discard directly on native sessions, changed history, or a tail over 40% of the budget; fall back to `summarize` or `compactNatively`.
+- If the background summary is unfinished, `Fiber.await` waits for the remainder.
+- After failures reach `PRECOMPUTE_MAX_FAILURES = 2`, no new background summary starts for the same history until the next actual compaction.
+:::
+
+:::card Swap-in decision chain when due
+- When auto-compaction is due, take the held summary and check native, `heldIndex`, tail length and the fiber result in order.
+- On success it is published with `metadata.keepID = anchor.id`; any failure falls back to re-summarizing or native compaction.
+:::
+
+:::detail Trigger, background task, swap-in, and failure handling
 The pain point of automatic compaction is this: summaries only start being written when the threshold is reached, and summary generation takes 30–60 seconds, during which the session can only wait idle. The 2.x solution is to write the summary in the background and "hold" it when **approaching** the threshold, then swap it in directly when it actually becomes due; the generation process does not block the main flow, and the summary request can hit the prompt cache just written.
 
 ### 1.1 Trigger
@@ -177,9 +224,42 @@ compact({reason:"auto"})
         ├─ await fiber fails → return undefined → summarize
         └─ success → Result{ text, metadata: { keepID: anchor.id, ... } } → publish
 ```
+:::
 
 ## 2. Idle Compaction (`idle_compaction`)
 
+:::card Eligibility
+- Requires `auto` and `background` enabled; not a subagent session; not native compaction.
+- The latest assistant anchor must carry measurable `tokens` and match the current model.
+- Input must be at least 200k tokens; requires the opt-in flag `idle_compaction` (disabled in all environments by default).
+- Does not trigger while background jobs are outstanding.
+:::
+
+:::card Idle window
+- Cache TTL comes from the response TTL or model cache config; with no signal, assume 1 hour.
+- TTL under 30 minutes does not schedule an idle summary.
+- Triggers at 90% of the TTL, about 10% before cache expiry.
+:::
+
+:::card Timed trigger
+- `prepareIdle` sleeps until `window.start`, then reloads the session and history from the store.
+- Verifies the session is not archived, location/model are unchanged, and the anchor is still `window.id`.
+- Calls `startSummary` with `idle=true`, retaining `split.keepID`.
+:::
+
+:::card Cold-start recovery
+- When the user returns, `drain` calls `compaction.resume` before promoting new input.
+- Swaps in only when an idle window exists, cache expiry has passed, and the summary is ready.
+- Re-validates the anchor; on success publishes Started + Ended uninterruptibly and cleans up spent.
+:::
+
+:::card Design intent
+- A summary generated during idle (cache already cold) does not immediately replace history.
+- Only when the user returns and the cache has long expired is it quietly swapped in before the first input enters history.
+- This neither breaks the cache nor prevents the new request from starting on compacted history; failure falls back to regular auto/manual compaction.
+:::
+
+:::detail Eligibility, window, timed trigger, and cold-start recovery
 ### 2.1 Eligibility `idleAnchor`
 
 ```ts
@@ -255,9 +335,42 @@ resume(sessionID, load):
 ```
 
 Design intent: a summary generated during idle time (when the cache is already cold) does **not** immediately replace history; only when the user returns and the cache has long expired is it quietly swapped in before the first input enters history, so it neither breaks the cache (already cold) nor lets the new request start running on compacted history. If swap-in fails, the caller calls `recordStep` and delivers the input as usual, handled by regular automatic/manual compaction.
+:::
 
 ## 3. Native Compaction
 
+:::card Native compaction config
+- When the model config is `compaction: { type: "native" }` (`Provider.Compaction` union: `summary` | `native`), compaction is delegated to the provider's context management.
+- Locally no summary text is generated; instead the provider-returned **replacement window** is saved.
+- The replacement window consists of replacement messages plus an optional encrypted checkpoint item.
+:::
+
+:::card Execution flow
+- Fails with `NOTHING_TO_COMPACT` when there is no serializable message.
+- `prepare` passes `webSocket: "session"` and still goes through the compaction hook and output limit calculation.
+- Reuses the same size-shrink and retry loop as summary via `deliver`.
+:::
+
+:::card Two protocol mechanisms
+- `trigger`: appends a compaction trigger at the end of the conversation, gets back a checkpoint item, then supplements the latest user messages within the keep budget.
+- `endpoint`: submits the current window to the provider's context management endpoint and gets back the replaced window.
+- Later requests replay the `native.messages` replacement window as a whole; if neither is supported it fails with `provider.unsupported-operation`.
+:::
+
+:::card Replayability constraints
+- Native checkpoints are bound to model/account and are not portable across models.
+- Under non-`"latest"` boundaries, `latestCompaction` accepts only local summaries or native rows matching the model.
+- `replayable` checks `sameCredential` and `NativeWindow` decoding; on failure it reads recursively from an earlier boundary.
+- The `"local"` boundary ignores native windows; the old field `providerContext` is upgraded to `native` on read.
+:::
+
+:::card Path switching for native sessions
+- `precompute` and `idleAnchor` bail out of the summary path for native models.
+- `usePrecomputed` bails out based on the `native` boolean passed by the caller.
+- `Compaction.Ended` carries `model` and `credentialID`; with a native window it writes them from `trigger`.
+:::
+
+:::detail `compactNatively`, protocol shapes, and native window constraints
 When the model config is `compaction: { type: "native" }` (`Provider.Compaction` union: `summary` | `native`, see `packages/schema/src/provider.ts`), compaction is delegated to the provider's own context management capability; locally no summary text is generated, instead the **replacement window** returned by the provider is saved (replacement messages + optional encrypted checkpoint item).
 
 ### 3.1 `compactNatively`
@@ -336,9 +449,29 @@ Native checkpoints are non-portable state bound to the model/account, therefore:
 - The `"local"` boundary (currently only used when `compactNatively`'s trigger mechanism reads history) **always ignores native windows**, yielding the raw message sequence; the context usage module does not use `"local"`; it filters boundaries itself and still recognizes native windows for the same model that decode successfully;
 - After a session switches to native compaction, `precompute` and `idleAnchor` directly check `context.model.compaction?.type === "native"` and give up the summary path, while `usePrecomputed` gives up based on the `native` boolean passed by the caller;
 - The `Compaction.Ended` event carries `model` and `credentialID`; on successful compaction, `compact` calls `publish` deliberately passing `result.native === undefined ? selected : trigger` (uses `trigger` when there is a native window), and `publish` writes `ref` and `credentialID` from `trigger.context.model` — because if the window supplied by a hook was not generated by the compaction agent's model, it belongs to the session model (code comment: a window a hook supplied for a summary was not written by the compaction agent's model, so it belongs to the session's model).
+:::
 
 ## 4. Comparison of the Three Compaction Paths
 
+:::card Trigger and model
+- Summary-style (foreground/background) is triggered by per-step `auto`, overflow `overflow`, and manual; the model is the compaction agent or the session model.
+- Idle summary additionally needs the `idle_compaction` flag, ≥200k input, and cache TTL ≥30m.
+- Native compaction uses `auto`/`overflow`/`manual`, performed by the session model via provider capability.
+:::
+
+:::card Artifact and portability
+- Summary-style produces `summary` text, `metadata.keepID`, and the subagent/background list.
+- Idle summary is the same plus an idle window; native produces the `native.messages` replacement window (possibly with an encrypted item).
+- Summaries are portable across models (plain text); native windows are not portable.
+:::
+
+:::card Boundary, precompute, and shrink
+- Summary-style is recognized by all Boundaries; native only when the model matches and decodes, with `"latest"` recognizing all and `"local"` none.
+- Summary-style supports precompute (near threshold or idle timer); idle summary swaps in on cold recovery; native does not support precompute.
+- All three shrink via `deliver` + `flattenAndDropOldest` five-level transcript.
+:::
+
+:::detail Full comparison table of the three paths
 | Dimension | Summary-style (foreground/background) | Idle summary | Native compaction |
 | --- | --- | --- | --- |
 | Trigger | per-step `auto`, overflow `overflow`, manual | `idle_compaction` flag + ≥200k input + cache TTL ≥30m | same as left (`auto`/`overflow`/`manual`) |
@@ -348,9 +481,11 @@ Native checkpoints are non-portable state bound to the model/account, therefore:
 | Cross-model portability | yes (plain text) | yes | no |
 | Precompute | supported (near threshold or idle timer) | timer-triggered, swapped in on cold recovery | not supported |
 | Size shrink | `deliver` + `flattenAndDropOldest` five-level transcript | same as left | same as left (without a keep tail, the history window is `prepared.request`) |
+:::
 
 ## 5. Source Index for This Chapter
 
+:::detail Source locations
 | Content | Location |
 | --- | --- |
 | `precompute` / `idleWindow` / `prepareIdle` / `startSummary` | `session/compaction.ts` L425–556 |
@@ -364,3 +499,4 @@ Native checkpoints are non-portable state bound to the model/account, therefore:
 | `canCompact` / `compact` | `packages/ai/src/text.ts`, `packages/ai/src/route/client.ts` |
 | Lazy deletion flags | `packages/schema/src/config/flag.ts` (`idle_compaction`, `compaction_jobs`) |
 | `resume` call site | `session/runner/llm.ts` L219–253 |
+:::

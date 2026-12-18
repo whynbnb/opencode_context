@@ -12,12 +12,32 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Provider and Model Resolution: Catalog, Credentials, and Variants
 
+:::detail Scope and source
 > Corresponding source: `packages/schema/src/{provider,model,credential}.ts`, `core/provider.ts`, `core/model.ts`, `core/model-resolver.ts`, `core/models-dev.ts`, `core/credential.ts`, `core/integration.ts`, `core/variant.ts`, `plugin/models-dev.ts`, `plugin/provider.ts`, `plugin/provider/{openai-context-caps,claude-context-caps}.ts`, `config/plugin/provider.ts`
 
 At the session layer, a model is represented only by a `Model.Ref` (`providerID/modelID#variant`). Turning it into an object that can send requests goes through three layers: the **Provider catalog** (which providers exist and which package they use to connect), the **Model catalog** (capabilities, context window, pricing, variants), and **credentials/identity** (which key or token is used for authentication). For how `providers`, `model`, and `identities` are configured, with gateway examples, see [Configuration Cookbook](open:config-02-examples).
+:::
 
 ## 1. Provider: A Loadable Provider Package
 
+:::card Provider definition
+- A Provider corresponds to a loadable package with `package`, `activation`, `integrationID`, and related fields.
+- `settings` are read; all other fields act as request overrides.
+:::
+
+:::card Package loading and built-in plugins
+- `package` supports built-in entries, `file://`, installed packages, or any npm package, auto-installing when missing.
+- About 37 built-in provider plugins each register sign-in methods, model catalogs, and dedicated transforms.
+- Context limits can be rewritten by sign-in method and model family.
+:::
+
+:::card Request settings and timeouts
+- Common `Provider.Settings` cover timeouts, compaction, cache, transport, encoding, and TLS.
+- Remaining keys pass through to the provider package unchanged (such as `baseURL`, `apiKey`, `region`).
+- Response header timeout defaults to 300s (600s for gemini/deepseek families), chunk timeout 900s.
+:::
+
+:::detail Provider type definition and full notes
 ```ts
 type Provider.Info = {
   id: Provider.ID                 // opencode / anthropic / openai / google / …
@@ -35,9 +55,32 @@ type Provider.Info = {
 - **Provider package loading** (`Provider.loadPackage`): `package` can be a built-in `@opencode/ai/providers/*` entry, a `file://` module, an installed package, or any npm package; if not found, it calls `npm.add(root)` to auto-install and then loads via `resolveModule`. The package exports `model(modelID, settings)`, returning an `@opencode/ai` `LanguageModel` (image/video and other media models go through the media subpath of the same entry).
 - **Built-in provider plugins** (`plugin/provider.ts`, about 37): `OpencodePlugin`, `OpenAIPlugin`, `ChatGPTPlugin`, `Anthropic`-related, `GoogleVertexPlugin`, `AmazonBedrockPlugin`, `AzurePlugin`, `GithubCopilotPlugin`, `OpenRouterPlugin`, `OllamaPlugin`, `LMStudioPlugin`, `BifrostPlugin`, `PortkeyPlugin`, `ModalPlugin`, etc., each registering providers, integration methods (key / env / oauth / command), model catalogs, and dedicated transforms; for example `openai-context-caps` and `claude-context-caps` rewrite context limits by sign-in method and model family (see [Caching and Provider Adaptation](open:11-caching-providers)); since v2.6.4 `GithubCopilotPlugin` supports image models (`type: "image"` routes to the Images API, and account auto-pick and the title small model only choose among chat models).
 - **`Provider.Settings`** (also the common fields of `Agent.request.settings` and model settings): `timeout`, `headerTimeout`, `chunkTimeout`, `compaction` (`summary` / `native`), `cache` (`ttl`, `warming`), `transport` (`http` / `websocket`), `encoding` (`zstd` / `gzip` / `none`), `tls` (mTLS certificates); all remaining keys are passed through to the provider package unchanged (such as `baseURL`, `apiKey`, `region`). Timeout defaults: total timeout `timeout` unset; response header timeout `300s` (`600s` for `gemini` / `deepseek` families); chunk timeout `900s`.
+:::
 
 ## 2. Model: Capabilities, Window, Pricing, and Variants
 
+:::card Model definition
+- A model includes `type`, capabilities, variants, pricing, context/output limits, and status.
+- Model-level settings/headers/body override provider-level settings.
+:::
+
+:::card Ref resolution and capabilities
+- `Model.Ref` format is `provider/model#variant`; it validates an enabled chat model and an existing variant.
+- Audio/image capabilities check input capability prefixes; transcription accepts chat models with optional visual context.
+:::
+
+:::card Catalog and default model
+- `ModelsDev` reads the bundled snapshot and refreshes models.dev in the background (TTL 5 minutes).
+- Configured `providers` layer on top to override models, limits, addresses, and alias models.
+- The default model is chosen from config → most recent top-level session model → first available text model.
+:::
+
+:::card Override merge and variants
+- Provider settings form the base with model overrides on top; `disabled: true` models do not appear in `available()`.
+- Variants translate reasoning effort/budget into request overrides but cannot change `cache`.
+:::
+
+:::detail Model type definition and full notes
 ```ts
 type Model.Info = {
   id / modelID / providerID / canonical?
@@ -62,9 +105,23 @@ type Model.Info = {
 - **Model-level override merge**: `Model` does one merge on read — provider settings/headers/body as the base, model overrides on top (`mergeOverlay` / `mergeHeaders`), `package` and `canonical` inherited from the provider, `compatibility` shallow-merged. Models with `disabled: true` in config (the plugin maps it to `Model.Info.enabled = false`) do not appear in `available()`.
 - **Default model**: the configured default `model` → the model used by the most recent non-archived top-level session → the first available text model; when not signed in, the default model list keeps only free models (`OPENCODE_DISABLE_FREE_MODELS=1` disables free models). `small(providerID)` picks a small model from the same provider for title/auxiliary requests.
 - **Variants** (`variant.ts`): `Variant.resolve(model, supports)` translates "reasoning effort/toggles/budget" into request overrides according to the model protocol (e.g. `reasoningEffort`, `thinking: { type: "adaptive" }`, `budgetTokens`, `chat_template_kwargs`). Variants can modify settings/body/headers but **cannot change `cache`** (prompt cache belongs to the model itself). At request time, `ModelResolver` first takes the override by `variant`, merges it into the model settings/body/headers, then passes it to the provider package.
+:::
 
 ## 3. Credentials, Integrations, and Identity
 
+:::card Integration and Credential
+- Integration describes sign-in methods: `key`, `oauth`, `command`, `external`, and others.
+- Credential belongs to an `integration_id`; one integration has a single `active` credential.
+- OAuth refresh is serialized, under 5 minutes to expiry counts as needing refresh, and database-newer rows win conflicts.
+:::
+
+:::card Identity and resolution flow
+- An Identity can be shared by multiple integrations; a provider can bind an identity and use its token.
+- Resolution fetches model and provider, fetches credentials, merges settings, loads the package, and injects parameters.
+- Failures use tagged errors such as variant unavailable, configuration error, and initialization error.
+:::
+
+:::detail Integrations, credentials, identity, and resolution flow
 Provider authentication does not directly store an "API Key"; instead it goes through the **Integration + Credential** model:
 
 - **Integration** describes the sign-in methods available for an external service (provider, GitHub Copilot, MCP OAuth, identity provider, etc.): `key` (manual input / environment variable), `oauth` (authorization URL, callback, refresh, revoke), `command` (external command outputting a token), `external`, etc. A custom provider in config automatically creates a key/env integration.
@@ -84,15 +141,31 @@ ModelResolver.Service.resolve(Ref selected by session/agent → prepare(selected
 ```
 
 Resolution failures use tagged errors: `VariantUnavailableError`, `UnsupportedPackageError`, `ModelConfigurationError` (missing/conflicting/unsupported config, with the message coming from the provider itself), `ModelInitializationError` (exceptions in the load/init/construct stages), `UnresolvedProviderVariablesError`, `UnsupportedCompactionError` (native compaction requested but not supported by the route).
+:::
 
 ## 4. Relationship to the Context Module
 
+:::card Window and billing
+- Model `limit.context` / `limit.output` feed the context window and `calculateCeiling`.
+- Context limits are rewritten by sign-in method and model family (e.g. Claude's window is compressed to 432k, triggering compaction around 367k).
+- `cost` (including context tiers and cache read/write prices) is used for session billing.
+:::
+
+:::card Cache and next chapter
+- Switching models or credentials makes native checkpoints unreplayable and rewrites the cache prefix.
+- Streaming, error classification, and retry policy are covered in the next chapter.
+:::
+
+:::detail Relationship to the context module
 - `limit.context` / `limit.output` in the model catalog are inputs to the context window and `calculateCeiling`; `openai-context-caps` / `claude-context-caps` rewrite these limits by sign-in method and model family (the Claude 1M window is compressed to 432k, so auto-compaction triggers at about 367k).
 - Model `cost` (including context tiers and cache read/write prices) is used for billing in `session/usage.ts`; for `usage` and `cache` statistics see [Measurement and Budgets](open:08-measurement-window).
 - Switching models or credentials makes native compaction checkpoints no longer replayable, rewriting the cache prefix, see [Caching and Provider Adaptation](open:11-caching-providers).
 - Request streaming, error classification, and retry policy are covered in the next chapter [@opencode/ai Request Channel and Retry](open:model-02-ai-route-retry).
+:::
 
 ## 5. Source Index
 
+:::detail Source locations
 - Corresponding source: `packages/schema/src/{provider,model,credential}.ts`, `core/provider.ts`, `core/model.ts`, `core/model-resolver.ts`, `core/models-dev.ts`, `core/credential.ts`, `core/integration.ts`, `core/variant.ts`, `plugin/models-dev.ts`, `plugin/provider.ts`, `plugin/provider/{openai-context-caps,claude-context-caps}.ts`, `config/plugin/provider.ts`
 - Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+:::

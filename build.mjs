@@ -54,11 +54,13 @@ const PARSER_TEXT = {
   zh: {
     copyCode: "复制代码",
     copy: "复制",
+    detail: "详细",
     noscript: (name) => `此互动组件需要启用 JavaScript。：${name}`,
   },
   en: {
     copyCode: "Copy code",
     copy: "Copy",
+    detail: "Details",
     noscript: (name) => `This interactive widget requires JavaScript: ${name}`,
   },
 }
@@ -621,6 +623,8 @@ const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE_RE = /^\s*>\s?(.*)$/
 const WIDGET_RE = /^:::widget\s+([a-z0-9-]+)\s*$/
 const TIMELINE_RE = /^:::timeline\s*$/
+const CARD_RE = /^:::card(?:\s+(.+?))?\s*$/
+const DETAIL_RE = /^:::detail(?:\s+(.+?))?\s*$/
 
 const inlineToText = (html) =>
   html
@@ -659,19 +663,41 @@ function parseChapter(file, raw, options = {}) {
   const locale = options.locale === "en" ? "en" : "zh"
   const idSequence = Array.isArray(options.idSequence) ? options.idSequence : null
   const expectedStructure = Array.isArray(options.expectedStructure) ? options.expectedStructure : null
+  const expectedDirectives = Array.isArray(options.expectedDirectives) ? options.expectedDirectives : null
   validateJsoncBlocks(file, raw)
   const { meta, lines } = parseFrontMatter(file, raw)
   const usedIds = new Set()
   const structure = []
+  const directives = []
+  const containerStack = []
+  const pendingCards = []
   let seqIndex = 0
   const toc = []
   let leadHtml = ""
   let currentSection = null
   const sections = []
-  const append = (chunk) => {
-    if (currentSection) currentSection.html += chunk
+  const write = (chunk) => {
+    const top = containerStack[containerStack.length - 1]
+    if (top) top.html += chunk
+    else if (currentSection) currentSection.html += chunk
     else leadHtml += chunk
   }
+  const flushCards = () => {
+    if (pendingCards.length === 0) return
+    const grid = `<div class="card-grid">${pendingCards.join("")}</div>\n`
+    pendingCards.length = 0
+    write(grid)
+  }
+  const append = (chunk) => {
+    // Inside :::card / :::detail every block belongs to that container; pending
+    // summary cards stay queued at the parent level until the container ends.
+    if (containerStack.length === 0) flushCards()
+    write(chunk)
+  }
+  const appendCard = (html) => {
+    pendingCards.push(html)
+  }
+  const activeContainer = () => containerStack[containerStack.length - 1] ?? null
 
   let index = 0
   while (index < lines.length && lines[index].trim() === "") index++
@@ -729,6 +755,8 @@ function parseChapter(file, raw, options = {}) {
       flushParagraph()
       if (!demo && !cheatsheet)
         throw new BuildError(file, lineNumber, ":::widget is only supported in the demo and cheatsheet layouts")
+      if (containerStack.length)
+        throw new BuildError(file, lineNumber, ":::widget cannot be nested inside :::card or :::detail")
       const name = widget[1]
       if (!WIDGETS.has(name)) throw new BuildError(file, lineNumber, `unknown widget: ${name}`)
       append(
@@ -744,6 +772,8 @@ function parseChapter(file, raw, options = {}) {
       flushParagraph()
       if (demo || cheatsheet || landing)
         throw new BuildError(file, lineNumber, ":::timeline is only supported in module chapters")
+      if (containerStack.length)
+        throw new BuildError(file, lineNumber, ":::timeline cannot be nested inside :::card or :::detail")
       const blockLine = lineNumber
       index++
       const items = []
@@ -788,13 +818,60 @@ function parseChapter(file, raw, options = {}) {
       )
       continue
     }
-    if (line.trim().startsWith(":::"))
-      throw new BuildError(file, lineNumber, "unsupported ::: directive (use `:::widget <name>` or `:::timeline`)")
+    const trimmedLine = line.trim()
+    const cardOpen = CARD_RE.exec(trimmedLine)
+    const detailOpen = DETAIL_RE.exec(trimmedLine)
+    if (cardOpen || detailOpen) {
+      flushParagraph()
+      if (demo || cheatsheet)
+        throw new BuildError(file, lineNumber, ":::card and :::detail are only supported in module chapters and the hub landing")
+      if (containerStack.length)
+        throw new BuildError(file, lineNumber, ":::card and :::detail cannot be nested")
+      const kind = cardOpen ? "card" : "detail"
+      const title = (cardOpen ? cardOpen[1] ?? "" : detailOpen[1] ?? "").trim()
+      if (kind === "detail") flushCards()
+      directives.push(kind)
+      containerStack.push({ kind, title, line: lineNumber, html: "" })
+      index++
+      continue
+    }
+    if (trimmedLine === ":::") {
+      flushParagraph()
+      if (containerStack.length === 0)
+        throw new BuildError(file, lineNumber, "unexpected ::: closing marker (paragraphs do not open blocks)")
+      const top = containerStack.pop()
+      if (!top.html.trim()) throw new BuildError(file, top.line, `:::${top.kind} block must not be empty`)
+      if (top.kind === "card") {
+        appendCard(
+          `<div class="info-card">` +
+            (top.title ? `<div class="info-card-title">${inline(top.title)}</div>` : "") +
+            `<div class="info-card-body">${top.html.trim()}</div>` +
+            `</div>`,
+        )
+      } else {
+        append(
+          `<details class="section-detail">` +
+            `<summary class="detail-summary">` +
+            `<span class="detail-btn">${PARSER_TEXT[locale].detail}</span>` +
+            (top.title ? `<span class="detail-title">${inline(top.title)}</span>` : "") +
+            `<span class="detail-chevron" aria-hidden="true"></span>` +
+            `</summary>` +
+            `<div class="detail-body">${top.html}</div>` +
+            `</details>\n`,
+        )
+      }
+      index++
+      continue
+    }
+    if (trimmedLine.startsWith(":::"))
+      throw new BuildError(file, lineNumber, "unsupported ::: directive (use `:::widget <name>`, `:::timeline`, `:::card` or `:::detail`)")
 
     // fenced code block
     const fence = FENCE_RE.exec(line)
     if (fence) {
       flushParagraph()
+      if (activeContainer()?.kind === "card")
+        throw new BuildError(file, lineNumber, "fenced code blocks are not allowed inside :::card (move them into :::detail)")
       const marker = fence[1] + "```"
       const lang = fence[2].trim()
       const codeLines = []
@@ -827,8 +904,16 @@ function parseChapter(file, raw, options = {}) {
       flushParagraph()
       const rawLevel = heading[1].length
       const text = heading[2].trim()
+      const container = activeContainer()
+      if (container) {
+        if (rawLevel <= 2)
+          throw new BuildError(file, lineNumber, "level-2 headings are not allowed inside :::card or :::detail")
+        if (container.kind === "card")
+          throw new BuildError(file, lineNumber, "headings are not allowed inside :::card (cards are summary bullets only)")
+      }
       if (rawLevel === 2 && !landing && !demo && !cheatsheet) {
         flushParagraph()
+        flushCards()
         const id = headingId(text, rawLevel, true)
         toc.push({ id, text, level: 2 })
         currentSection = { id, text, preview: "", html: "" }
@@ -859,6 +944,8 @@ function parseChapter(file, raw, options = {}) {
     // table
     if (line.includes("|") && index + 1 < lines.length && isTableSeparator(lines[index + 1])) {
       flushParagraph()
+      if (activeContainer()?.kind === "card")
+        throw new BuildError(file, lineNumber, "tables are not allowed inside :::card (move them into :::detail)")
       const headerCells = splitTableRow(line)
       const alignCells = splitTableRow(lines[index + 1]).map((cell) => {
         const t = cell.trim()
@@ -898,6 +985,8 @@ function parseChapter(file, raw, options = {}) {
     // horizontal rule
     if (HR_RE.test(line)) {
       flushParagraph()
+      if (activeContainer()?.kind === "card")
+        throw new BuildError(file, lineNumber, "horizontal rules are not allowed inside :::card")
       append(`<hr>\n`)
       index++
       continue
@@ -906,6 +995,8 @@ function parseChapter(file, raw, options = {}) {
     // blockquote
     if (QUOTE_RE.test(line)) {
       flushParagraph()
+      if (activeContainer()?.kind === "card")
+        throw new BuildError(file, lineNumber, "blockquotes are not allowed inside :::card")
       const quoteLines = []
       while (index < lines.length && QUOTE_RE.test(lines[index])) {
         quoteLines.push(QUOTE_RE.exec(lines[index])[1].replace(/\s+$/, ""))
@@ -1015,6 +1106,18 @@ function parseChapter(file, raw, options = {}) {
     index++
   }
   flushParagraph()
+  flushCards()
+  if (containerStack.length) {
+    const open = containerStack[containerStack.length - 1]
+    throw new BuildError(file, open.line, `unclosed :::${open.kind} block`)
+  }
+
+  if (expectedDirectives && directives.join(",") !== expectedDirectives.join(","))
+    throw new BuildError(
+      file,
+      0,
+      `card/detail directive layout differs from the ${SOURCE_LOCALE} source (expected [${expectedDirectives.join(" ")}], got [${directives.join(" ")}])`,
+    )
 
   if (idSequence && seqIndex !== idSequence.length)
     throw new BuildError(
@@ -1038,6 +1141,7 @@ function parseChapter(file, raw, options = {}) {
     title,
     meta,
     structure,
+    directives,
     toc,
     landing,
     demo,
@@ -1224,7 +1328,7 @@ const UI = {
       `${mods} 个模块 · ${chapters} 章 · 约 ${minutes} 分钟 · 更新于 ${updated}`,
     modulesEyebrow: "Modules",
     modulesTitle: "模块",
-    modulesDesc: (count) => `${count} 个技术模块各自成视图、章节全部展开 · 点击卡片在当前页面内切换`,
+    modulesDesc: (count) => `${count} 个技术模块各自成视图、章节默认卡片摘要 · 点击卡片在当前页面内切换`,
     searchEmptyModules: "没有匹配的模块，换个关键词试试。",
     relationsEyebrow: "Connections",
     relationsTitle: "模块之间怎么联系",
@@ -1276,7 +1380,7 @@ const UI = {
     deepDivesEyebrow: (title) => `Deep dives · ${title}`,
     deepDivesTitle: "深入章节",
     deepDivesDesc: (chapters, minutes) =>
-      `共 ${chapters} 章 · 约 ${minutes} 分钟 · 在本页上下文模块视图里全部展开，不再折叠`,
+      `共 ${chapters} 章 · 约 ${minutes} 分钟 · 每章默认卡片摘要，源码级细节收在「详细」里`,
     filterAria: "按难度筛选",
     openDeepDives: "打开深入章节",
     openChaptersTitle: "在本页切换为左右并排阅读",
@@ -1287,11 +1391,11 @@ const UI = {
       `这是「上下文机制」的互动演示视图；返回 <a href="${hubHref}">模块首页</a> 或打开 <a href="${moduleHref}">上下文机制</a>章节视图。所有视图都在同一个 HTML 内按需切换。`,
     tocBack: "← 模块首页",
     tocAria: "章节目录",
-    tocEyebrowSuffix: "全部展开",
+    tocEyebrowSuffix: "卡片摘要",
     tocFoot: (chapters, minutes) => `共 ${chapters} 章 · 约 ${minutes} 分钟`,
     relatedModules: "相关模块",
     relatedHint: "跨模块链接直接在当前页面内切换视图",
-    chaptersToolsHint: "全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块",
+    chaptersToolsHint: "章节默认展示卡片摘要，点「详细」展开源码级说明；搜索与难度筛选作用于本模块",
     badgeModuleTitle: "章节与预计阅读时间",
     badgeModuleText: (chapters, minutes, updated) => `${chapters} 章 · 约 ${minutes} 分钟 · 更新于 ${updated}`,
     openDemoBtn: "打开互动演示",
@@ -1311,6 +1415,8 @@ const UI = {
     questionsSummary: (count) => `展开全部 ${count} 个问题`,
     questionsCount: (count) => `${count} 个问题`,
     chapterSourceTitle: "本章对照的 OpenCode 版本与提交",
+    expandAllDetails: "展开全部详细",
+    collapseAllDetails: "收起全部详细",
     copySectionAria: "复制本节链接",
     copySectionTitle: "复制本节深链 (Ctrl/⌘+C 到剪贴板)",
     shortcutsOpenAria: "键盘快捷键",
@@ -1340,7 +1446,7 @@ const UI = {
     modulesEyebrow: "Modules",
     modulesTitle: "Modules",
     modulesDesc: (count) =>
-      `${count} technical modules, each its own view with every chapter expanded · click a card to switch inside this page`,
+      `${count} technical modules, each its own view with card summaries by default · click a card to switch inside this page`,
     searchEmptyModules: "No matching modules. Try another keyword.",
     relationsEyebrow: "Connections",
     relationsTitle: "How the modules connect",
@@ -1393,7 +1499,7 @@ const UI = {
     deepDivesEyebrow: (title) => `Deep dives · ${title}`,
     deepDivesTitle: "Deep-dive chapters",
     deepDivesDesc: (chapters, minutes) =>
-      `${chapters} chapters · ~${minutes} min · fully expanded in this page's Context Management module view, no folding`,
+      `${chapters} chapters · ~${minutes} min · card summaries by default, source-level details behind "Details"`,
     filterAria: "Filter by difficulty",
     openDeepDives: "Open deep-dive chapters",
     openChaptersTitle: "Switch to side-by-side reading inside this page",
@@ -1404,11 +1510,11 @@ const UI = {
       `This is the interactive demo view for “Context Management”; go back to <a href="${hubHref}">Modules home</a> or open the <a href="${moduleHref}">Context Management</a> chapter view. Every view switches on demand inside the same HTML file.`,
     tocBack: "← Modules home",
     tocAria: "Chapter contents",
-    tocEyebrowSuffix: "All expanded",
+    tocEyebrowSuffix: "Card summary",
     tocFoot: (chapters, minutes) => `${chapters} chapters · ~${minutes} min`,
     relatedModules: "Related modules",
     relatedHint: "Cross-module links switch views right inside this page",
-    chaptersToolsHint: "All chapters are directly expanded, no folding; search and difficulty filters apply to this module",
+    chaptersToolsHint: "Chapters show card summaries by default; click \"Details\" to expand source-level notes; search and difficulty filters apply to this module",
     badgeModuleTitle: "Chapters and estimated reading time",
     badgeModuleText: (chapters, minutes, updated) => `${chapters} chapters · ~${minutes} min · Updated ${updated}`,
     openDemoBtn: "Open interactive demo",
@@ -1428,6 +1534,8 @@ const UI = {
     questionsSummary: (count) => `Expand all ${count} questions`,
     questionsCount: (count) => `${count} questions`,
     chapterSourceTitle: "OpenCode version and commit this chapter was checked against",
+    expandAllDetails: "Expand all details",
+    collapseAllDetails: "Collapse all details",
     copySectionAria: "Copy section link",
     copySectionTitle: "Copy a deep link to this section",
     shortcutsOpenAria: "Keyboard shortcuts",
@@ -1625,10 +1733,19 @@ function buildPages() {
     if (!isEn) return {}
     const base = baseStructures.get(key)
     if (!base) throw new BuildError(`content/en/${key}`, 0, `no ${SOURCE_LOCALE} source structure to mirror`)
-    return { idSequence: [...base.ids], expectedStructure: [...base.structure] }
+    return {
+      idSequence: [...base.ids],
+      expectedStructure: [...base.structure],
+      expectedDirectives: [...base.directives],
+    }
   }
   const recordStructure = (key, chapter, isEn) => {
-    if (!isEn) baseStructures.set(key, { ids: chapter.toc.map((item) => item.id), structure: chapter.structure })
+    if (!isEn)
+      baseStructures.set(key, {
+        ids: chapter.toc.map((item) => item.id),
+        structure: chapter.structure,
+        directives: chapter.directives,
+      })
   }
 
   const parseLocale = (locale) => {
@@ -1919,6 +2036,7 @@ function buildPages() {
         (chapter.meta.source
           ? `<span class="chapter-source" title="${escapeHtml(L.chapterSourceTitle)}">${escapeHtml(chapter.meta.source)}</span>`
           : "") +
+        `<button class="detail-toggle-all" type="button" data-details-toggle data-expand-label="${escapeHtml(L.expandAllDetails)}" data-collapse-label="${escapeHtml(L.collapseAllDetails)}" aria-expanded="false">${escapeHtml(L.expandAllDetails)}</button>` +
         `</div>` +
         `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
         `<p class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</p>` +

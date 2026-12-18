@@ -13,12 +13,30 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 系统提示词：默认提示词的逐段分析与加载机制
 
+:::card 本章范围
+- 补齐 `system[0]`：默认 harness 提示词、工具引导注入与模型特化。
+- 覆盖从模板文件到 provider 请求的完整加载链路。
+:::
+
+:::detail 范围与源码依据
 > 对应源码：`packages/core/src/session/runner/prompt/system.txt`、`session/system-prompt.ts`、`session/model-request.ts`、`session/runner/llm.ts`、`session/compaction.ts`、`session/title.ts`、`session/generate.ts`、`plugin/optimize.ts`、`plugin/system-prompt/*.txt`、`plugin/identity.ts`、`plugin/agent.ts`、`plugin/plan.ts`、`config/plugin/agent.ts`、`tool/plugin/opencode.ts`、`plugin/hooks.ts`、`plugin/internal.ts`、`plugin/provider/claude-agent/*`、`session/context-usage.ts`、`packages/ai/src/protocols/*`、`packages/ai/src/cache-policy.ts`、`packages/core/script/build.ts`
 
 [请求解剖](open:02-request-assembly) 给出了 `baseTranscript` 的 `system` 数组，[指令系统](open:05-instructions) 讲了第二段“指令基线”（`system[1]` 位的环境上下文）。本章补齐第一段 `system[0]`：默认 harness 提示词 `system.txt` 的逐段分析、按工具集合注入的动态引导、按模型特化的提示词文件，以及从模板文件到 provider 请求的完整加载机制。
+:::
 
 ## 1. 默认系统提示词全文
 
+:::card 唯一的静态模板
+- 所有非自定义 agent 共用 `system.txt` 作为 `system[0]`。
+- 模板 16 行、约 1 KB，含一个工具引导占位符。
+:::
+
+:::card 模板结构
+- 1 行身份声明加 3 个章节：Harness、Communication、Working in codebases。
+- 不含项目信息、日期、工具 schema 或模型名。
+:::
+
+:::detail 默认提示词全文
 默认提示词只有一个静态模板：`packages/core/src/session/runner/prompt/system.txt`（16 行，1,093 字节，含一个未渲染的占位符 `${OPENCODE_TOOL_GUIDANCE}`）。它就是所有非自定义 agent 的 `system[0]` 原始文本：
 
 ```text
@@ -41,9 +59,31 @@ ${OPENCODE_TOOL_GUIDANCE}
 ```
 
 结构上只有 **1 行身份声明 + 3 个章节（`# Harness` / `# Communication` / `# Working in codebases`）+ 1 个工具引导占位符**。它不包含任何项目信息、日期、工具 schema 或模型名——这些都在别的位置注入（见 §2.3、§3、§5）。
+:::
 
 ## 2. 逐段分析：默认提示词写了什么、为什么
 
+:::card 身份与 Harness 规则
+- 声明运行于 OpenCode harness，并用可用工具完成用户目标。
+- Harness 约定 Markdown 渲染、`<system-update>` 指令、`<background-result>` 通道、并行工具调用与工具引导占位。
+:::
+
+:::card 沟通与代码库规范
+- Communication 要求清晰路径、简洁表达、少用术语。
+- Working in codebases 要求遵循既有风格，先调查再删除或覆盖。
+:::
+
+:::card 与 override 的同步
+- 默认只保留跨模型最小公约数，更细约束交给模型 override。
+- 改动默认模板的公共规则时需同步所有 override 提示词。
+:::
+
+:::card 默认提示词不含的内容
+- 环境与指令基线、模型身份、工具 schema 都在其他位置注入。
+- 历史、压缩提示、标题与摘要提示也不在模板中。
+:::
+
+:::detail 逐段分析与差异
 ### 2.1 开场身份与 `# Harness`
 
 | 段落 | 原文要点 | 作用与设计意图 |
@@ -77,9 +117,26 @@ ${OPENCODE_TOOL_GUIDANCE}
 | 标题/摘要提示 | 隐藏 agent `title` / `summary` 各自的 `system` | 独立一次性请求，与主对话提示无关（§5.4） |
 
 因此默认提示词只取决于**固定模板 + 工具名集合 + 是否开启 `full_codemode`**，同一工具集合的所有会话得到完全相同的字节——这正是它作为 prompt-cache 最稳定前缀的原因。
+:::
 
 ## 3. 动态注入：工具引导语与 Code Mode 并行提示
 
+:::card 四条条件工具引导
+- 仅当对应工具出现在快照中时注入 shell、write、edit、question 引导。
+- 注入顺序固定，与工具数组顺序无关。
+:::
+
+:::card 空占位不残留
+- 四个工具都不存在时占位符替换为空串，不会残留。
+- 同一个渲染函数也用于模型特化模板中的占位符。
+:::
+
+:::card Code Mode 并行行替换
+- 需开启 `full_codemode` 且工具集中仍有 `execute`。
+- 只替换 `system[0]` 中的并行工具调用一行，其余部分不动。
+:::
+
+:::detail 工具引导注入与并行行替换细节
 ### 3.1 `${OPENCODE_TOOL_GUIDANCE}` 的四条条件引导
 
 `session/system-prompt.ts` 的 `make(tools)` 实际调用 `render(PROMPT, tools)`：
@@ -151,9 +208,27 @@ replaceCodeModeParallel(system):
 1. 条件同时要求 `full_codemode` flag 开启 **且** 钩子处理后的工具集里仍有 `execute`；工具被钩子删除、或 flag 关闭时不替换。
 2. 只替换 `system[0]` 中的那一行，不重建整个提示词；其他 system part（identity、指令基线、worktree 提示）不受影响。
 3. 如果 `agent.system` 自定义提示词里没有这一行，替换是 no-op。`session-model-request-hooks.test.ts` 覆盖了开启、关闭、无 `execute`、被钩子移除 `execute` 等情况。
+:::
 
 ## 4. 模型特化提示词：OptimizePlugin
 
+:::card 匹配前提与合并模式
+- 按 provider 与模型信息匹配模板，agent 自带 `system` 时跳过。
+- 三种合并模式：override、append、after-first-line。
+:::
+
+:::card 各模型规则
+- OpenAI 按 id 多条规则命中 override 模板。
+- Anthropic、Arcee、Meta、Kimi 分别按规则替换或追加。
+- Meta 两条规则可叠加，`muse-ember` 同时获得两段。
+:::
+
+:::card 模型提示词文件
+- 共 9 个纯文本模板，经同一渲染函数展开占位符。
+- 各模型族风格差异很大，体量最大的是 `gpt-6.2.txt`。
+:::
+
+:::detail 规则匹配、合并模式与各模型提示词文件
 ### 4.1 匹配与合并模式
 
 `plugin/optimize.ts` 里的每个内置规则插件都向 `session.context` / `session.compaction` / `session.generate` 三个钩子注册同一个处理函数：
@@ -207,9 +282,38 @@ hook(event):
 | `meta-ember.txt`（7 / 845） | `id` 含 `muse-ember`，after-first-line | Behavior - Scope、Communication - Final answer | 只有两节：Scope（提问或求建议只回答不改文件；要改时做最小改动，未决处选最简单方案并用一行说明假设；不添加未要求的测试/文档/配置/README，验证用现有测试或一次性命令并把其余作为可选项一行带过）；Final answer（先给直接答案或结果，默认控制在约十行内，细节放代码里）。因为插在首行之后，原提示词其余部分继续生效 |
 | `anthropic.txt`（2 / 300） | `id` 含 `claude`，append | Code comments | 仅一条注释风格规则：默认匹配周围注释密度（周围没注释就不加），只在合适处少量注释（如代码本身不明显的行为），用户或项目指令优先于此指引。追加在末尾，不替换默认提示词 |
 | `kimi.txt`（1 / 226） | Kimi family，或无 family 时 id/name 含 `kimi`，append | （无章节，单段） | 仅一条子代理使用倾向：已知查询和简短检查自己做，除非被要求用子代理；一旦启动子代理就等它的结果，不要自己重复同样的工作；不确定是否该委派时直接自己做 |
+:::
 
 ## 5. 加载机制：从文件到请求
 
+:::card 构建期内联
+- 文本模板以 ES 模块默认导入，由打包器在构建期内联成字符串。
+- 运行时直接读取模块字符串，无磁盘读取或路径探测。
+:::
+
+:::card system 数组的写入者
+- `baseTranscript` 先放入基础提示词与指令基线。
+- Optimize 改写 `system[0]`，Identity 在 index 1 插入模型身份。
+- OpenCodeTools 在本地且带特定工具时追加 worktree 提示，最后 `prepare` 收尾。
+:::
+
+:::card 钩子与四类请求入口
+- 钩子按注册顺序执行，可原地改写 system、tools 与 options。
+- primary、compaction、generate 走常规钩子；title 使用独立钩子且不含默认提示词。
+:::
+
+:::card Agent 自定义提示词
+- `agent.system` 整体替换 `system[0]`，跳过 Optimize，但仍追加 Identity 与 worktree。
+- `agent.instructions` 作为 `core/agent` 指令源进入基线，不破坏缓存前缀。
+:::
+
+:::card Provider 序列化与缓存
+- 各 provider 协议把 `SystemPart[]` 转成自己的 system 字段。
+- 默认缓存策略让三段 system 尽量字节稳定，变化只追加历史消息。
+- Claude Agent provider 用 Claude Code 预设提示词替换 `system[0]` 并保留角色与指令。
+:::
+
+:::detail 文件加载、写入顺序、钩子、Agent 提示词与 Provider 协议
 ### 5.1 文件与构建期加载
 
 - 默认模板与 override 模板都以 ES 模块的默认导入使用：`import PROMPT from "./runner/prompt/system.txt"`、`import PROMPT_GPT from "./system-prompt/gpt.txt"` 等。
@@ -294,9 +398,22 @@ system[3+] OpenCodeTools worktree 提示（仅本地环境且存在 execute / op
 
 - 默认缓存策略 `auto`（`packages/ai/src/cache-policy.ts`）会把断点标在**最后一个工具定义、首尾不同的 system part、以及对话尾部**；Anthropic 的 4 个断点预算按“工具 → system → messages”的失效顺序分配。因此 `system[0]`（提示词）、`system[1]`（模型身份）、`system[2]`（指令基线）各自尽量保持字节稳定：同一模型 + 同一工具集下 `system[0]` 不变，指令源变化只以历史消息里的“指令更新”追加，而不是改写基线（见 [缓存与 Provider 适配](open:11-caching-providers)）。
 - **Claude Agent provider 的特殊加载**：当使用 `claude-agent` provider 时，`ClaudeInstructions.register` 在 `context` / `generate` / `compaction` 钩子上（按 `providerID: claude-agent` 过滤）把 `agent.system` 与 `system[1:]` 中的指令写入 SDK options（`claudeCodeAgent` / `claudeCodeInstructions`），并跳过 `core/date` 与 `core/environment`（Claude Code 自己会写这两项），同时设置 `CLAUDE_CODE_DISABLE_ARTIFACT=1`，让 Claude 使用 OpenCode 的 `core/temp-dir` 指令（v2.6.3 起）。实际请求由 Claude Code 预设提示词 `preset: "claude_code"` 承担并追加 `<runtime_info>You are running in OpenCode through the Claude Code harness…</runtime_info>`，有 `agent.system` 时附加 `# Agent role (from OpenCode)` 段；title 请求改用 `utility()`（合并 system 文本，为空时回退为 “You are a text generation helper. Return only the requested output.”）。换言之，该 provider 在协议层用 Claude Code 自带提示词替换了 OpenCode 的 `system[0]`，但保留了 OpenCode 的 agent 角色与指令基线内容。
+:::
 
 ## 6. 设计取舍与常见问题
 
+:::card 环境分离与工具引导
+- 环境性内容走指令源与哈希 diff，避免每次变化重写缓存前缀。
+- 工具引导跟随最终工具集合，防止诱导调用不存在的工具。
+:::
+
+:::card 自定义提示词与模型特化
+- 自定义 `agent.system` 完全接管提示词，跳过 Optimize。
+- Identity 与 worktree 仍作为运行时信息追加。
+- Code Mode 只替换并行调用一行，其余保持前缀一致。
+:::
+
+:::detail 常见问题与设计取舍
 **Q：为什么默认提示词不直接把 AGENTS.md、日期、环境写进去？**
 A：这些内容随目录、时间、用户与配置变化。写进 `system[0]` 会让每次变化都重写缓存前缀；把它们建模为指令源后，初始值放在基线（`system[2]`），运行期变化只追加一条系统更新消息并走哈希 diff（见 [指令系统](open:05-instructions)）。
 
@@ -311,9 +428,11 @@ A：Meta 插件的两条规则在同一个 hook 中按顺序应用：先对 `id`
 
 **Q：为什么 Code Mode 只替换“并行工具调用”一行？**
 A：其余提示词（身份、沟通、代码库规范）与普通模式相同，保留它们能最大化与同一模型其他请求的前缀一致性；只有“独立工具调用并行”在 Code Mode 下语义不对（每次调用是一整个模型回合），需要改成“把调用批处理进一个 `execute` 脚本”。
+:::
 
 ## 7. 本章源码索引
 
+:::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
 | 默认提示词模板 | `packages/core/src/session/runner/prompt/system.txt` |
@@ -331,3 +450,4 @@ A：其余提示词（身份、沟通、代码库规范）与普通模式相同�
 | Provider 协议与缓存策略 | `packages/ai/src/protocols/anthropic-messages.ts`、`openai-chat.ts`、`open-responses.ts`、`gemini.ts`、`shared.ts`（`joinText`）、`packages/ai/src/cache-policy.ts` |
 | 上下文用量提示词分解 | `packages/core/src/session/context-usage.ts` |
 | 相关测试 | `packages/core/test/session-system-prompt.test.ts`、`test/session-model-request-hooks.test.ts`、`test/plugin/optimize.test.ts` |
+:::

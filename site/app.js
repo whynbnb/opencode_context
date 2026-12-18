@@ -2088,6 +2088,35 @@
     if (event.target.closest?.("#exit-split-btn")) navigateHref("#/demo", { push: true })
   })
 
+  // ── card-first chapters: expand / collapse all detail blocks in a chapter ─
+  doc.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-details-toggle]")
+    if (!button) return
+    const chapter = button.closest("[data-chapter-doc]")
+    if (!chapter) return
+    const details = $$(".section-detail", chapter)
+    if (details.length === 0) return
+    const shouldOpen = details.some((item) => !item.open)
+    for (const item of details) item.open = shouldOpen
+    button.textContent = shouldOpen ? button.dataset.collapseLabel : button.dataset.expandLabel
+    button.setAttribute("aria-expanded", String(shouldOpen))
+  })
+
+  doc.addEventListener(
+    "toggle",
+    (event) => {
+      const detail = event.target
+      if (!(detail instanceof Element) || !detail.classList.contains("section-detail")) return
+      const chapter = detail.closest("[data-chapter-doc]")
+      const button = chapter?.querySelector("[data-details-toggle]")
+      if (!button) return
+      const allOpen = $$(".section-detail", chapter).every((item) => item.open)
+      button.textContent = allOpen ? button.dataset.collapseLabel : button.dataset.expandLabel
+      button.setAttribute("aria-expanded", String(allOpen))
+    },
+    true
+  )
+
   // ── print: open every <details> first ────────────────────────────────────
   let printState = null
   window.addEventListener("beforeprint", () => {
