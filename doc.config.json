@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.10.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成。",
+  "docVersion": "4.11.0",
   "updated": "2026-12-18",
   "source": {
     "name": "opencode",
@@ -382,6 +382,47 @@
       ]
     },
     {
+      "id": "security",
+      "title": "安全与隐私",
+      "eyebrow": "Module 11 · Security & Privacy",
+      "tagline": "信任边界、访问控制、密钥脱敏、数据落盘保留与网络出口的一张总图。",
+      "description": "跨模块的安全与隐私综述：本地服务鉴权与密码/会话/票据、配对与远程访问、CORS、远程机器链路、工具权限与组织策略、凭据与环境密钥脱敏、插件/MCP 信任边界；以及数据落盘位置、保留清理、发给 Provider/MCP/遥测的数据、导出脱敏与备份清理建议。",
+      "tags": [
+        "安全",
+        "隐私",
+        "鉴权",
+        "配对",
+        "密钥",
+        "数据保留"
+      ],
+      "relations": [
+        {
+          "module": "tools",
+          "note": "权限规则、批准与保存授权、外部目录与组织策略的完整求值链路在工具与权限模块"
+        },
+        {
+          "module": "server",
+          "note": "HTTP 服务鉴权中间件、配对码、服务发现与远程访问/隧道的实现位于服务与客户端模块"
+        },
+        {
+          "module": "config",
+          "note": "permissions、policies、share 与 env_secrets 等配置写法与配方见配置手册"
+        },
+        {
+          "module": "model",
+          "note": "凭据、集成与身份的存储与刷新机制在模型与 Provider 模块"
+        },
+        {
+          "module": "extend",
+          "note": "插件加载、npm 自动安装、MCP 连接与 OAuth 凭据的机制在配置与扩展模块"
+        },
+        {
+          "module": "session",
+          "note": "会话删除、回退提交、Blob 引用回收与数据保留在会话与存储模块"
+        }
+      ]
+    },
+    {
       "id": "meta",
       "kind": "meta",
       "title": "文档维护",
@@ -404,7 +445,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook — each its own view, all linked, with every switch happening inside the same page.",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook, security and privacy — each its own view, all linked, with every switch happening inside the same page.",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -603,6 +644,28 @@
           "model": "AIError classification, retry and Provider/model resolution are expanded in the Models module",
           "extend": "Flags, plugins and MCP mechanics, plus the extension development examples, live in Config & Extensions",
           "server": "HTTP API routes, auth and service discovery, and the runtime shapes of clients and automation"
+        }
+      },
+      "security": {
+        "title": "Security & Privacy",
+        "eyebrow": "Module 11 · Security & Privacy",
+        "tagline": "One map of trust boundaries, access control, secret redaction, data at rest/retention and network egress.",
+        "description": "Cross-module security and privacy overview: local service auth with passwords/sessions/tickets, pairing and remote access, CORS, remote-machine links, tool permissions and organization policies, credential and environment-secret redaction, plugin/MCP trust boundaries; plus where data lands, retention and cleanup, what is sent to Providers/MCP/telemetry, export redaction and backup/cleanup guidance.",
+        "tags": [
+          "Security",
+          "Privacy",
+          "Auth",
+          "Pairing",
+          "Secrets",
+          "Retention"
+        ],
+        "relations": {
+          "tools": "Full evaluation chains for permission rules, approvals and saved grants, external directories and organization policies live in Tools & Permissions",
+          "server": "HTTP service auth middleware, pairing codes, service discovery and remote access/tunnel implementations live in Server & Clients",
+          "config": "Config syntax and recipes for permissions, policies, share and env_secrets are in the Configuration Handbook",
+          "model": "Storage and refresh of credentials, integrations and identities live in Models & Providers",
+          "extend": "Plugin loading, npm auto-install, MCP connections and OAuth credentials live in Config & Extensions",
+          "session": "Session deletion, revert commit, Blob reference reclamation and data retention live in Sessions & Storage"
         }
       },
       "meta": {

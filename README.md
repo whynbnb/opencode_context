@@ -23,6 +23,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 | 08 | Server & Clients | `#/m/server` | Dependency layering, Effect HttpApi and OpenAPI/client generation, auth/pairing/service discovery, `/api/event` SSE, CLI/TUI/Desktop, remote machines, worktrees, automation |
 | 09 | Release Diffs | `#/m/versions` | 4 chapters: tag-node overview and per-module impact index, then `v2.6.0 → v2.6.1`, `v2.6.1 → v2.6.3`, `v2.6.3 → v2.6.4` — only differences and new features relevant to the architecture modules |
 | 10 | Reference Handbook | `#/m/reference` | 6 chapters: Chinese–English glossary, environment variables/directories/config discovery, CLI command and flag reference, HTTP API routes + `@opencode/client`/`@opencode/sdk` examples, `AIError`/HTTP error classification, retry and exit behaviour, and a symptom-driven troubleshooting handbook |
+| 11 | Security & Privacy | `#/m/security` | 2 chapters: trust boundaries and access control (loopback service auth, pairing/remote tunnel, remote machines, CORS, tool permissions, secret/credential redaction, plugin/MCP trust); data at rest, retention/cleanup, outbound data (Providers/MCP/telemetry), export redaction and backup guidance |
 | M | Docs Maintenance | `#/m/meta` | Repository layout, build validation, adding modules/chapters/widgets, single-page routing, Continue-reading mappings, source sync checklist |
 
 Modules declare directed relations through `relations` in `doc.config.json` (shown as the relations table on the hub and "Related modules" in module views); body text cross-references other modules with `open:<chapter slug>|<section fragment>` instead of piling everything onto one screen.
@@ -77,8 +78,9 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each
 │   ├── versions/         # release diffs by git tag: 01-overview … 04-v2-6-4
 │   ├── reference/        # glossary + env/paths + CLI + HTTP API/SDK + errors + troubleshooting (6 chapters)
+│   ├── security/         # trust boundaries + data/privacy (2 chapters)
 │   ├── meta/01-maintenance.md
-│   └── en/               # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named chapters for all 11 modules (content/en/<module>/NN-*.md)
+│   └── en/               # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named chapters for all 12 modules (content/en/<module>/NN-*.md)
 └── docs/
     └── index.html        # the only build artifact (single-page app, committed)
 ```

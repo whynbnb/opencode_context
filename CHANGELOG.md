@@ -4,6 +4,14 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.11.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（安全与隐私模块 `security`，Module 11，2 章中英镜像）:
+  - `01-trust-boundaries` 信任边界与访问控制：资产/信任边界总览表；本地服务默认回环监听与通道端口、始终存在的服务密码、Basic 认证（SHA-256 + timingSafeEqual）、`service.json` 0600、配对会话 HMAC Cookie（400 天，轮换密码即吊销）、一次性配对码（5 分钟）、媒体/文件票据（1 小时）、WebSocket 专用票据；远程访问（`service set hostname 0.0.0.0` 提示、`pair --remote` 显式同意与随机不可猜隧道路由、`experimental.server.pair` 策略与服务端 403）；远程机器（`ocjoin_` 加入串、Ed25519 home key 与加密握手、不复用服务密码）；CORS 默认允许源与 WebSocket Origin 校验；工具权限关键边界（默认 ask、最后匹配、保存授权只放宽、托管策略优先、无法解析命令、外部目录、无人值守、`--auto` 风险）；密钥/凭据/脱敏（credential 表 0600、env_secrets 只写存储与多变体脱敏、`debug config` 打码、导出明文提醒、OTLP 显式 opt-in）；插件/MCP/提示词信任边界；加固清单。
+  - `02-data-privacy` 数据落盘与隐私：逐项数据位置表（SQLite 表、配置、tool-output/shell 7 天、Blob、快照、repos、日志 50→25 MiB、service.json、machine/home-key、npm 缓存）；保留/清理/删除表（会话不自动过期、`uninstall` 保留 data/config/state、轮换密码）；外发数据（Provider 收到完整装配上下文、MCP、WebSearch、models.dev 目录、OTLP 默认关闭、`share` 已不消费、远程配对边界）；导出与脱敏（`session export --sanitize`、`auth export` 明文、`debug config`、`env_secrets` 脱敏、日志与 heap-dump 敏感）；备份/迁移/清理建议。
+  - `doc.config.json` 新增 `security` 模块与 `en.modules.security` 及 6 条 relations、顶层中英文描述；`00-start` 改为 11 个技术模块并新增安全与隐私入口；README 中英模块地图新增第 11 行、目录树新增 `security/`、英文镜像模块数改为 12；中英文维护指南 §1 目录树与 §8 核对清单新增安全与隐私行；`docVersion` 升至 4.11.0（`docs/index.html` 重新生成，约 2.9 MB）。
+
 ## [4.10.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

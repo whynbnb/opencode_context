@@ -24,6 +24,7 @@
 | 08 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
 | 09 | 版本差异 | `#/m/versions` | 4 章：tag 节点总览与按模块影响索引，以及 `v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4` 的差异与新功能（只保留与架构模块相关的部分） |
 | 10 | 参考手册 | `#/m/reference` | 6 章：中英术语表、环境变量/目录/配置发现、CLI 命令与参数速查、HTTP API 路由与 `@opencode/client`/`@opencode/sdk` 示例、`AIError`/HTTP 错误分类与重试/退出行为，以及按现象梳理的故障排查手册 |
+| 11 | 安全与隐私 | `#/m/security` | 2 章：信任边界与访问控制（回环服务鉴权、配对/远程隧道、远程机器、CORS、工具权限、密钥/凭据脱敏、插件与 MCP 信任）；数据落盘、保留清理、外发数据（Provider/MCP/遥测）、导出脱敏与备份清理建议 |
 | M | 文档维护 | `#/m/meta` | 仓库结构、构建校验、新增模块/章节/组件、单页路由、继续看映射、源码同步清单 |
 
 模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块视图显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一屏。
@@ -78,8 +79,9 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章
 │   ├── versions/         # 版本差异：01-overview … 04-v2-6-4（以 git tag 为节点）
 │   ├── reference/        # 参考手册：术语表 + 环境变量/路径 + CLI + HTTP API/SDK + 错误 + 故障排查（6 章）
+│   ├── security/         # 安全与隐私：信任边界 + 数据落盘/隐私（2 章）
 │   ├── meta/01-maintenance.md
-│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 11 个模块同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 12 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```

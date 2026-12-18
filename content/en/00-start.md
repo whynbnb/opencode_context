@@ -6,9 +6,10 @@ tagline: OpenCode 2.x is an event-driven, locally served coding agent. Start wit
 
 ## How to read these docs
 
-- **Pick a module first**: each of the 10 technical modules is its own view; everything switches inside this single page, without opening new documents
+- **Pick a module first**: each of the 11 technical modules is its own view; everything switches inside this single page, without opening new documents
 - **Release diffs are their own module**: git tags as nodes, showing what each version changed and added since v2.6.0
 - **Reference handbook for lookups**: glossary, environment variables and paths, CLI, HTTP API / SDK and error classification live together in the Reference module
+- **Security boundaries get their own module**: trust boundaries, auth, secret redaction, data at rest and privacy scope live in Security & Privacy
 - **Modules connect**: every module has "Related modules" and cross-links, so concepts reference each other instead of piling up in one place
 - **The context demo is its own view**: to try things hands-on, switch to the interactive demo in "Context Management" and read it side by side with the chapters
 - **Find answers by question**: every module view can search chapters and questions, and each chapter header's "This chapter answers" lists the questions it solves
