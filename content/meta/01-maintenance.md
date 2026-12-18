@@ -40,6 +40,7 @@ questions:
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端
 │   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能）
+│   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误）
 │   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
 │   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
@@ -234,6 +235,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 | 配置手册 | `packages/schema/src/config.ts` 与 `config/*.ts` 全部顶层键；`config/plugin/*` 观察器与默认值（`plugin/agent.ts`、`plugin/plan.ts`、`plugin/identity.ts`、`session/compaction.ts`、`tool-output.ts`、`image.ts`、`formatter.ts`、`websearch.ts`）；示例来源 `script/wellknown-server.ts` |
 | 服务与客户端 | `protocol/src/api.ts` 分组与 `openapi.json` 计数；`server/src/{auth,pairing,event-feed}.ts` 常量；`server/src/middleware/etag.ts` 与 `process.ts`（ETag/304、SSE gzip、keep-alive）；`client/src/service*.ts` 发现文件；`cli` 命令表；`automation.ts` 触发/动作/结果枚举；`machine/*`、`worktree/*`、`pty.ts` |
 | 版本差异 | tag 列表与区间（`git tag --sort=creatordate`、`git rev-list --count <old>..<new>`、`git diff --stat <old> <new> -- …`）；只把与架构模块相关的差异写入 `content/versions/NN-*.md`，并在 `01-overview.md` 维护节点总览与按模块影响索引 |
+| 参考手册 | `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts` 路径；`core/src/config/discovery.ts` 与 `cli/src/env.ts` 环境变量；`cli/src/commands/commands.ts` 命令；`protocol/src/api.ts` 与 `openapi.json` 计数；`protocol/src/errors.ts` 与 `ai/src/schema/errors.ts` 错误分类 |
 | 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑（含独立的 `initCheatsheet()` 速查卡视图）与 `site/style.css`；`content/00-cheatsheet.md` 与英文镜像 |
 
 ## 9. 写作约定（由浅入深）

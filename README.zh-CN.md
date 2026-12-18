@@ -23,6 +23,7 @@
 | 07 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
 | 08 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
 | 09 | 版本差异 | `#/m/versions` | 4 章：tag 节点总览与按模块影响索引，以及 `v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4` 的差异与新功能（只保留与架构模块相关的部分） |
+| 10 | 参考手册 | `#/m/reference` | 5 章：中英术语表、环境变量/目录/配置发现、CLI 命令与参数速查、HTTP API 路由与 `@opencode/client`/`@opencode/sdk` 示例、`AIError`/HTTP 错误分类与重试/退出行为 |
 | M | 文档维护 | `#/m/meta` | 仓库结构、构建校验、新增模块/章节/组件、单页路由、继续看映射、源码同步清单 |
 
 模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块视图显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一屏。
@@ -76,8 +77,9 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章
 │   ├── versions/         # 版本差异：01-overview … 04-v2-6-4（以 git tag 为节点）
+│   ├── reference/        # 参考手册：术语表 + 环境变量/路径 + CLI + HTTP API/SDK + 错误（5 章）
 │   ├── meta/01-maintenance.md
-│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 10 个模块同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 11 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```

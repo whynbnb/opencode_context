@@ -40,6 +40,7 @@ questions:
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client
 │   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0)
+│   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, only shown in a secondary position on the hub)
 │   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
 └── docs/
@@ -234,6 +235,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Configuration handbook | every top-level key in `packages/schema/src/config.ts` and `config/*.ts`; `config/plugin/*` observers and defaults (`plugin/agent.ts`, `plugin/plan.ts`, `plugin/identity.ts`, `session/compaction.ts`, `tool-output.ts`, `image.ts`, `formatter.ts`, `websearch.ts`); example source `script/wellknown-server.ts` |
 | Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `server/src/middleware/etag.ts` and `process.ts` (ETag/304, SSE gzip, keep-alive); `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
 | Release diffs | Tag list and ranges (`git tag --sort=creatordate`, `git rev-list --count <old>..<new>`, `git diff --stat <old> <new> -- …`); record only architecture-relevant differences in `content/versions/NN-*.md`, maintaining the node overview and per-module impact index in `01-overview.md` |
+| Reference | Paths in `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts`; env vars in `core/src/config/discovery.ts` and `cli/src/env.ts`; commands in `cli/src/commands/commands.ts`; API counts in `protocol/src/api.ts` and `openapi.json`; error classification in `protocol/src/errors.ts` and `ai/src/schema/errors.ts` |
 | Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic (including the standalone `initCheatsheet()` view) and `site/style.css`; `content/00-cheatsheet.md` and its English mirror |
 
 ## 9. Writing Conventions (From Shallow to Deep)

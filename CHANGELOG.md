@@ -4,6 +4,19 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.8.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（参考手册模块 `reference`，Module 10，5 章中英镜像）:
+  - `01-glossary` 术语表：按「会话、存储与组织 / 上下文与模型 / 代理、工具与扩展 / 服务与运行时」四组收录 54 条中英术语，一句话定义 + `open:` 直达详解章节。
+  - `02-env-paths` 环境变量、目录与路径：XDG 目录表（config/data/state/cache/tmp/log/bin/repos/db）、配置发现来源（系统目录、macOS MDM、Windows 组策略、全局/显式/项目/覆盖层/内联/`.claude` 兼容）、`OPENCODE_*` 环境变量表、service.json/日志路径与保留、`opencode debug paths`。
+  - `03-cli` CLI 命令速查：根命令全局参数（`--standalone`、`--server`、`--auto`、`--print-logs`）、子命令地图、`run`/`mini`/`serve`/`stats`/`api`/`auth`/`mcp`/`plugin`/`machine`/`pair`/`session`/`service`/`debug`/`upgrade`/`uninstall` 的高频 flag、退出与信号行为。
+  - `04-http-api` HTTP API 与 SDK 速查：33 个 OpenAPI 标签、175 路径 / 217 操作（79 条路径在 `/api/experimental` 下）、常用路由域表、Basic 鉴权与 `opencode api` 示例、`@opencode/client` 与 `@opencode/sdk` 最小代码示例、生成链路与一致性检查。
+  - `05-errors` 错误分类与退出行为：`AIError.reason` 17 类及其默认可重试性与上层处理、`ModelRetry` 与 Step 恢复归属、`protocol/src/errors.ts` 的 HTTP 状态码→TaggedError 对照表、CLI `run` 退出码/信号/持久 shell 清理。
+- **changed**:
+  - `doc.config.json` 新增 `reference` 模块（位于 `versions` 之后、`meta` 之前）与 `en.modules.reference` 及 6 条 relations；顶层中英文描述加入参考手册；`docVersion` 升至 4.8.0（`docs/index.html` 重新生成，约 2,795 KiB）。
+  - `content/00-start.md` 与英文镜像更新为 10 个技术模块并新增参考手册入口；`README.md` / `README.zh-CN.md` 模块地图新增第 10 行、目录树新增 `reference/`、英文镜像模块数改为 11；中英文维护指南 §1 目录树与 §8 核对清单新增参考手册行。
+
 ## [4.7.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

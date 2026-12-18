@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.7.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册，各自成视图又互相链接，全部切换都在同一页面内完成。",
+  "docVersion": "4.8.0",
   "updated": "2026-12-18",
   "source": {
     "name": "opencode",
@@ -341,6 +341,47 @@
       ]
     },
     {
+      "id": "reference",
+      "title": "参考手册",
+      "eyebrow": "Module 10 · Reference",
+      "tagline": "术语表、环境变量与路径、CLI 速查、HTTP API 与 SDK、错误分类与退出行为。",
+      "description": "交叉检索型参考：全站术语中英对照与概念索引、XDG 目录与环境变量、配置发现来源、CLI 子命令与参数、HTTP API 路由与 @opencode/client / @opencode/sdk 调用示例、AIError 与 HTTP 错误分类及重试/退出行为。",
+      "tags": [
+        "参考",
+        "术语",
+        "环境变量",
+        "CLI",
+        "HTTP API",
+        "错误"
+      ],
+      "relations": [
+        {
+          "module": "context",
+          "note": "上下文术语（Boundary、Anchor、Epoch、压缩检查点）与错误分类中的溢出/媒体限制恢复都指向上下文机制章节"
+        },
+        {
+          "module": "config",
+          "note": "配置字段的完整语义与配方在配置手册；环境变量与路径在本模块速查"
+        },
+        {
+          "module": "tools",
+          "note": "工具定义、权限规则与 CLI 工具调用的对应关系"
+        },
+        {
+          "module": "model",
+          "note": "AIError 分类、重试与 Provider/模型解析在模型模块展开"
+        },
+        {
+          "module": "extend",
+          "note": "Flags、插件与 MCP 的机制说明，以及扩展开发示例在配置与扩展模块"
+        },
+        {
+          "module": "server",
+          "note": "HTTP API 路由、鉴权与服务发现、客户端与自动化的运行形态"
+        }
+      ]
+    },
+    {
       "id": "meta",
       "kind": "meta",
       "title": "文档维护",
@@ -363,7 +404,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs — each its own view, all linked, with every switch happening inside the same page.",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook — each its own view, all linked, with every switch happening inside the same page.",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -481,6 +522,28 @@
           "config": "The config system discovers and merges; the Configuration Handbook organizes every configurable item by topic and gives recipes"
         }
       },
+      "config": {
+        "title": "Configuration Handbook",
+        "eyebrow": "Module 07 · Config Handbook",
+        "tagline": "Every configurable option on one page: models, prompts and agent identity, permissions, compaction and extensions, with ready-to-use recipes.",
+        "description": "Every configurable item of OpenCode 2.x organized by topic: models and providers, agent identity and prompts, permissions and organization policies, instructions/commands/skills, compaction and media, tool environment, MCP and plugins, runtime switches and defaults; plus copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, gateways and model overrides, compaction tuning and company identities.",
+        "tags": [
+          "Config",
+          "Permissions",
+          "Models",
+          "Agent",
+          "Prompt",
+          "Examples"
+        ],
+        "relations": {
+          "agent": "Semantics and load order of agent identity, system prompt and permission fields live in the Agents & Skills module",
+          "tools": "The permission evaluation chain, shell parsing and the organization-policy action table live in the Tools & Permissions module",
+          "model": "Provider packages, the model catalog, credentials and variant resolution live in the Models & Providers module",
+          "extend": "Config discovery, layering, variable substitution, hot reload and Flags live in the Config & Extensions module",
+          "context": "How compaction, tool_output, media and warming affect context budgeting and compaction lives in the Context Management module",
+          "server": "Runtime behaviors such as update, share, enterprise and automations are implemented by the Server & Clients module"
+        }
+      },
       "server": {
         "title": "Server & Clients",
         "eyebrow": "Module 08 · Server & Clients",
@@ -520,6 +583,28 @@
           "session": "revert.stage with files: false skips Git snapshots and moves only the message boundary"
         }
       },
+      "reference": {
+        "title": "Reference Handbook",
+        "eyebrow": "Module 10 · Reference",
+        "tagline": "Glossary, environment variables and paths, CLI reference, HTTP API and SDK, error classification and exit behaviour.",
+        "description": "Cross-cutting reference: Chinese–English glossary and concept index, XDG directories and environment variables, config discovery sources, CLI subcommands and flags, HTTP API routes with @opencode/client / @opencode/sdk examples, AIError and HTTP error classification with retry/exit behaviour.",
+        "tags": [
+          "Reference",
+          "Glossary",
+          "Environment",
+          "CLI",
+          "HTTP API",
+          "Errors"
+        ],
+        "relations": {
+          "context": "Context terms (Boundary, Anchor, Epoch, compaction checkpoint) and the overflow/media-limit recovery in error classification point to the Context Management chapters",
+          "config": "Full semantics and recipes for config fields live in the Configuration Handbook; environment variables and paths are quick-referenced here",
+          "tools": "Tool definitions, permission rules and their CLI/tool-call counterparts",
+          "model": "AIError classification, retry and Provider/model resolution are expanded in the Models module",
+          "extend": "Flags, plugins and MCP mechanics, plus the extension development examples, live in Config & Extensions",
+          "server": "HTTP API routes, auth and service discovery, and the runtime shapes of clients and automation"
+        }
+      },
       "meta": {
         "title": "Docs Maintenance",
         "eyebrow": "Meta · Maintenance",
@@ -532,28 +617,6 @@
         ],
         "relations": {
           "context": "Interactive demos, Continue-reading mappings and single-page routing rules are explained centrally in the maintenance guide"
-        }
-      },
-      "config": {
-        "title": "Configuration Handbook",
-        "eyebrow": "Module 07 · Config Handbook",
-        "tagline": "Every configurable option on one page: models, prompts and agent identity, permissions, compaction and extensions, with ready-to-use recipes.",
-        "description": "Every configurable item of OpenCode 2.x organized by topic: models and providers, agent identity and prompts, permissions and organization policies, instructions/commands/skills, compaction and media, tool environment, MCP and plugins, runtime switches and defaults; plus copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, gateways and model overrides, compaction tuning and company identities.",
-        "tags": [
-          "Config",
-          "Permissions",
-          "Models",
-          "Agent",
-          "Prompt",
-          "Examples"
-        ],
-        "relations": {
-          "agent": "Semantics and load order of agent identity, system prompt and permission fields live in the Agents & Skills module",
-          "tools": "The permission evaluation chain, shell parsing and the organization-policy action table live in the Tools & Permissions module",
-          "model": "Provider packages, the model catalog, credentials and variant resolution live in the Models & Providers module",
-          "extend": "Config discovery, layering, variable substitution, hot reload and Flags live in the Config & Extensions module",
-          "context": "How compaction, tool_output, media and warming affect context budgeting and compaction lives in the Context Management module",
-          "server": "Runtime behaviors such as update, share, enterprise and automations are implemented by the Server & Clients module"
         }
       }
     }
