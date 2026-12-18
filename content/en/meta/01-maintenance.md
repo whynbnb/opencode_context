@@ -39,6 +39,7 @@ questions:
 │   ├── extend/               # module: config and extensions
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client
+│   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, only shown in a secondary position on the hub)
 │   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
 └── docs/
@@ -212,9 +213,9 @@ Page-level logic (top of `site/app.js`, shared by all views):
 
 ## 7. Sync Workflow After Source Updates
 
-1. **Update the reference source** (not committed): `git -C sample/opencode fetch --tags && git -C sample/opencode checkout v2.x.y`;
-2. **Inspect the diff**: `git -C sample/opencode diff --stat <oldCommit> HEAD -- packages/core/src packages/schema/src packages/ai/src packages/server/src packages/protocol/src packages/plugin/src`, then locate affected chapters by module;
-3. **Check against the checklist** (see §8) and edit the corresponding `content/<module>/*.md` (and, when necessary, update pedagogical numbers in `site/app.js`, and `source.version` / `source.commit` / `docVersion` / `updated` in `doc.config.json`);
+1. **Fetch the reference source's tags** (not committed): `git -C sample/opencode fetch --tags origin`; use tags as analysis nodes (`git -C sample/opencode tag --sort=creatordate | tail` lists them; start at `v2.6.0` and ignore earlier tags; the worktree can stay untouched, reading with `git show <tag>:<path>` / `git diff <oldTag> <newTag>`);
+2. **Compare tag by tag**: `git -C sample/opencode log --oneline <oldTag>..<newTag>` and `git -C sample/opencode diff --stat <oldTag> <newTag> -- packages/core/src packages/schema/src packages/ai/src packages/server/src packages/protocol/src packages/plugin/src`; record only architecture-relevant differences and new features in `content/versions/NN-*.md` (and its English mirror); desktop, performance, CI, site and data dashboards are not listed item by item;
+3. **Check against the checklist** (see §8) and edit the affected `content/<module>/*.md` (and, when necessary, update pedagogical numbers in `site/app.js`, and `source.version` / `source.commit` / `source.tag` / `docVersion` / `updated` in `doc.config.json`);
 4. **Build and self-check**: `node build.mjs && node build.mjs --check && node --check site/app.js && node --check build.mjs`;
 5. **Record the change**: write `docVersion`, `source.version/commit`, and a summary at the top of `CHANGELOG.md`; `docVersion` is a semantic version (major: structural/generator incompatibility; minor: new module, new chapter, new widget; patch: wording and constant updates);
 6. **Commit**: `docs: ...`.
@@ -230,7 +231,8 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Models and Providers | `schema/src/{provider,model,credential}.ts`; `provider.ts` package loading and timeout defaults; `model.ts` default model and merging; `model-resolver.ts`; `models-dev.ts` TTL 5 minutes; `credential.ts` OAuth refresh; `variant.ts`; `plugin/provider.ts` list; `packages/ai/src/route/*` and `provider-error.ts`; `model-retry.ts` backoff and limits |
 | Config and extensions | `config.ts` layering order; `config/discovery.ts` paths; `normalize.ts` migration table; `flag.ts` registry and `optInOnly` / `localOnly`; `plugin/hooks.ts` domains and hooks; `plugin/host.ts` Context; `mcp/*` lifecycle and protocol/pool defaults; `formatter/builtins.ts` |
 | Configuration handbook | every top-level key in `packages/schema/src/config.ts` and `config/*.ts`; `config/plugin/*` observers and defaults (`plugin/agent.ts`, `plugin/plan.ts`, `plugin/identity.ts`, `session/compaction.ts`, `tool-output.ts`, `image.ts`, `formatter.ts`, `websearch.ts`); example source `script/wellknown-server.ts` |
-| Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
+| Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `server/src/middleware/etag.ts` and `process.ts` (ETag/304, SSE gzip, keep-alive); `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
+| Release diffs | Tag list and ranges (`git tag --sort=creatordate`, `git rev-list --count <old>..<new>`, `git diff --stat <old> <new> -- …`); record only architecture-relevant differences in `content/versions/NN-*.md`, maintaining the node overview and per-module impact index in `01-overview.md` |
 | Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic (including the standalone `initCheatsheet()` view) and `site/style.css`; `content/00-cheatsheet.md` and its English mirror |
 
 ## 9. Writing Conventions (From Shallow to Deep)

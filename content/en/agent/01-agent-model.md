@@ -21,7 +21,7 @@ type Agent.Info = {
   id: Agent.ID
   name: string
   model?: Model.Ref              // "provider/model#variant"
-  request: {                     // config layer only copies headers / body (no settings); not yet consumed by v2.6.0 request path
+  request: {                     // config layer only copies headers / body (no settings); not yet consumed by v2.6.4 request path
     headers: Record<string, string>
     body: Record<string, unknown>
   }
@@ -39,7 +39,7 @@ type Agent.Info = {
 - **`mode`**: `primary` can only be used as the main session agent; `subagent` can only be used by the `subagent` tool / child sessions; `all` allows both. The selection list filters out `subagent` and `hidden`.
 - **`system` vs `instructions`**: when `system` is present it **entirely replaces** the default harness prompt (`baseTranscript` picks one of the two); `instructions` is what adds instruction sources on top of the prompt (`core/agent`), appearing/disappearing as an instruction delta with the "currently selected agent" (the string form receives a stop-applying update when switching away; the `{ selected, unselected }` form sends both text segments as-is).
 - **`permissions`**: an ordered ruleset (`{ action, resource, effect }`, where `effect` is `allow | ask | deny`). Runtime evaluation is last-match-wins: later-loaded / more specific rules override earlier ones; session-level permissions are layered on top of agent permissions (see [Shell and Permission Engine](open:tools-02-shell-permissions)).
-- **`request`**: the config layer only copies headers / body into `Agent.Info.request` (`Config.Provider.Request` has no `settings`); request paths such as `ModelResolver` in v2.6.0 do not read it yet.
+- **`request`**: the config layer only copies headers / body into `Agent.Info.request` (`Config.Provider.Request` has no `settings`); request paths such as `ModelResolver` in v2.6.4 do not read it yet.
 
 ## 2. Built-in Agents
 

@@ -10,7 +10,7 @@ questions:
 ---
 # Reference: Constants, Invariants, End-to-End Pseudocode, and Source Index
 
-> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.0 (`sample/opencode`, commit `853d4fed00`); after upgrading the source, verify each item against the [Documentation Maintenance Guide](open:meta-01-maintenance).
+> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.4 (`sample/opencode`, commit `a448ad5c1c`); after upgrading the source, verify each item against the [Documentation Maintenance Guide](open:meta-01-maintenance).
 
 ## 1. Constants Quick Reference
 
@@ -59,6 +59,7 @@ questions:
 | --- | --- | --- |
 | `ToolOutput.MAX_LINES` / `MAX_BYTES` | `2_000` / `50 * 1024` | `tool-output.ts` |
 | `ToolOutput.RETENTION` / `DIRECTORY` | 7 days / `tool-output` | Same as above |
+| `ToolOutput` keep ratio (`keepEnds`) | Half from each end (bytes ceil/floor, lines ceil/floor) | Same as above |
 | `MAX_ATTACHMENT_BYTES` | `20 * 1024 * 1024` | `session/prompt.ts` |
 | `MAX_READ_LINES` / `MAX_READ_BYTES` | `2_000` / `50 * 1024` | `tool/read-filesystem.ts` |
 | `IMAGE_BYTES_TRIGGER` / `TARGET` | `25 MiB` / `15 MiB` | `session/model-request.ts` |
@@ -100,7 +101,7 @@ questions:
 9. **Budget consistency**: the primary request's `maxTokens` and estimation use the same `measured + estimated` accounting; `input + maxTokens` does not exceed 99% of the window.
 10. **Initial instruction sync is complete**: the initial `diff` blocks when encountering an `Unavailable` source (`InitializationBlocked`), and is not allowed to start with an incomplete baseline; later temporary unavailability only keeps the old values.
 11. **Instruction updates are monotonic**: updates are appended in time order as `system` messages; compaction (epoch advance) is the only time they are folded into the baseline; after revert, either rebuild to the state before the boundary, or clear and rebuild.
-12. **Tool output truncation is idempotent**: if `metadata.truncated` already exists, do not truncate again; error text and successful output go through the same truncation and persistence logic.
+12. **Tool output truncation is idempotent**: if `metadata.truncated` already exists, do not truncate again; error text and successful output go through the same truncation and persistence logic; over-limit output keeps head and tail halves (v2.6.4).
 13. **Media degradation is immediate and lossless**: unsupported/over-budget media is replaced with a text description at request assembly, and the original data in the store is unchanged; the `boundMedia` cut-point hysteresis keeps the cache stable.
 14. **Cost honesty**: every model call (including failed, interrupted, and background summaries) is billed at completion, never missed because compaction failed or was discarded.
 15. **A Step is one explicit `llm.stream`**: there is no hidden in-process multi-turn tool loop; after tool results are persisted, the next Step reassembles history and continues.

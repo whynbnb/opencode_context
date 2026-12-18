@@ -28,34 +28,35 @@ truncate(result):
   if result.metadata?.truncated != undefined: return result   // 幂等：已处理过
   text = 把所有 text 块用换行拼接（前一块已以换行结尾则不额外加）
   limits = state.get()               // 可被配置 tool_output.max_lines / max_bytes 覆盖
-  totalLines = countLines(text)
-  if totalLines <= limits.maxLines && utf8Bytes(text) <= limits.maxBytes:
+  if countLines(text) <= limits.maxLines && utf8Bytes(text) <= limits.maxBytes:
       return { ...result, metadata: { ...metadata, truncated: false } }
 
-  // 只切一刀：取"行数上限"和"字节上限"中更早到达的位置
-  end   = min(afterLines(text, limits.maxLines), byteBoundary(text, limits.maxBytes))
-  shown = text[0..end] 去掉结尾换行（最多 2 字符的 \r\n）
-  file  = <global.data>/tool-output/tool_<id>        // Identifier.create：12 位十六进制时间戳 + 14 位 base62
-  把完整 text 写入 file（失败只记日志，不阻断工具）
-  // 生成说明标记：显示保留了多少行、是否切在行中、完整输出保存路径
-  marker = "[showing lines 1-N of M (last line cut); full output saved to <file>]"
-  bounded = 按原内容块结构裁剪到 shown 长度，并在切点插入 marker 文本块
-  return { ...result, content: bounded,
+  file = <global.data>/tool-output/tool_<id>   // 完整输出先落盘（失败只记日志，不阻断工具）
+  // v2.6.4 起首尾各保留一半：
+  //   头：至多 ceil(maxBytes/2) 字节、ceil(maxLines/2) 行
+  //   尾：至多 floor(maxBytes/2) 字节、floor(maxLines/2) 行
+  { start, end, cut } = keepEnds(text, limits.maxBytes, limits.maxLines)
+  // cutNote 形如 "[lines 1001-2000 of 3000 cut (10 KB); full output saved to <file>]"
+  // 切在行中时是 "part of lines …"；不知道总行数时只有 "[10 KB cut; full output saved to …]"
+  marker = cutNote(...)
+  shown = start 去掉结尾换行 + "\n\n" + marker + "\n\n" + end 去掉结尾换行
+  // 所有 text 块合并为一条，放在第一个 text 块的位置；file 等非文本块留在原位
+  return { ...result, content: 文本块合并为 shown、非文本块原位保留,
            metadata: { ...metadata, truncated: true, outputPath?: file } }
 ```
 
 要点：
 
-- **字节边界按字符（grapheme）回退**：`byteBoundary` 使用 `TextEncoder.encodeInto` 避免切在 UTF-8 码点中间，遇到非 ASCII 时用 `Intl.Segmenter` 退到 grapheme 开头，国旗 emoji 与长 emoji 序列不会被切断；`\r\n` 也不会被劈成两半。
-- **行数统计不 split**：`countLines` 直接扫描 `\n`，空字符串为 0 行，结尾换行不额外算一行。
-- **非文本块（如文件引用）原样保留**，只有文本块参与裁剪；`marker` 只插入一次。
-- **完整输出落盘**：位于 `<global data>/tool-output/`，命名 `tool_<id>`；后台清扫器启动时扫一次，之后只在仍有文件时每小时清理超过 7 天的文件（`FileRetention.cleanup`）。
+- **首尾各半**（v2.6.4 起）：`keepEnds` 从头最多取 `ceil(maxBytes/2)` 字节且不超过 `ceil(maxLines/2)` 行，从尾最多取 `floor(maxBytes/2)` 字节且不超过 `floor(maxLines/2)` 行；被切掉的中间部分由 `marker` 给出起止行号、总行数与大小（`formatSize`）。头尾不会重叠；切点尽量回退到完整行（回退丢弃不超过一半时）或完整 UTF-8 字符（`splitCharacter` 不拆多字节序列），`\r\n` 也不会被劈开。
+- **行数统计不 split**：`countLines` / `newlinesIn` 直接扫描 `\n` 字节，空字符串为 0 行，结尾换行不额外算一行。
+- **非文本块（如文件引用）原位保留**，所有文本块合并成一条（放在第一个 text 块处），不再按原内容块结构逐块裁剪；`marker` 只出现一次。
+- **完整输出落盘**：位于 `<global data>/tool-output/`，命名 `tool_<id>`；后台清扫器启动时扫一次，之后只在仍有文件时每小时清理超过 7 天的文件（`FileRetention.cleanup`）；落盘失败时 `outputPath` 不写入，说明改为 `full output could not be saved: …`。
 - **幂等标记**：若工具自己已设置 `metadata.truncated`（例如 `read` 分页、`grep` 截断），统一截断直接放行。
-- 工具输出过大时，模型看到的是可读的预览 + 文件路径（`metadata.outputPath`），需要时可以再用 `read` 分页读取或 shell 探索。
+- `execute` 与 `shell` 不再各自做前缀字符串裁剪（`94330ee312`），统一交给 `ToolOutput`；模型看到的是首尾两端加文件路径（`metadata.outputPath`），需要时可用 `read` 分页读取或 shell 探索。
 
 ### 1.1 工具侧分页
 
-`read` 工具本身就按 **`MAX_READ_LINES = 2_000` 行 / `MAX_READ_BYTES = 50 KiB`** 分页（`tool/read-filesystem.ts`），超出时返回 `next` 游标并在文本末尾附 `[Output truncated. Continue reading with offset: N]`；单行超过 50 KiB 时只给出说明并展示该行开头 2,000 字符的摘录（Code Mode 脚本读取时改为直接报错，因为脚本需要精确文件文本）。`grep` 也会在结果超过 `ToolOutput.MAX_BYTES` 时截断并附"缩小搜索范围"的提示。这些是第一道闸门，`ToolOutput.truncate` 是第二道。
+`read` 工具本身就按 **`MAX_READ_LINES = 2_000` 行 / `MAX_READ_BYTES = 50 KiB`** 分页（`tool/read-filesystem.ts`），超出时返回 `next` 游标并在文本末尾附 `[Output truncated. Continue reading with offset: N]`；单行超过 50 KiB 时只给出说明并展示该行开头 2,000 字符的摘录（Code Mode 脚本读取时改为直接报错，因为脚本需要精确文件文本）。`grep` 也会在结果超过 `ToolOutput.MAX_BYTES` 时截断并附"缩小搜索范围"的提示。这些是第一道闸门，`ToolOutput.truncate` 是第二道。读取媒体文件（图片、音频、视频、PDF）时，结果文本为 `<Image|Video|Audio|PDF> read successfully: <path> [<mime>]`（v2.6.4 起附上路径与 mime），文件块带 `name: path`。
 
 ## 2. 附件入库：大小限制与图片规范化
 

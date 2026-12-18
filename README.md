@@ -7,7 +7,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 - **Chinese / English**: the `EN` / `中文` button in the top bar switches between Chinese and English in place (same HTML, no reload, hash unchanged); English content is mirrored under `content/en/`. See [Reading modes](#reading-modes-single-page-routing) item 9 and [Long-term maintenance](#long-term-maintenance).
 - Single entry point: **[`docs/index.html`](docs/index.html)** (double-click to open in a browser; no external dependencies, no network required).
 - Covers the **2.0+ architecture only**; 1.0 and earlier are out of scope.
-- Reference source: `opencode v2.6.0` (commit `853d4fed00`), kept locally at `sample/opencode/` and ignored by `.gitignore` — not distributed with this repository.
+- Reference source: `opencode v2.6.4` (commit `a448ad5c1c`), kept locally at `sample/opencode/` and ignored by `.gitignore` — not distributed with this repository. Release diffs use git tags as analysis nodes, starting at `v2.6.0` (`v2.6.1`, `v2.6.3`, `v2.6.4`; earlier tags ignored).
 
 ## Module map (views inside the same HTML)
 
@@ -21,6 +21,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 | 06 | Config & Extensions | `#/m/extend` | Config discovery and layering, JSONC variable substitution, normalization and migration, hot reload, Flags, plugin sources and hook domains, built-in plugins, MCP lifecycle and connection pool, Formatter |
 | 07 | Configuration Handbook | `#/m/config` | 2 chapters: landscape of every configurable item (models/providers, agent identity and prompts, permissions and policies, compaction/media, tool environment, MCP/plugins, runtime switches) with defaults and an off-by-default list; copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, OpenAI-compatible gateways and model overrides, compaction tuning, MCP/plugins, company identities and Flags |
 | 08 | Server & Clients | `#/m/server` | Dependency layering, Effect HttpApi and OpenAPI/client generation, auth/pairing/service discovery, `/api/event` SSE, CLI/TUI/Desktop, remote machines, worktrees, automation |
+| 09 | Release Diffs | `#/m/versions` | 4 chapters: tag-node overview and per-module impact index, then `v2.6.0 → v2.6.1`, `v2.6.1 → v2.6.3`, `v2.6.3 → v2.6.4` — only differences and new features relevant to the architecture modules |
 | M | Docs Maintenance | `#/m/meta` | Repository layout, build validation, adding modules/chapters/widgets, single-page routing, Continue-reading mappings, source sync checklist |
 
 Modules declare directed relations through `relations` in `doc.config.json` (shown as the relations table on the hub and "Related modules" in module views); body text cross-references other modules with `open:<chapter slug>|<section fragment>` instead of piling everything onto one screen.
@@ -37,6 +38,7 @@ Modules declare directed relations through `relations` in `doc.config.json` (sho
 8. **Print**: module views print as full pages (everything is already expanded); the demo view expands collapsed widget details before printing.
 9. **Chinese / English switching**: the `EN` / `中文` button in the top bar switches between Chinese and English and stores the choice in `localStorage["opencode-context-doc-lang"]` (kept across reloads). On switch, `site/app.js` replaces each `.spa-view`'s innerHTML in place using the `<template data-lang="en" data-view-key="…">` blocks at the end of `docs/index.html` and re-initializes the interactive widgets (the 6 demo widgets plus the cheatsheet) — without reloading the page or changing the hash; the current anchor and scroll position (each pane's `scrollTop` in side-by-side mode) are preserved. Navigation, title, search placeholders, split bar, theme/print button copy and widget copy follow `I18N[lang]`. English views share the same anchor ids as Chinese (English reuses the Chinese heading ids by heading order), so deep links work in both languages.
 10. **Cheatsheet `#/cheatsheet`**: a standalone view kept out of the module chapters: a three-step quick start plus 13 topic cards in 4 groups (get running, everyday commands, safety boundaries, customize & troubleshoot). Every card ends with "Continue reading" chips that jump straight to detailed chapter sections, and targeted sections gain an "In the cheatsheet" backlink; the search box filters topic cards.
+11. **Release diffs `#/m/versions`**: git tags are the analysis nodes; each tag transition (`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`) marks only architecture-relevant differences and new features, with a per-module index linking to the chapters updated to v2.6.4.
 
 ## Build
 
@@ -71,15 +73,16 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 │   ├── 00-cheatsheet.md  # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
 │   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each
+│   ├── versions/         # release diffs by git tag: 01-overview … 04-v2-6-4
 │   ├── meta/01-maintenance.md
-│   └── en/               # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named chapters for all 9 modules (content/en/<module>/NN-*.md)
+│   └── en/               # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named chapters for all 10 modules (content/en/<module>/NN-*.md)
 └── docs/
     └── index.html        # the only build artifact (single-page app, committed)
 ```
 
 ## Long-term maintenance
 
-- **After a reference source update**: follow the sync workflow in [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) (Chinese; the English guide is at [`content/en/meta/01-maintenance.md`](content/en/meta/01-maintenance.md)) — inspect the diff in `sample/opencode` from the `commit` recorded in `doc.config.json` to the new version, update the affected chapters per the per-module checklist, bump `source.version`, `source.commit`, `docVersion`, and `updated` in `doc.config.json`, record the change in `CHANGELOG.md`, then run `node build.mjs` and commit.
+- **After a reference source update**: follow the sync workflow in [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) (Chinese; the English guide is at [`content/en/meta/01-maintenance.md`](content/en/meta/01-maintenance.md)) — fetch tags, compare `doc.config.json`'s recorded tag with each newer tag (`git diff <oldTag> <newTag>`), record architecture-relevant differences and new features per tag in `content/versions/`, update the affected chapters per the per-module checklist, bump `source.version`, `source.commit`, `source.tag`, `docVersion`, and `updated` in `doc.config.json`, record the change in `CHANGELOG.md`, then run `node build.mjs` and commit.
 - **Adding a chapter**: name it by sequence under `content/<module>/` (e.g. `03-xxx.md`) with full front matter (`level`, `minutes`, `summary`, `tags`, `questions`), and write a **same-named** English translation under `content/en/<module>/` (identical heading structure; `level` uses `beginner` / `advanced` / `deep`); the builder validates consecutive numbering and bilingual heading parity.
 - **Adding a module**: write `01-*.md…` under `content/<id>/` (and its English mirror under `content/en/<id>/`), add the module metadata to `modules` in `doc.config.json` (`relations` may cross-reference each other), and fill in the English copy and relation notes under `en.modules`.
 - **Adding an interactive widget**: put `:::widget <name>` at the same position in `content/00-demo.md` and `content/en/00-demo.md`, implement it in the `WIDGETS` whitelist in `build.mjs` and in `site/app.js` (Chinese and English copy go into `I18N.zh` / `I18N.en`), and register its "Continue reading" sources in `continue-links.json` (add `labelEn` / `sectionEn` for English targets).

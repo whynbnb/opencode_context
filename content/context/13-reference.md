@@ -10,7 +10,7 @@ questions:
 ---
 # 参考：常量、不变量、全流程伪代码与源码索引
 
-> 本章是速查手册。常量均摘自 OpenCode v2.6.0（`sample/opencode`，提交 `853d4fed00`）；升级源码后请按 [文档维护指南](open:meta-01-maintenance) 逐项核对。
+> 本章是速查手册。常量均摘自 OpenCode v2.6.4（`sample/opencode`，提交 `a448ad5c1c`）；升级源码后请按 [文档维护指南](open:meta-01-maintenance) 逐项核对。
 
 ## 1. 常量速查
 
@@ -59,6 +59,7 @@ questions:
 | --- | --- | --- |
 | `ToolOutput.MAX_LINES` / `MAX_BYTES` | `2_000` / `50 * 1024` | `tool-output.ts` |
 | `ToolOutput.RETENTION` / `DIRECTORY` | 7 天 / `tool-output` | 同上 |
+| `ToolOutput` 截断比例（`keepEnds`） | 首尾各 1/2（字节 ceil/floor、行数 ceil/floor） | 同上 |
 | `MAX_ATTACHMENT_BYTES` | `20 * 1024 * 1024` | `session/prompt.ts` |
 | `MAX_READ_LINES` / `MAX_READ_BYTES` | `2_000` / `50 * 1024` | `tool/read-filesystem.ts` |
 | `IMAGE_BYTES_TRIGGER` / `TARGET` | `25 MiB` / `15 MiB` | `session/model-request.ts` |
@@ -100,7 +101,7 @@ questions:
 9. **预算一致**：主请求 `maxTokens` 与估算使用同一组 `measured + estimated` 口径；`input + maxTokens` 不超过窗口 99%。
 10. **指令初始同步完整**：初始 `diff` 遇到 `Unavailable` 源会阻塞（`InitializationBlocked`），不允许带着不完整基线开跑；之后暂时不可用只保留旧值。
 11. **指令更新单调**：更新作为 `system` 消息按时间顺序追加；压缩（纪元推进）是唯一一次把它们折叠进基线的时机；revert 后要么重建到边界前状态，要么清空重建。
-12. **工具输出幂等截断**：`metadata.truncated` 已存在则不再裁剪；错误文本与成功输出走同一截断与落盘逻辑。
+12. **工具输出幂等截断**：`metadata.truncated` 已存在则不再裁剪；错误文本与成功输出走同一截断与落盘逻辑；超过上限时首尾各半截断（v2.6.4）。
 13. **媒体降级即时且无损**：不支持/超预算的媒体在请求装配时被替换成文本说明，库中原始数据不变；`boundMedia` 的切割点滞回保证缓存稳定。
 14. **费用诚实**：每次模型调用（含失败、中断、后台摘要）都在结束时记账，不因压缩失败或丢弃而漏计。
 15. **Step 即一次显式 `llm.stream`**：没有隐藏的进程内多轮工具循环；工具结果落库后由下一 Step 重新装配历史继续。

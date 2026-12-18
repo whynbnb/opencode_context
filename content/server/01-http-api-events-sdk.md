@@ -37,7 +37,7 @@ SDK 组合 Client、Core、Server（供嵌入与一体化使用）
 
 ## 2. 一份定义，多处生成
 
-`protocol/src/api.ts` 用 `HttpApi.make("server")` 组合 33 个 `HttpApiGroup`：`session`、`message`、`permission`、`agent`、`model`、`provider`、`config`、`mcp`、`plugin`、`command`、`skill`、`fs`、`shell`、`pty`、`worktree`、`vcs`、`project`、`event`、`experimental` 等；v2.6.0 的 `openapi.json` 包含 **175 条路径、217 个操作**（其中 79 条在 `/api/experimental` 下）。
+`protocol/src/api.ts` 用 `HttpApi.make("server")` 组合 33 个 `HttpApiGroup`：`session`、`message`、`permission`、`agent`、`model`、`provider`、`config`、`mcp`、`plugin`、`command`、`skill`、`fs`、`shell`、`pty`、`worktree`、`vcs`、`project`、`event`、`experimental` 等；v2.6.4 的 `openapi.json` 包含 **175 条路径、217 个操作**（其中 79 条在 `/api/experimental` 下），与 v2.6.0 持平。
 
 - **OpenAPI 生成**：`protocol/script/generate-openapi.ts` 调用 `OpenApi.fromApi(ClientApi)`，整理参数描述并稳定字段顺序后用 prettier 写出 `packages/protocol/openapi.json`；`bun run check:generated` 在 CI 检查是否过期。
 - **客户端生成**：`httpapi-codegen` 从 `ClientApi` 生成 `packages/client/src/promise/generated`、`effect/generated`、`cli-rs` 的 Rust 类型与客户端、`plugin` 的 operations 与类型定义等。实验性路由统一挂在 `client.experimental.*` 命名空间下；旧路径保留 `deprecatedClientPaths` 别名直到下一个小版本。
@@ -51,7 +51,8 @@ SDK 组合 Client、Core、Server（供嵌入与一体化使用）
 - **配对码**：`ServerPairing.issue()` 生成 16 字节随机码，缓存 TTL 5 分钟且一次性消费，用于浏览器/桌面/另一台机器安全地拿到长期会话。
 - **远程访问与策略**：`experimental.server.pair` 策略可关闭配对、已配对设备、跨机器连接与远程隧道；`remote-access.ts` / `browser-tunnel.ts` 管理隧道与浏览器流。
 - **服务发现**：本地服务启动后把 `{ id, version, url, pid, password? }` 写进 XDG state 目录的 `service.json`（`~/.local/state/opencode/service.json`，`XDG_STATE_HOME` 可覆盖；`latest` / `dev` / `beta` / `next` 通道用 `service.json`，其它通道用 `service-<channel>.json`）；`Client.Service.discover / ensure / stop` 据此找到或拉起服务，校验版本兼容性并处理重启/停机（SIGTERM 后最多等 10 秒，再留 1.5 秒刷日志）。
-- **中间件**：除鉴权外还有 `schema-error`（把 Schema 解码错误规范成 API 错误）、`defect-response`（未预期异常统一响应）、CORS（允许本地/Web 客户端）、`request-tracing`（记录请求目标并脱敏 URL 查询里的凭据）、`request-site` 等。
+- **中间件**：除鉴权外还有 `schema-error`（把 Schema 解码错误规范成 API 错误）、`defect-response`（未预期异常统一响应）、CORS（允许本地/Web 客户端，并暴露 `etag` 与 `vary`）、`request-tracing`（记录请求目标并脱敏 URL 查询里的凭据）、`request-site` 等。
+- **HTTP 缓存校验**（`middleware/etag.ts`，v2.6.4）：对 `/api/config`、`/api/config/shell`、`/api/model`、`/api/provider`、`/api/agent`、`/api/skill`、`/api/project`、`/api/location` 的缓冲 JSON `GET` / `HEAD`（≤ 2 MiB）生成弱 `ETag: W/"<sha256-base64url>"`、`Cache-Control: no-cache` 与 `Vary: Accept-Encoding, Authorization, X-OpenCode-Directory`；`If-None-Match` 命中返回 304，且 304 跳过压缩。
 
 ## 4. `/api/event`：SSE 事件流
 
@@ -67,6 +68,8 @@ event 帧格式：data: {"id":"…","type":"…","created":…,"location":…,"d
 
 - **订阅范围**：不带 `types` 时接收所有公开事件（`EventManifest.ServerDefinitions` + 插件 `rpc.*` 事件 + `server.connected`）；带 `types` 时只接收指定类型（初始的 `server.connected` 仍会发送）。`Space.Event` 只发给按 space 订阅的流，不经过总线，插件看不到。
 - **背压与语义**：每个订阅者一个容量 `SubscriberCapacity = 4096` 的 dropping 队列；队列溢出时该订阅以 `SubscriberOverflowError` 失败并断开。事件流是 **volatile** 契约：断线期间的事件不会补发（需要断点续传的客户端应重新拉取 REST 状态或用持久化事件表）。
+- **流压缩**（v2.6.4）：仅当客户端**显式**接受 `gzip`（不接受 `*` 或仅 `br`）时，`GET /api/event` 的 200 事件流用 gzip level 6 + `Z_SYNC_FLUSH` 逐帧压缩，保留 `Cache-Control: no-transform` 并追加 `Vary: Accept-Encoding`。
+- **连接保持**（v2.6.4）：本地 HTTP 服务的 `keepAliveTimeout = 60s`、`headersTimeout = 65s`（此前用运行时默认 5s）；客户端对陈旧的 `GET` / `HEAD` 连接在收到 EOF 时重试。
 - **扩展**：`EventFeed.Extension.open(streamID, send)` 允许向某条流注入事件；扩展编码失败只丢该事件，不影响主流程，扩展 `open` 失败会关闭其作用域并记日志。
 - **事件来源**：Core 的 `Bus` 同时承载持久事件（分配聚合 seq 并在同一事务投影；服务开启 `events.persist` 时还写 `event` 表载荷行，见 [事件流与投影](open:session-01-event-store)）与短暂事件（只通知，如流式 delta、`permission.asked/replied`、`session.usage.updated`）；`EventManifest` 决定哪些事件对外可见，日志里只记录少数配置/目录变更事件。
 

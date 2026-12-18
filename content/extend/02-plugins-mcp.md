@@ -72,7 +72,7 @@ Core 内的 `plugin/*.ts` 既是功能实现也是插件范例：`opencode.agent
 - **超时**：`timeout` 的三个字段在 schema 中都可选、无内置默认值；运行时未配置时默认 `startup` 30 秒、`catalog` 30 秒、`execution` 12 小时（挂接到已有会话的调用为 10 分钟）；上面示例里的数值只是示例。
 - **协议协商**：`protocol` 支持 `"auto"`（默认：先探测 `2026-07-28` 修订版，不支持则回退 legacy）、`"legacy"`（initialize 握手，最高支持 `2025-11-25` 修订版）与 `"2026-07-28"`（强制该版本，不兼容则失败）。
 - **共享连接池**（`McpPool`）：`pool` 决定多个目录配置相同服务器时是否共享一条连接。remote 默认 `true`，local 默认 `false`；只有协商到 `2026-07-28` 的连接才可共享（legacy 或被池握手拒绝的服务器在本进程生命周期内回退为每目录独立连接）。共享 key 由客户端信息、超时、协议、服务器配置与**凭据 ID**等共同决定（密钥只以指纹参与），所以不同账号不会串线。
-- **认证**：remote 服务器可配置 `oauth`（标准 OAuth 流程，另有 `headers` 静态头）或 `identity`（用某个 OIDC 身份的 Bearer token）；OAuth 凭据保存在全局凭据表并关联一个 integration，`refresh` / `revoke` 复用凭据模块的串行刷新逻辑（见 [Provider 与模型解析](open:model-01-providers-models-auth) 相关小节）。CLI 提供 `opencode mcp list/add/auth/logout`；无头或不可交互环境可走表单/配对流程。
+- **认证**：remote 服务器可配置 `oauth`（标准 OAuth 流程，另有 `headers` 静态头）或 `identity`（用某个 OIDC 身份的 Bearer token）；OAuth 凭据保存在全局凭据表并关联一个 integration，`refresh` / `revoke` 复用凭据模块的串行刷新逻辑（见 [Provider 与模型解析](open:model-01-providers-models-auth) 相关小节）。CLI 提供 `opencode mcp list/add/auth/logout`；无头或不可交互环境可走表单/配对流程。发现文档里的 issuer 接受含 `{tenantid}` 的 Microsoft Entra 模板（v2.6.4）；晚到的未知响应只记 debug 日志，不再覆盖断连原因（v2.6.3）。
 - **工具与命名空间**：服务器列出的工具注册进当前 Location 的工具表并归属该服务器命名空间；在 Code Mode 下默认通过 `execute` 的 `tools["<namespace>"].…` 暴露（`codemode: false` 可关闭）；同时提供 `list_mcp_resources` / 资源读取、`list_mcp_events`（实验性 MCP Events 订阅，状态 `pending / active / ended`）等内置工具。服务器暴露的 prompts 会被 `opencode.command` 注册成 `/server:prompt` 命令（见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent)）。
 
 ## 4. MCP 生命周期与韧性

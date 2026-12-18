@@ -10,7 +10,7 @@ questions:
 ---
 # Overview: OpenCode 2.x LLM Context Maintenance Mechanism
 
-> This document is based on the `sample/opencode` source code (OpenCode **v2.6.0**, commit `853d4fed00`) and covers only the **2.0+ architecture**, excluding 1.x and earlier versions. Every conclusion can be traced to `packages/core/src/session/`, `packages/core/src/instructions/`, and `packages/ai/src/` in the repository.
+> This document is based on the `sample/opencode` source code (OpenCode **v2.6.4**, commit `a448ad5c1c`) and covers only the **2.0+ architecture**, excluding 1.x and earlier versions. Every conclusion can be traced to `packages/core/src/session/`, `packages/core/src/instructions/`, and `packages/ai/src/` in the repository.
 
 ## 1. What Is "Context Maintenance"
 
@@ -109,7 +109,7 @@ Among them:
 | Step ends and the session is about to go idle | `precompute(..., { idle })`; register idle summary timer when conditions are met | `runner/llm.ts`, `compaction.ts` |
 | Before the next user input is promoted | `compaction.resume` tries to swap in the already-ready idle summary directly | `runner/llm.ts` `advanceToStep` |
 | User runs `/compact` | Inbox control item → manual compaction, result projected as a compaction message | `session.ts` `compact`, `runner/llm.ts` |
-| When each tool call completes | `ToolOutput.truncate` truncates to 2000 lines / 50 KiB, full content persisted to disk | `runner/step.ts`, `tool-output.ts` |
+| When each tool call completes | `ToolOutput.truncate` keeps head and tail halves when output exceeds 2000 lines / 50 KiB, full content persisted to disk | `runner/step.ts`, `tool-output.ts` |
 | After tool output enters history | context usage statistics auto-calibrated against the provider's actual tokens | `session/context-usage.ts` |
 
 ## 5. Key Terms

@@ -68,6 +68,7 @@ packages/ai/src/
 ## 4. 用量、成本与缓存
 
 - **Usage**：每个 `StreamEvent` 的 `step-finish` / `finish` 带 `usage`（输入、输出、推理、缓存读/写 token，以及 `contextSizedTokens` 之类派生值）。会话 runner 把用量汇总为 `session.usage.recorded`，投影累加到 `session_v2.cost` 与 `tokens_*`（见 [事件流与投影](open:session-01-event-store)）。
+- **配额错误保留用量窗口**（v2.6.4）：`claude-agent` 的 `QuotaExceeded` 错误带上被拒绝窗口的 JSON（`body`，例如 `{ status: "rejected", rateLimitType: "five_hour", resetsAt }`），经 `toSessionError` 写入 `response.body`，插件与 UI 无需解析消息文本。
 - **成本**：`ai/cost.ts` 的 `estimateCost` 按 `@opencode/ai` 路由模型的 `Cost`（`overrides` / `multipliers`，缓存写入价可按 `cacheTTL` 分档）和本次用量估算，结果写入流事件的 `usage.cost`；会话层 `session/usage.ts` 用 `Model.Info.cost` 兜底计费：按 `contextTokens` 选上下文价格档（`tier.type === "context"` 且超过 `tier.size`），按 input / output / reasoning 与缓存读/写（单一缓存写价）计算，provider 自报的 `usage.cost` 优先。
 - **缓存策略**：`cache-policy.ts` 默认 `"auto"`：在最后一个工具定义、首个与最后一个系统段、对话尾部放置缓存断点（`CacheHint`），既复用工具/系统/项目前缀，又让长工具循环中最近对话前缀保持可复用；`"none"` 关闭自动断点但保留手写提示。Anthropic 风格网关与 Qwen 的断点能力差异由 `gatewayCache` / `QWEN` 处理（如 Gemini 只用最后一个断点，因此自动策略要考虑不要每步重建缓存）。缓存 TTL 由 `requestTTL(request)` 读取 `request.cache.ttl`；它在 `session/model-request.ts` 中由模型的 `cache.ttl` 写入（variant 不能设置 cache）。
 

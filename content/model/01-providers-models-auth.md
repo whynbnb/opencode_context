@@ -32,7 +32,7 @@ type Provider.Info = {
 ```
 
 - **Provider 包加载**（`Provider.loadPackage`）：`package` 可以是内置的 `@opencode/ai/providers/*` 入口、`file://` 模块、已安装包，或任意 npm 包；找不到时调用 `npm.add(root)` 自动安装后再 `resolveModule` 加载。包导出 `model(modelID, settings)`，返回 `@opencode/ai` 的 `LanguageModel`（图片/视频等媒体模型走同一入口的媒体子路径）。
-- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:11-caching-providers)）。
+- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:11-caching-providers)）；`GithubCopilotPlugin` 在 v2.6.4 起支持图像模型（`type: "image"` 路由到 Images API，自动选模与标题小模型只从聊天模型里挑）。
 - **`Provider.Settings`**（也是 `Agent.request.settings` 与模型 settings 的公共字段）：`timeout`、`headerTimeout`、`chunkTimeout`、`compaction`（`summary` / `native`）、`cache`（`ttl`、`warming`）、`transport`（`http` / `websocket`）、`encoding`（`zstd` / `gzip` / `none`）、`tls`（mTLS 证书），其余键全部原样传给 provider 包（如 `baseURL`、`apiKey`、`region`）。超时默认值：总超时 `timeout` 未设；响应头超时 `300s`（`gemini` / `deepseek` 族为 `600s`）；chunk 超时 `900s`。
 
 ## 2. Model：能力、窗口、价格与变体
@@ -56,6 +56,7 @@ type Model.Info = {
 ```
 
 - **引用解析**：`Model.Ref.parse("provider/model#variant")` 拆出三段；`Model.resolveRef` 校验它是**已启用的聊天模型**（如果指向的是 image/video/decision 模型会明确提示"子代理需要聊天模型"），并校验 `variant` 存在，否则列出可用变体。
+- **音频、图像与转录**（v2.6.4）：`Model.supportsAudio` / `supportsImage` 按 `capabilities.input` 的 `audio` / `image` 前缀判断；`experimental.generate.transcription` 除专用转录模型外，也接受走 `chat-completions` 的模型或带音频输入的聊天模型（语言模型路径逐字转写），并可通过可选字段 `images` 传入视觉上下文（模型不支持图像输入时报 `InvalidRequestError`；`timestamps` 只有专用转录模型支持）。详见 [v2.6.3 → v2.6.4](open:versions-04-v2-6-4)。
 - **模型目录**：`ModelsDev` 读取内置的 `bundled` 快照（`models-dev/snapshot.txt`），并在后台从 models.dev 刷新（TTL 5 分钟，写入 KV 缓存，失败保留旧数据）；`plugin/models-dev.ts` 把目录里的 provider（带环境变量名的会注册 key/env 登录方式）和模型注入 `Provider.Service`。目录缺失或需要自定义时，配置的 `providers` 会叠加在目录之上（`config/plugin/provider.ts`）：可新增/覆盖模型、改 `limit`、指定 `baseURL`（会清掉所有模型的 per-model endpoint）、声明别名模型（`modelID` 指向原始模型），并设置默认 `model`。
 - **模型级覆盖合并**：`Model` 读取时做一次合并——provider 的 settings/headers/body 作为底，模型的覆盖在上（`mergeOverlay` / `mergeHeaders`），`package` 与 `canonical` 继承 provider，`compatibility` 浅合并。配置里 `disabled: true` 的模型（插件把它映射为 `Model.Info.enabled = false`）不会出现在 `available()` 中。
 - **默认模型**：配置的默认 `model` → 最近一个未归档顶层会话用过的模型 → 第一个可用文本模型；未登录时默认模型列表只保留免费模型（`OPENCODE_DISABLE_FREE_MODELS=1` 可关闭免费模型）。`small(providerID)` 为标题/辅助请求选择同提供方的小模型。

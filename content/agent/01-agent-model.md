@@ -21,7 +21,7 @@ type Agent.Info = {
   id: Agent.ID
   name: string
   model?: Model.Ref              // "provider/model#variant"
-  request: {                     // 配置层只拷贝 headers / body（无 settings）；v2.6.0 请求路径尚未消费
+  request: {                     // 配置层只拷贝 headers / body（无 settings）；v2.6.4 请求路径尚未消费
     headers: Record<string, string>
     body: Record<string, unknown>
   }
@@ -39,7 +39,7 @@ type Agent.Info = {
 - **`mode`**：`primary` 只能作为主会话代理；`subagent` 只能被 `subagent` 工具/子会话使用；`all` 两者皆可。选择列表会过滤掉 `subagent` 与 `hidden`。
 - **`system` vs `instructions`**：`system` 存在时**整体替换**默认 harness 提示词（`baseTranscript` 二选一）；`instructions` 才是在提示之外叠加的指令源（`core/agent`），随"当前选中 agent"以指令增量方式出现/消失（字符串形式会在切换离开时收到一条停止生效的更新；`{ selected, unselected }` 形式则原样发送两段文本）。
 - **`permissions`**：有序规则集（`{ action, resource, effect }`，`effect` 为 `allow | ask | deny`）。运行时评估是 last-match-wins：后加载/更具体的规则覆盖前面的；会话级权限再叠加在 agent 权限之上（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
-- **`request`**：配置层只把 headers / body 拷贝进 `Agent.Info.request`（`Config.Provider.Request` 没有 `settings`）；v2.6.0 的 `ModelResolver` 等请求路径尚未读取它。
+- **`request`**：配置层只把 headers / body 拷贝进 `Agent.Info.request`（`Config.Provider.Request` 没有 `settings`）；v2.6.4 的 `ModelResolver` 等请求路径尚未读取它。
 
 ## 2. 内置 Agent
 

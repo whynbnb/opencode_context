@@ -28,34 +28,35 @@ truncate(result):
   if result.metadata?.truncated != undefined: return result   // idempotent: already processed
   text = join all text blocks with newlines (do not add an extra one if the previous block already ends with a newline)
   limits = state.get()               // can be overridden by config tool_output.max_lines / max_bytes
-  totalLines = countLines(text)
-  if totalLines <= limits.maxLines && utf8Bytes(text) <= limits.maxBytes:
+  if countLines(text) <= limits.maxLines && utf8Bytes(text) <= limits.maxBytes:
       return { ...result, metadata: { ...metadata, truncated: false } }
 
-  // cut only once: take whichever is reached earlier, the line limit or the byte limit
-  end   = min(afterLines(text, limits.maxLines), byteBoundary(text, limits.maxBytes))
-  shown = text[0..end] with trailing newline removed (at most 2 chars of \r\n)
-  file  = <global.data>/tool-output/tool_<id>        // Identifier.create: 12-hex-digit timestamp + 14 base62 chars
-  write the full text to file (failure is only logged, does not block the tool)
-  // generate the notice marker: how many lines are shown, whether the cut is mid-line, where the full output is saved
-  marker = "[showing lines 1-N of M (last line cut); full output saved to <file>]"
-  bounded = trim the original content block structure to the length of shown, and insert a marker text block at the cut point
-  return { ...result, content: bounded,
+  file = <global.data>/tool-output/tool_<id>   // full output is written first (failure only logs, never blocks the tool)
+  // since v2.6.4, keep half from each end:
+  //   head: at most ceil(maxBytes/2) bytes and ceil(maxLines/2) lines
+  //   tail: at most floor(maxBytes/2) bytes and floor(maxLines/2) lines
+  { start, end, cut } = keepEnds(text, limits.maxBytes, limits.maxLines)
+  // cutNote looks like "[lines 1001-2000 of 3000 cut (10 KB); full output saved to <file>]"
+  // "part of lines …" when a cut falls inside a line; without a known total only "[10 KB cut; full output saved to …]"
+  marker = cutNote(...)
+  shown = start without trailing newline + "\n\n" + marker + "\n\n" + end without trailing newline
+  // all text blocks merge into one at the first text block's slot; non-text blocks such as file stay in place
+  return { ...result, content: text blocks merged into shown, non-text blocks kept in place,
            metadata: { ...metadata, truncated: true, outputPath?: file } }
 ```
 
 Key points:
 
-- **Byte boundaries fall back by character (grapheme)**: `byteBoundary` uses `TextEncoder.encodeInto` to avoid cutting in the middle of a UTF-8 code point; when non-ASCII is encountered it uses `Intl.Segmenter` to back up to the start of the grapheme, so flag emoji and long emoji sequences are not cut; `\r\n` is not split in half either.
-- **Line counting does not split**: `countLines` scans `\n` directly; the empty string is 0 lines, and a trailing newline does not count as an extra line.
-- **Non-text blocks (such as file references) are kept as-is**; only text blocks participate in trimming, and the `marker` is inserted only once.
-- **Full output written to disk**: located at `<global data>/tool-output/`, named `tool_<id>`; the background sweeper runs once at startup, and afterwards, only while files remain, cleans up files older than 7 days every hour (`FileRetention.cleanup`).
+- **Head and tail halves** (since v2.6.4): `keepEnds` takes at most `ceil(maxBytes/2)` bytes and `ceil(maxLines/2)` lines from the start, and at most `floor(maxBytes/2)` bytes and `floor(maxLines/2)` lines from the end; the removed middle is described by `marker` with its line range, total line count and size (`formatSize`). The two ends never overlap; cut points fall back to whole lines (when that drops no more than half) or complete UTF-8 characters (`splitCharacter` does not split multi-byte sequences), and `\r\n` is not split in half either.
+- **Line counting does not split**: `countLines` / `newlinesIn` scan `\n` bytes directly; the empty string is 0 lines, and a trailing newline does not count as an extra line.
+- **Non-text blocks (such as file references) stay in place**; all text blocks merge into a single block placed at the first text block, instead of being trimmed block by block; `marker` appears once.
+- **Full output written to disk**: located at `<global data>/tool-output/`, named `tool_<id>`; the sweeper runs once at startup, and afterwards, only while files remain, cleans up files older than 7 days every hour (`FileRetention.cleanup`); when the write fails, `outputPath` is omitted and the notice becomes `full output could not be saved: …`.
 - **Idempotent marker**: if the tool itself already set `metadata.truncated` (for example `read` pagination, `grep` truncation), unified truncation lets it pass through.
-- When tool output is too large, what the model sees is a readable preview plus a file path (`metadata.outputPath`); when needed it can read it in pages with `read` again or explore with a shell.
+- `execute` and `shell` no longer trim strings themselves (`94330ee312`); everything goes through `ToolOutput`. What the model sees is both ends plus the file path (`metadata.outputPath`), which it can read in pages with `read` or explore with a shell.
 
 ### 1.1 Tool-Side Pagination
 
-The `read` tool itself paginates at **`MAX_READ_LINES = 2_000` lines / `MAX_READ_BYTES = 50 KiB`** (`tool/read-filesystem.ts`); when exceeded it returns a `next` cursor and appends `[Output truncated. Continue reading with offset: N]` to the end of the text; when a single line exceeds 50 KiB it only gives an explanation and shows an excerpt of the first 2,000 characters of that line (when read by a Code Mode script it instead errors directly, because scripts require exact file text). `grep` also truncates when the result exceeds `ToolOutput.MAX_BYTES` and appends a "narrow your search" hint. These are the first gate, and `ToolOutput.truncate` is the second.
+The `read` tool itself paginates at **`MAX_READ_LINES = 2_000` lines / `MAX_READ_BYTES = 50 KiB`** (`tool/read-filesystem.ts`); when exceeded it returns a `next` cursor and appends `[Output truncated. Continue reading with offset: N]` to the end of the text; when a single line exceeds 50 KiB it only gives an explanation and shows an excerpt of the first 2,000 characters of that line (when read by a Code Mode script it instead errors directly, because scripts require exact file text). `grep` also truncates when the result exceeds `ToolOutput.MAX_BYTES` and appends a "narrow your search" hint. These are the first gate, and `ToolOutput.truncate` is the second. When reading a media file (image, audio, video, PDF), the result text is `<Image|Video|Audio|PDF> read successfully: <path> [<mime>]` (path and mime added in v2.6.4), and the file block carries `name: path`.
 
 ## 2. Attachment Ingestion: Size Limits and Image Normalization
 

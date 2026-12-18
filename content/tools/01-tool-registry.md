@@ -42,7 +42,7 @@ type Tool.Info = {
 
 | 工具名 | 作用 | 备注 |
 | --- | --- | --- |
-| `read` | 读文件/目录 | 默认最多 2000 行/项；文件缺失时在同目录做规范等价名（NFC、空格、弯引号）恢复与错根路径重定位，近似名（`similar`）只作为错误里的 “Did you mean” 建议 |
+| `read` | 读文件/目录 | 默认最多 2000 行/项；文件缺失时在同目录做规范等价名（NFC、空格、弯引号）恢复与错根路径重定位，近似名（`similar`）只作为错误里的 “Did you mean” 建议；读取媒体时结果文本为 `<Image|Video|Audio|PDF> read successfully: <path> [<mime>]`（v2.6.4 起附上路径与 mime；文件块带 `name: path`） |
 | `write` / `edit` | 写文件 / 精确替换 | 写入与编辑经 `FileWrite` / `FileMutation`（权限、格式化、BOM/锁等；快照与撤销尚未实现，源码中只有 TODO）；`edit` 要求 `newString !== oldString` |
 | `patch` | 应用补丁文本 | 与 `edit/write` 互斥：GPT-5+ 暴露 `patch`，其余模型暴露 `edit/write`（`modelTools`） |
 | `shell` | 执行 shell 命令 | 前台等待默认超时、可后台化、超长输出交给 `ToolOutput` 截断 |
@@ -77,6 +77,7 @@ type Tool.Info = {
 - **内容归一化**：`normalizeContent` 保证结果内容是 `text` / `file` 内容块数组；声明了 `output` Schema 的工具必须返回 `output`，否则视为工具 bug 报错。
 - **嵌套调用可见性**：Code Mode 里一次 `execute` 内部调用的工具拥有自己的 `CallID`，但权限请求通过 `Permission.nested(call, parent)` 归到外层调用行上显示；`execute.before` 的 outcome 在挂起恢复后直接复用，不重复触发。
 - **Code Mode 工具目录**：`options.codemode` 决定工具在 `execute` 沙箱里的签名（可用 `pinned: true` 常驻目录，或自定义 `description/input/output` 缩短签名）；`snapshot()` 生成 `codeModeCatalog`，由 `CodeModeTool` 构造成 `tools.<path>(...)` 目录。没有 `codemode` 选项的工具默认也进入目录，但 `codemode: false` 的（如 `subagent`）不会。
+- **持久 REPL 提示**（v2.6.4）：`execute` 在持久 REPL 模式下提示模型把中间结果留在变量里、只返回下一步决策需要的内容，避免大结果直接进入对话上下文。
 
 ## 4. 工具快照：这一步模型能看到什么
 
@@ -97,6 +98,6 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 ## 5. 与上下文模块的衔接
 
-- 工具结果进入历史前要经过统一截断（2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:07-limits-media-tools)。
+- 工具结果进入历史前要经过统一的首尾各半截断（上限 2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:07-limits-media-tools)。
 - 工具定义作为稳定前缀的一部分排在 system / 指令之后，工具列表变化会改写前缀；因此快照顺序与内容应保持确定，见 [请求解剖](open:02-request-assembly) 与 [缓存与 Provider 适配](open:11-caching-providers)。
 - 工具调用/结果在消息投影中的类型与重放规则，见 [消息投影与历史边界](open:03-message-projection)。

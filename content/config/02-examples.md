@@ -418,7 +418,7 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
 
 - `buffer: "20%"` 表示在窗口下方留 20%，即 80% 满时触发自动压缩；也可写 token 数。未配置时留 `max(15%, 16k)`（窗口不足 32k 只留 15%），并且留空量不小于窗口时该值被忽略。
 - `keep.tokens` 是压缩后保留的最近历史预算（不是被保留的 token 上限硬切点）；`background: true` 在接近自动压缩时后台预写摘要，冷启动即可换入。
-- `tool_output` 把超过行数或字节阈值的工具输出截断，完整内容写盘保留 7 天；`media.image.auto_resize` 关闭后超限图片直接拒绝。
+- `tool_output` 把超过行数或字节阈值的工具输出首尾各半截断，完整内容写盘保留 7 天；`media.image.auto_resize` 关闭后超限图片直接拒绝。
 - `idle_compaction` 是 opt-in-only flag：在 200k+ 输入 token 的空闲会话缓存过期前预写摘要，必须显式开启。
 - `warming` 也可放在 provider 或 model 的 `settings.cache.warming` 里覆盖（布尔值或 `{ interval, duration }`）。
 
@@ -486,9 +486,9 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
 ```
 
 - `formatter` 不配置时不会启用任何格式化器；设为 `true` 启用全部已安装工具对应的内置格式化器；对象形式按名称覆盖（`command` 中的 `$FILE` 替换为被写入文件的路径，`disabled: true` 关闭内置格式化器）。同一键在低优先级文档设为布尔值时重置之前所有设置。
-- `lsp` 的 `command` / `extensions` / `env` / `initialization` 与 formatter 类似；v2.6.0 核心的 LSP 运行时仍以 TODO 存在，配置用于对齐未来与客户端能力。
+- `lsp` 的 `command` / `extensions` / `env` / `initialization` 与 formatter 类似；v2.6.4 核心的 LSP 运行时仍以 TODO 存在，配置用于对齐未来与客户端能力。
 - `worktree.directory` 相对项目主检出目录解析，支持 `~/`；`watcher.ignore` 追加到 Location 监听忽略列表。
-- `enterprise.url` 配置企业分享服务；`share` 字段（`manual` / `auto` / `disabled`）保留在 schema 中，但 v2.6.0 核心已不再消费它（`session.share` 键位标记为 "session sharing was removed"）。
+- `enterprise.url` 配置企业分享服务；`share` 字段（`manual` / `auto` / `disabled`）保留在 schema 中，但 v2.6.x 核心已不再消费它（`session.share` 键位标记为 "session sharing was removed"）。
 
 ## 9. 实验性开关与 Flags
 

@@ -64,7 +64,7 @@ This table covers every top-level key of `Config.Info` (roughly in source order)
 | `plugins` | Plugin target strings or `{ package, options }`; a leading `-` removes one | Only auto-discovered and built-in plugins | [Plugins](open:extend-02-plugins-mcp) |
 | `mcp` | `timeout` (`startup` / `catalog` / `execution`) and `servers` (local / remote configs) | No MCP servers | [MCP](open:extend-02-plugins-mcp) |
 | `compaction` | `auto`, `background`, `keep.tokens`, `buffer` (such as `"20%"` or a token count) | `auto: true`, `background: true`, `keep: 15000`; `buffer` reserves `max(15%, 16k)` | [Summary Compaction](open:09-compaction-summary) |
-| `tool_output` | `max_lines`, `max_bytes` | `2000` lines, `51200` bytes (50 KiB) | [Tool Output](open:07-limits-media-tools) |
+| `tool_output` | `max_lines`, `max_bytes` | `2000` lines, `51200` bytes (50 KiB); over-limit output keeps head and tail halves | [Tool Output](open:07-limits-media-tools) |
 | `media.image` | `auto_resize`, `max_width`, `max_height`, `max_base64_bytes` | `true`, `2000`, `2000`, `5 MiB` | [Tool Output and Media](open:07-limits-media-tools) |
 | `warming` | Boolean or `{ prompt, interval, duration }`; `interval` may be `"auto"` | `false` (no keep-alive) | [Caching and Provider Adaptation](open:11-caching-providers) |
 | `shell` | Executable path | `ShellSelect` picks from `/etc/shells` etc. (fish and nu are refused) | [Shell and Permission Engine](open:tools-02-shell-permissions) |
@@ -75,7 +75,7 @@ This table covers every top-level key of `Config.Info` (roughly in source order)
 | `watcher.ignore` | Glob string array | No extra ignores | [Configuration System](open:extend-01-config) |
 | `websearch` | `false` or `{ provider: "random" | "<id>" }` | No default provider (uses a saved choice, or the user/client picks one) | [Tool Registry](open:tools-01-tool-registry) |
 | `update` | `"disable"` / `"notify"` / `"auto"` | Host default | [Server and Clients](open:server-02-clients-automation-runtime) |
-| `share` | `"manual"` / `"auto"` / `"disabled"` | Retained in schema and normalization only; v2.6.0 core no longer consumes it (session sharing was removed) | [Configuration System](open:extend-01-config) |
+| `share` | `"manual"` / `"auto"` / `"disabled"` | Retained in schema and normalization only; 2.6.x core no longer consumes it (session sharing was removed) | [Configuration System](open:extend-01-config) |
 | `enterprise.url` | Enterprise sharing service URL | Not enabled | [Server and Clients](open:server-02-clients-automation-runtime) |
 | `username` | Display name and telemetry identity | System/host default | — |
 | `timezone` | IANA time zone name, such as `Asia/Shanghai` | Server local zone (used for schedules) | [Server and Clients](open:server-02-clients-automation-runtime) |
@@ -143,7 +143,7 @@ The shared fields of `Provider.Settings` (the `settings` common to provider / mo
 ## 7. Context, Compaction, and Tool Environment
 
 - **`compaction`**: `auto` controls automatic compaction, `background` pre-writes a summary in the background as auto-compaction approaches, `keep.tokens` is the recent-history budget kept after compaction, and `buffer` is the room reserved below the context window (a percentage string `"1%"`–`"99%"` or a token count; when unset `calculateCeiling` reserves `max(15%, 16k)`, or only 15% when the window is below 32k). See [Summary Compaction](open:09-compaction-summary) and [Background and Native Compaction](open:10-compaction-background-native).
-- **`tool_output`**: tool output exceeding `max_lines` or `max_bytes` is truncated, with the full output written to disk and retained for 7 days; see [Tool Output and Media](open:07-limits-media-tools).
+- **`tool_output`**: tool output exceeding `max_lines` or `max_bytes` keeps head and tail halves, with the full output written to disk and retained for 7 days; see [Tool Output and Media](open:07-limits-media-tools).
 - **`media.image`**: image input switches and limits; when `auto_resize` is on it tries resizing first, otherwise images over `max_base64_bytes` are refused; see [Tool Output and Media](open:07-limits-media-tools).
 - **`warming`**: sends keep-alive requests for recently active sessions so the prompt cache does not expire; can be overridden per provider / model through `settings.cache.warming`; see [Caching and Provider Adaptation](open:11-caching-providers).
 - **`shell` / `formatter` / `lsp` / `snapshots` / `worktree.directory` / `watcher.ignore`**: environment parameters for execution and editing tools; `formatter`'s `command` uses `$FILE` as the file placeholder; `watcher.ignore` is appended to the Location watcher's ignore list; see [Shell and Permission Engine](open:tools-02-shell-permissions) and [Formatting and LSP](open:extend-02-plugins-mcp).

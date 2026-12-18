@@ -64,7 +64,7 @@ OpenCode 的可配置内容可以拆成三类：**模型与调用**（用哪个�
 | `plugins` | 插件目标字符串或 `{ package, options }`；以 `-` 开头表示移除 | 只加载自动发现与内置插件 | [插件扩展](open:extend-02-plugins-mcp) |
 | `mcp` | `timeout`（`startup` / `catalog` / `execution`）与 `servers`（local / remote 配置） | 无 MCP 服务器 | [MCP](open:extend-02-plugins-mcp) |
 | `compaction` | `auto`、`background`、`keep.tokens`、`buffer`（如 `"20%"` 或 token 数） | `auto: true`、`background: true`、`keep: 15000`、`buffer` 为 `max(15%, 16k)` 留空 | [总结式压缩](open:09-compaction-summary) |
-| `tool_output` | `max_lines`、`max_bytes` | `2000` 行、`51200` 字节（50 KiB） | [工具输出](open:07-limits-media-tools) |
+| `tool_output` | `max_lines`、`max_bytes` | `2000` 行、`51200` 字节（50 KiB）；超限时首尾各半截断 | [工具输出](open:07-limits-media-tools) |
 | `media.image` | `auto_resize`、`max_width`、`max_height`、`max_base64_bytes` | `true`、`2000`、`2000`、`5 MiB` | [工具输出与媒体](open:07-limits-media-tools) |
 | `warming` | 布尔值或 `{ prompt, interval, duration }`；`interval` 可为 `"auto"` | `false`（不保活） | [缓存与 Provider 适配](open:11-caching-providers) |
 | `shell` | 可执行文件路径 | 由 `ShellSelect` 从 `/etc/shells` 等选择（禁止 fish、nu） | [Shell 与权限引擎](open:tools-02-shell-permissions) |
@@ -75,7 +75,7 @@ OpenCode 的可配置内容可以拆成三类：**模型与调用**（用哪个�
 | `watcher.ignore` | glob 字符串数组 | 不额外忽略 | [配置系统](open:extend-01-config) |
 | `websearch` | `false` 或 `{ provider: "random" | "<id>" }` | 未指定默认 Provider（沿用已保存的选择，或由用户/客户端选择） | [工具注册](open:tools-01-tool-registry) |
 | `update` | `"disable"` / `"notify"` / `"auto"` | 宿主默认 | [服务与客户端](open:server-02-clients-automation-runtime) |
-| `share` | `"manual"` / `"auto"` / `"disabled"` | 仅保留在 schema 与归一化中；v2.6.0 核心不再消费（会话分享已移除） | [配置系统](open:extend-01-config) |
+| `share` | `"manual"` / `"auto"` / `"disabled"` | 仅保留在 schema 与归一化中；2.6.x 核心不再消费（会话分享已移除） | [配置系统](open:extend-01-config) |
 | `enterprise.url` | 企业分享服务地址 | 未启用 | [服务与客户端](open:server-02-clients-automation-runtime) |
 | `username` | 显示名与遥测身份 | 系统/宿主默认 | — |
 | `timezone` | IANA 时区名，如 `Asia/Shanghai` | 服务器本地时区（用于调度） | [服务与客户端](open:server-02-clients-automation-runtime) |
@@ -143,7 +143,7 @@ OpenCode 的可配置内容可以拆成三类：**模型与调用**（用哪个�
 ## 7. 上下文、压缩与工具环境
 
 - **`compaction`**：`auto` 控制自动压缩，`background` 在接近自动压缩时后台预写摘要，`keep.tokens` 是压缩后保留的最近历史预算，`buffer` 是在窗口下方预留的空间（百分比字符串 `"1%"`–`"99%"` 或 token 数；未设时 `calculateCeiling` 取 `max(15%, 16k)`，窗口不足 32k 时只留 15%）。详见 [总结式压缩](open:09-compaction-summary) 与 [后台与原生压缩](open:10-compaction-background-native)。
-- **`tool_output`**：工具输出超过 `max_lines` 或 `max_bytes` 就截断，完整输出落盘并保留 7 天；详见 [工具输出与媒体](open:07-limits-media-tools)。
+- **`tool_output`**：工具输出超过 `max_lines` 或 `max_bytes` 时首尾各半截断，完整输出落盘并保留 7 天；详见 [工具输出与媒体](open:07-limits-media-tools)。
 - **`media.image`**：图片输入开关与限制，`auto_resize` 开启时先尝试缩放，否则直接按 `max_base64_bytes` 拒绝；详见 [工具输出与媒体](open:07-limits-media-tools)。
 - **`warming`**：为最近活跃的会话发保活请求，避免 prompt cache 过期；可在 provider / model 的 `settings.cache.warming` 上按范围覆盖；详见 [缓存与 Provider 适配](open:11-caching-providers)。
 - **`shell` / `formatter` / `lsp` / `snapshots` / `worktree.directory` / `watcher.ignore`**：执行与编辑工具的环境参数；`formatter` 的 `command` 用 `$FILE` 占位待格式化文件；`watcher.ignore` 追加到 Location 文件监听忽略列表；详见 [Shell 与权限引擎](open:tools-02-shell-permissions) 与 [格式化与 LSP](open:extend-02-plugins-mcp)。

@@ -74,7 +74,8 @@ The main top-level fields of `Config.Info`: `model`, `default_agent`, `permissio
 - File content changes, newly appearing config files, and additions/removals of `.opencode` directories all produce `Watcher.Update`;
 - `Config`'s `changes()` stream is the input for all domain observers: `ConfigEntryObserver.observeSources` causes agents and commands to rescan their directory sets and `reload()`; formatter, MCP, plugins, providers, skills, instructions, etc. reload their `State` via `ConfigEntryObserver.observe` (listening to `config.updated`) or their own watchers;
 - Config reload itself also debounces and coalesces concurrent events to avoid churn when editors save; changes to managed sources or integration documents go through the same path;
-- Plugin source code (local directories or the `plugins/` directory) is additionally watched directly by `ConfigPluginSource` at plugin paths outside the config root, and plugins are reactivated after changes.
+- Plugin source code (local directories or the `plugins/` directory) is additionally watched directly by `ConfigPluginSource` at plugin paths outside the config root, and plugins are reactivated after changes;
+- The watcher itself gained robustness in v2.6.4: missing directories no longer churn at boot, skill watchers no longer reset repeatedly, and resubscribing a replaced directory awaits the prior unsubscribe first.
 
 This is the mechanism behind "editing `AGENTS.md`, adding a `command/*.md`, or changing the MCP config in `opencode.json` takes effect without a restart"; the next request assembly reads the new agent / tool / instruction state (see the context module [Instructions System](open:05-instructions) and [Request Anatomy](open:02-request-assembly)).
 

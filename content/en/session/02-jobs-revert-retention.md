@@ -56,6 +56,7 @@ Key points:
 
 - **stage does not change message history**: stage only restores files and records the revert marker; messages and the cached prefix remain, so Redo can undo Undo without rebuilding context. The TUI merely hides messages after the revert point in the UI and puts the reverted user input back into the input box.
 - **Only commit actually deletes history**: deletion happens inside the projection transaction, removing all messages with `seq >= boundary.seq` together with inbox rows; if a compaction checkpoint was deleted, the history boundary naturally falls back to an earlier checkpoint or the original transcript.
+- **`files: false` moves only the message boundary** (since v2.6.3): `revert.stage` accepts `files: false`, skipping all Git snapshot capture, file restore and diff computation; the staged result has `snapshot` as `undefined` and an empty `files` array, recording only the revert boundary `messageID`.
 - **Snapshot (`Snapshot`)**: `capture()` captures the file tree within the Location as a content-addressed tree ID (depends on Git; a no-op when `snapshots: false` or in non-local environments); each assistant message records `snapshot.start` and the list of changed files, which stage uses to choose files to restore; `diff` / `files` can compare two trees. Snapshots apply only to local environments (`environment.local`).
 - **Cannot Undo while busy**: calling `revert.stage` during session execution returns `BusyError`; the caller (CLI/TUI) first interrupts and waits for idle.
 

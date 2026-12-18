@@ -56,6 +56,7 @@ Undo 的持久层分三步，`session/revert.ts` 负责文件，projector 负责
 
 - **stage 不改消息历史**：stage 只恢复文件并记下回退标记，消息与缓存前缀仍在；因此 Redo 可以在不重建上下文的情况下撤销 Undo。TUI 只是把回退点之后的消息在界面上隐藏，并把被撤销的用户输入放回输入框。
 - **commit 才真正删历史**：删除发生在投影事务里，`seq >= boundary.seq` 的全部消息与 inbox 行一并删除；如果删掉了压缩 checkpoint，历史边界会自然退回到更早的 checkpoint 或原始转录。
+- **`files: false` 只移动消息边界**（v2.6.3 起）：`revert.stage` 可传 `files: false`，此时跳过全部 Git 快照捕获、文件恢复与差异计算，staged 结果里的 `snapshot` 为 `undefined`、`files` 为空数组，只记录回退边界 `messageID`。
 - **快照（`Snapshot`）**：`capture()` 把 Location 范围内的文件树捕获为内容寻址的树 ID（依赖 Git，`snapshots: false` 或非本地环境时为 no-op）；每个 assistant 消息记录 `snapshot.start` 与变更文件列表，stage 时据此选择要恢复的文件；`diff` / `files` 可比较两棵树。快照只作用于本地环境（`environment.local`）。
 - **忙碌时不可 Undo**：会话执行中调用 `revert.stage` 返回 `BusyError`，调用方（CLI/TUI）会先中断并等待空闲。
 

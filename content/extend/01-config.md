@@ -74,7 +74,8 @@ OPENCODE_CONFIG_CONTENT
 - 文件内容、新出现的配置文件、`.opencode` 目录增删都会产生 `Watcher.Update`；
 - `Config` 的 `changes()` 流是所有领域观察器的输入：`ConfigEntryObserver.observeSources` 让 agents 与 commands 按目录集合重新扫描并 `reload()`；formatter、MCP、plugins、providers、skills、instructions 等则通过 `ConfigEntryObserver.observe`（监听 `config.updated`）或各自的 watcher 重新加载 `State`；
 - 配置重载自身也做防抖与并发合并，避免编辑器保存时抖动；托管来源或集成文档变化走同一条路径；
-- 插件源码（本地目录或 `plugins/` 目录）另有 `ConfigPluginSource` 直接 watch 配置根之外的插件路径，变化后重新激活插件。
+- 插件源码（本地目录或 `plugins/` 目录）另有 `ConfigPluginSource` 直接 watch 配置根之外的插件路径，变化后重新激活插件；
+- 监听器本身也在 v2.6.4 补了稳健性：缺失目录不再在启动时反复抖动，技能监听不再反复重置，重新订阅被替换的目录前先等待旧的取消完成。
 
 这就是"改 `AGENTS.md`、加一个 `command/*.md` 或修改 `opencode.json` 的 MCP 配置，无需重启即生效"的机制来源；下一次请求装配会读取新的 agent / 工具 / 指令状态（见上下文模块 [指令系统](open:05-instructions) 与 [请求解剖](open:02-request-assembly)）。
 

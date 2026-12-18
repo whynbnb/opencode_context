@@ -4,6 +4,19 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.6.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)；以 git tag 为分析节点，从 `v2.6.0`（`9399e28ed5`）起对比 `v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`（无 `v2.6.2` tag），更早的 tag 忽略。此前记录的 `853d4fed00` 实际位于 `v2.6.1` 与 `v2.6.3` 之间，本轮起按真实 tag 提交对齐。
+- **added**（版本差异模块 `versions`，Module 09）:
+  - 新增 `content/versions/` 与 `content/en/versions/` 共 4 章（中英镜像）：`01-overview`（tag 节点总览与按模块影响索引）、`02-v2-6-1`（仅桌面端维护）、`03-v2-6-3`（临时目录指令、`/goal` 压缩前缀、持久终端、回退快照、MCP）、`04-v2-6-4`（工具输出首尾截断、非交互 shell 环境、音频模型与转录图像上下文、Copilot 图像模型、HTTP/SSE 优化）；只记录与架构模块相关的差异与新增功能，略去桌面端、性能、CI 等细节。
+  - `doc.config.json` 新增 `versions` 模块与 `en` 文案/relations、相关模块关系，`source` 更新为 `v2.6.4` / `a448ad5c1c`，`docVersion` 升至 4.6.0，`updated` 2026-12-18。
+- **changed**（正文同步到 v2.6.4）:
+  - 上下文：`ToolOutput` 截断改为首尾各半（`keepEnds` / `cutNote` / 文本块合并；`execute`、`shell` 不再各自裁剪），更新 `context/01`、`context/07`、`context/13`、`config/01` 中英文；指令顺序新增 `core/temp-dir`（从 `core/environment` 拆出，远程机器 cwd 时移除），更新 `context/05`；`claude-agent` 设置 `CLAUDE_CODE_DISABLE_ARTIFACT=1`（`context/06`）。
+  - 工具：`read` 媒体结果带路径与 mime、shell 非交互环境默认值 `NON_INTERACTIVE_ENV`、Code Mode 持久 REPL 提示（`tools/01`、`tools/02`）；持久终端解析配置 shell 与 `quiet` 取消（`server/02`、`tools/02`）。
+  - 模型：音频对话模型与转录图像上下文、GitHub Copilot 图像模型、Claude 配额错误保留用量窗口（`model/01`、`model/02`）。
+  - 会话 / 扩展 / 服务：`revert.stage` 的 `files: false` 跳过 Git 快照（`session/02`）；MCP OAuth 接受 Entra `{tenantid}` 模板与 watcher 稳健性（`extend/01`、`extend/02`）；HTTP 弱 ETag/304、SSE `gzip + Z_SYNC_FLUSH`、keep-alive 60s（`server/01`）；OpenAPI 计数保持 175 路径 / 217 操作。
+  - 版本号与模块数同步：`00-start`、`config/01`、`config/02`、`agent/01`、`context/01`、`context/13` 中英文；`README.md`、`README.zh-CN.md`、中英文维护指南（tag 节点同步流程与 `versions` 核对项）；`docs/index.html` 重新生成（约 2,555 KiB）。
+
 ## [4.5.0] - 2026-12-17
 
 - **source**: opencode `v2.6.0` (`853d4fed00`)

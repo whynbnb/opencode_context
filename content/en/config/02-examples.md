@@ -418,7 +418,7 @@ A model can declare its own variants (`variants`) and request settings; a varian
 
 - `buffer: "20%"` reserves 20% below the window, meaning auto-compaction triggers at 80% full; a token count is also accepted. When unset it reserves `max(15%, 16k)` (only 15% for windows below 32k), and a buffer that leaves no room is ignored.
 - `keep.tokens` is the recent-history budget kept after compaction (not a hard cut point); `background: true` pre-writes the summary in the background as auto-compaction approaches so a cold resume can swap it in.
-- `tool_output` truncates tool output beyond the line or byte threshold and writes the full content to disk for 7 days; with `media.image.auto_resize` off, oversized images are refused outright.
+- `tool_output` keeps head and tail halves of tool output beyond the line or byte threshold and writes the full content to disk for 7 days; with `media.image.auto_resize` off, oversized images are refused outright.
 - `idle_compaction` is an opt-in-only flag: it pre-writes a summary for idle sessions with 200k+ input tokens before the prompt cache expires, and must be enabled explicitly.
 - `warming` can also be overridden in a provider's or model's `settings.cache.warming` (a boolean or `{ interval, duration }`).
 
@@ -486,9 +486,9 @@ A model can declare its own variants (`variants`) and request settings; a varian
 ```
 
 - With no `formatter` config, no formatter is enabled; `true` enables every built-in formatter whose tool is installed; the object form overrides by name (`$FILE` in `command` is replaced by the written file's path, `disabled: true` disables a built-in formatter). A boolean value in a lower-priority document resets every earlier setting for the same key.
-- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; in v2.6.0 core the LSP runtime still exists as a TODO, and the config aligns with future and client-side capabilities.
+- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; in v2.6.4 core the LSP runtime still exists as a TODO, and the config aligns with future and client-side capabilities.
 - `worktree.directory` resolves relative to the project's primary checkout and supports `~/`; `watcher.ignore` is appended to the Location watcher's ignore list.
-- `enterprise.url` configures the enterprise sharing service; `share` (`manual` / `auto` / `disabled`) remains in the schema, but v2.6.0 core no longer consumes it (the `session.share` keybind is marked "session sharing was removed").
+- `enterprise.url` configures the enterprise sharing service; `share` (`manual` / `auto` / `disabled`) remains in the schema, but v2.6.x core no longer consumes it (the `session.share` keybind is marked "session sharing was removed").
 
 ## 9. Experimental Switches and Flags
 

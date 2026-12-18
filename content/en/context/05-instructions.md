@@ -148,11 +148,12 @@ The order of `Instructions.combine([...])` in `SessionContext.select` is the bas
  6. core/machines/v2           Paired machine descriptions
  7. core/instructions          Project/user-level instruction discovery (InstructionDiscovery)
  8. core/date                  Today's date
- 9. core/environment           <env> block: working directory/workspace/git/platform/temp directory (or machine cwd)
-10. core/cwd-instructions      AGENTS.md / CLAUDE.md of the session cwd itself (can search across ancestors)
-11. core/secrets               Environment secret usage guidance (env_secrets flag)
-12. api/<key>                  Session-level dynamic entries InstructionEntry (in lexicographic key order)
-13. core/agent                 The current agent's dedicated instructions (last, see below)
+ 9. core/environment           <env> block: working directory/workspace/git/platform (or machine cwd)
+10. core/temp-dir              Temporary-directory hint (removed when the cwd is on a remote machine)
+11. core/cwd-instructions      AGENTS.md / CLAUDE.md of the session cwd itself (can search across ancestors)
+12. core/secrets               Environment secret usage guidance (env_secrets flag)
+13. api/<key>                  Session-level dynamic entries InstructionEntry (in lexicographic key order)
+14. core/agent                 The current agent's dedicated instructions (last, see below)
 ```
 
 The source comments state the ordering intent explicitly:
@@ -177,10 +178,11 @@ The value of `AgentInstructions.make(agent)` is not raw text, but:
 
 Because the same key covers all agents, switching between two agents that both have instructions produces only **one** update.
 
-### 3.2 Change Text for `core/date` / `core/environment`
+### 3.2 Change Text for `core/date` / `core/environment` / `core/temp-dir`
 
 - Date: `initial: "Today's date: <date>"`; `changed: "Today's date is now: <date>"`.
-- Environment: `initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`; `changed: "The environment you are running in is now:\n<env>…</env>"`. The `<env>` contents depend on the session cwd: for the local default directory it takes the local machine's workspace/git/platform; for `machine:/path` it only declares machine and cwd; for other local paths it only declares cwd and platform.
+- Environment: `initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`; `changed: "The environment you are running in is now:\n<env>…</env>"`. The `<env>` contents depend on the session cwd: for the local default directory it takes the local machine's workspace/git/platform; for `machine:/path` it only declares machine and cwd; for other local paths it only declares cwd and platform. The temporary-directory hint has moved to `core/temp-dir` (since v2.6.3) and no longer appears inside `<env>`.
+- Temporary directory: locally `Prefer <tmp> over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`, with `changed` rendering the current path the same way; when the cwd is on a paired machine (`cwd.machine`) it becomes `Instructions.removed` with the removal text `The server temporary directory <path> no longer applies while running on another machine.`, and it reappears after switching back to local.
 - `core/cwd-instructions` changes: re-render the full text; on removal, `"The previous working directory instructions no longer apply."`. On a temporary read failure (`discovered.unavailable`), if a stored value already exists it returns `Unavailable` to keep the old value; otherwise it still returns the ancestor files that were successfully read, and only returns `Removed` when none were read (similarly when environment `availability !== Ready`: with an old value `Unavailable`, without one `Removed`), avoiding blocking the first step while offline.
 - The `read` tool also, after a successful read, **discovers AGENTS.md/CLAUDE.md along the ancestors of the target path** and injects them as persistable synthetic instructions (see `sessionInstructions.discover` in `tool/plugin/read.ts`); these messages carry `metadata.instruction.paths` and are categorized as `agents_local` / `agents_global` in context usage analysis.
 

@@ -8,7 +8,7 @@
 
 - 唯一入口：**[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - 只覆盖 **2.0+ 架构**；1.0 及更早版本不在范围内。
-- 当前对照源码：`opencode v2.6.0`（提交 `853d4fed00`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。
+- 当前对照源码：`opencode v2.6.4`（提交 `a448ad5c1c`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`），更早的 tag 忽略。
 
 ## 模块地图（同一 HTML 内的视图）
 
@@ -22,6 +22,7 @@
 | 06 | 配置与扩展 | `#/m/extend` | 配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件、MCP 生命周期与连接池、Formatter |
 | 07 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
 | 08 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
+| 09 | 版本差异 | `#/m/versions` | 4 章：tag 节点总览与按模块影响索引，以及 `v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4` 的差异与新功能（只保留与架构模块相关的部分） |
 | M | 文档维护 | `#/m/meta` | 仓库结构、构建校验、新增模块/章节/组件、单页路由、继续看映射、源码同步清单 |
 
 模块之间通过 `doc.config.json` 的 `relations` 建立有向关系（首页展示关系表、模块视图显示「相关模块」），正文用 `open:<章节 slug>|<小节片段>` 跨模块引用，不把内容堆在同一屏。
@@ -38,6 +39,7 @@
 8. **打印**：模块视图整页打印（全部已展开）；演示视图打印前自动展开组件内折叠细节。
 9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个演示组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
 10. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 13 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
+11. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引。
 
 ## 构建
 
@@ -72,15 +74,16 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── 00-cheatsheet.md  # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
 │   ├── context/          # 01-overview.md … 13-reference.md
 │   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章
+│   ├── versions/         # 版本差异：01-overview … 04-v2-6-4（以 git tag 为节点）
 │   ├── meta/01-maintenance.md
-│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 9 个模块同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与 10 个模块同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```
 
 ## 长期维护
 
-- **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——查看 `sample/opencode` 从 `doc.config.json` 记录的 `commit` 到新版本的差异，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
+- **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——拉取 tag，以 `doc.config.json` 记录的 tag 为起点逐个对比新 tag（`git diff <旧tag> <新tag>`），在 `content/versions/` 按 tag 记录与架构模块相关的差异与新增功能，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`source.tag`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
 - **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`）；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续与双语标题结构一致。
 - **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
 - **新增互动组件**：在 `content/00-demo.md` 与 `content/en/00-demo.md` 的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。

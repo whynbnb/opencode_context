@@ -42,7 +42,7 @@ Built-in tools live in `packages/core/src/tool/plugin/*.ts` and are registered a
 
 | Tool name | Purpose | Notes |
 | --- | --- | --- |
-| `read` | Read files/directories | Up to 2000 lines/entries by default; when a file is missing, performs canonical-equivalent-name (NFC, spaces, curly quotes) recovery and wrong-root path relocation in the same directory; near names (`similar`) are only offered as "Did you mean" suggestions in the error |
+| `read` | Read files/directories | Up to 2000 lines/entries by default; when a file is missing, performs canonical-equivalent-name (NFC, spaces, curly quotes) recovery and wrong-root path relocation in the same directory; near names (`similar`) are only offered as "Did you mean" suggestions in the error; reading media returns result text `<Image|Video|Audio|PDF> read successfully: <path> [<mime>]` (path and mime added in v2.6.4; the file block carries `name: path`) |
 | `write` / `edit` | Write files / exact replacement | Writes and edits go through `FileWrite` / `FileMutation` (permissions, formatting, BOM/lock, etc.; snapshots and undo are not yet implemented, only TODO in the source); `edit` requires `newString !== oldString` |
 | `patch` | Apply patch text | Mutually exclusive with `edit/write`: GPT-5+ exposes `patch`, other models expose `edit/write` (`modelTools`) |
 | `shell` | Execute shell commands | Waits in foreground with a default timeout, can be backgrounded, oversized output handed to `ToolOutput` for truncation |
@@ -77,6 +77,7 @@ Input JSON
 - **Content normalization**: `normalizeContent` guarantees result content is an array of `text` / `file` content blocks; tools that declare an `output` Schema must return `output`, otherwise it is reported as a tool bug error.
 - **Nested call visibility**: a tool called inside one `execute` in Code Mode has its own `CallID`, but permission requests are attributed via `Permission.nested(call, parent)` to the outer call row for display; the outcome of `execute.before` is reused directly after suspension and resume, and is not triggered again.
 - **Code Mode tool catalog**: `options.codemode` determines the tool's signature in the `execute` sandbox (use `pinned: true` to keep it in the catalog, or customize `description/input/output` to shorten the signature); `snapshot()` produces `codeModeCatalog`, which `CodeModeTool` turns into a `tools.<path>(...)` catalog. Tools without a `codemode` option also enter the catalog by default, but those with `codemode: false` (such as `subagent`) do not.
+- **Persistent REPL guidance** (v2.6.4): in persistent REPL mode, `execute` tells the model to keep intermediate results in variables and return only what the next decision needs, keeping large results out of conversation context.
 
 ## 4. Tool Snapshot: What the Model Can See at This Step
 
@@ -97,6 +98,6 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 ## 5. Connection to the Context Module
 
-- Before tool results enter history they go through unified truncation (2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:07-limits-media-tools).
+- Before tool results enter history they go through unified head-and-tail truncation (up to 2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:07-limits-media-tools).
 - Tool definitions sit as part of the stable prefix after system / instructions, so changes to the tool list rewrite the prefix; therefore snapshot order and content should stay deterministic, see [Request Anatomy](open:02-request-assembly) and [Caching and Provider Adaptation](open:11-caching-providers).
 - For the types and replay rules of tool calls/results in message projection, see [Message Projection and History Boundaries](open:03-message-projection).

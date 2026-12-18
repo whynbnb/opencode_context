@@ -10,7 +10,7 @@ questions:
 ---
 # 总览：OpenCode 2.x 的大模型上下文维护机制
 
-> 本文档基于 `sample/opencode` 源码（OpenCode **v2.6.0**，提交 `853d4fed00`）整理，只覆盖 **2.0+ 架构**，不讨论 1.x 及更早版本。所有结论均可在仓库的 `packages/core/src/session/`、`packages/core/src/instructions/`、`packages/ai/src/` 中找到出处。
+> 本文档基于 `sample/opencode` 源码（OpenCode **v2.6.4**，提交 `a448ad5c1c`）整理，只覆盖 **2.0+ 架构**，不讨论 1.x 及更早版本。所有结论均可在仓库的 `packages/core/src/session/`、`packages/core/src/instructions/`、`packages/ai/src/` 中找到出处。
 
 ## 1. 什么是"上下文维护"
 
@@ -109,7 +109,7 @@ questions:
 | Step 结束且会话即将空闲 | `precompute(..., { idle })`；满足条件时注册空闲摘要定时器 | `runner/llm.ts`、`compaction.ts` |
 | 下一条用户输入被提升前 | `compaction.resume` 尝试直接换入已就绪的空闲摘要 | `runner/llm.ts` `advanceToStep` |
 | 用户执行 `/compact` | Inbox 控制项 → 手动压缩，结果投射为 compaction 消息 | `session.ts` `compact`、`runner/llm.ts` |
-| 每个工具调用完成时 | `ToolOutput.truncate` 截断到 2000 行 / 50 KiB，完整内容落盘保留 | `runner/step.ts`、`tool-output.ts` |
+| 每个工具调用完成时 | `ToolOutput.truncate` 超过 2000 行 / 50 KiB 时首尾各半截断，完整内容落盘保留 | `runner/step.ts`、`tool-output.ts` |
 | 工具输出进入历史后 | 上下文使用统计按 provider 真实 token 自动校准 | `session/context-usage.ts` |
 
 ## 5. 关键术语

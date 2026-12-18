@@ -55,7 +55,8 @@ Permission.assert(input)
 
 `shell` 工具的权限请求由 `shell/permissions.ts` 的 `requests()` 生成，核心是 `ShellParse.scan(command, program, cwd)`：
 
-- **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表显式禁止 `fish` 与 `nu`（`deny: true`，不兼容约定的 shell 语法/钩子），`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 服务本身负责进程生命周期：持久 PTY 守护进程让命令在服务重启后仍可接管，输出捕获文件保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。
+- **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表显式禁止 `fish` 与 `nu`（`deny: true`，不兼容约定的 shell 语法/钩子），`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 服务本身负责进程生命周期：持久 PTY 守护进程让命令在服务重启后仍可接管，输出捕获文件保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。持久终端创建时若未显式给 `command`，会按会话所在位置解析配置的 shell，失败保持 `$SHELL` 回退（v2.6.3 起）。
+- **非交互环境默认值**（`NON_INTERACTIVE_ENV`，v2.6.4）：管道驱动的 shell 命令注入 `TERM=dumb`、`NO_COLOR=1`、`COLORTERM=""`、`PAGER=cat`、`GIT_PAGER=cat`、`GH_PAGER=cat`、`GIT_TERMINAL_PROMPT=0`、`GIT_EDITOR=false`、`GIT_SEQUENCE_EDITOR=false`、`DEBIAN_FRONTEND=noninteractive`、`CARGO_TERM_PROGRESS_WHEN=never`、`PIP_NO_INPUT=1`、`PIP_PROGRESS_BAR=off`、`OPENCODE_TERMINAL=1`，避免分页器、交互提示、ANSI 样式与进度条挂起或污染输出；交互式 PTY 保持自己的终端设置。
 - **扫描结果**：解析器把命令拆成各子命令（`&&`、`||`、`;`、管道等）与重定向/目录参数，生成：
   - 目录请求：命令参数中解析出的目录若落在项目目录之外，产生 `external_directory` 请求（资源为目标目录）；
   - shell 请求：每个子命令产生 `shell` 资源（同时给出可保存的前缀模式 `save`）；`once` 模式会清空 `save`（即不允许 “Allow always”），资源仍按解析出的各子命令给出，仅在没有可解析子命令时回退为整条原始命令。

@@ -148,11 +148,12 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
  6. core/machines/v2           配对机器说明
  7. core/instructions          项目/用户级指令发现（InstructionDiscovery）
  8. core/date                  今天日期
- 9. core/environment           <env> 块：工作目录/workspace/git/平台/临时目录（或机器 cwd）
-10. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（可跨祖先查找）
-11. core/secrets               环境密钥使用说明（env_secrets flag）
-12. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
-13. core/agent                 当前 agent 的专属 instructions（最后，见下）
+ 9. core/environment           <env> 块：工作目录/workspace/git/平台（或机器 cwd）
+10. core/temp-dir              临时目录提示（远程机器 cwd 时移除）
+11. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（可跨祖先查找）
+12. core/secrets               环境密钥使用说明（env_secrets flag）
+13. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
+14. core/agent                 当前 agent 的专属 instructions（最后，见下）
 ```
 
 源码注释明确了排序意图：
@@ -177,10 +178,11 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 
 因为同一个 key 覆盖所有 agent，在两个有指令的 agent 之间切换只会产生**一条**更新。
 
-### 3.2 `core/date` / `core/environment` 的变化文案
+### 3.2 `core/date` / `core/environment` / `core/temp-dir` 的变化文案
 
 - 日期：`initial: "Today's date: <date>"`；`changed: "Today's date is now: <date>"`。
-- 环境：`initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`；`changed: "The environment you are running in is now:\n<env>…</env>"`。`<env>` 内容取决于会话 cwd：本地默认目录取本机 workspace/git/platform；`machine:/path` 时只声明 machine 与 cwd；本机其它路径只声明 cwd 与平台。
+- 环境：`initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`；`changed: "The environment you are running in is now:\n<env>…</env>"`。`<env>` 内容取决于会话 cwd：本地默认目录取本机 workspace/git/platform；`machine:/path` 时只声明 machine 与 cwd；本机其它路径只声明 cwd 与平台。临时目录提示已拆到 `core/temp-dir`（v2.6.3 起），不再出现在 `<env>` 内。
+- 临时目录：本地为 `Prefer <tmp> over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`，`changed` 同样渲染当前路径；cwd 在配对机器（`cwd.machine`）时为 `Instructions.removed`，移除文案 `The server temporary directory <path> no longer applies while running on another machine.`，切回本地后重新出现。
 - `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。读取临时失败（`discovered.unavailable`）时，已有存储值就返回 `Unavailable` 保留旧值，否则仍返回成功读到的祖先文件，一个都没读到才返回 `Removed`（环境 `availability !== Ready` 时同理：有旧值 `Unavailable`，无旧值 `Removed`），避免离线阻塞首步。
 - 读取工具（`read`）还会在读取成功后**发现目标路径祖先上的 AGENTS.md/CLAUDE.md**，作为可持久化的 synthetic 指令注入（见 `tool/plugin/read.ts` 中的 `sessionInstructions.discover`），这类消息带 `metadata.instruction.paths`，在上下文用量分析中归入 `agents_local` / `agents_global`。
 

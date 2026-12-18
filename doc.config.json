@@ -1,14 +1,14 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.5.0",
-  "updated": "2026-12-17",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异，各自成视图又互相链接，全部切换都在同一页面内完成。",
+  "docVersion": "4.6.0",
+  "updated": "2026-12-18",
   "source": {
     "name": "opencode",
-    "version": "2.6.0",
-    "commit": "853d4fed00",
-    "tag": "v2.6.0",
+    "version": "2.6.4",
+    "commit": "a448ad5c1c",
+    "tag": "v2.6.4",
     "path": "sample/opencode"
   },
   "modules": [
@@ -302,6 +302,45 @@
       ]
     },
     {
+      "id": "versions",
+      "title": "版本差异",
+      "eyebrow": "Module 09 · Releases",
+      "tagline": "以 git tag 为分析节点：v2.6.0 之后每个版本的差异与新增功能。",
+      "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接。",
+      "tags": [
+        "版本",
+        "Tag",
+        "差异",
+        "升级"
+      ],
+      "relations": [
+        {
+          "module": "context",
+          "note": "工具输出首尾截断、临时目录指令独立与 /goal 压缩前缀稳定都是上下文装配变化"
+        },
+        {
+          "module": "tools",
+          "note": "Shell 非交互环境默认值、read 媒体结果路径与 mime、持久终端配置 shell"
+        },
+        {
+          "module": "model",
+          "note": "音频对话模型与转录图像上下文、GitHub Copilot 图像模型、Claude 配额用量窗口"
+        },
+        {
+          "module": "server",
+          "note": "HTTP 弱 ETag/304、SSE gzip 压缩与 keep-alive 调整"
+        },
+        {
+          "module": "extend",
+          "note": "MCP OAuth 的 Entra 模板与监听器稳健性修复"
+        },
+        {
+          "module": "session",
+          "note": "revert.stage 的 files: false 跳过 Git 快照，只移动消息边界"
+        }
+      ]
+    },
+    {
       "id": "meta",
       "kind": "meta",
       "title": "文档维护",
@@ -324,7 +363,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients — each its own view, all linked, with every switch happening inside the same page.",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs — each its own view, all linked, with every switch happening inside the same page.",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -459,6 +498,26 @@
           "session": "The server graph owns the database, Jobs and restart-recovery services",
           "tools": "Remote machines and persistent terminals extend the environments tools can operate on",
           "model": "Provider lists, the model catalog and credential endpoints are served by the server"
+        }
+      },
+      "versions": {
+        "title": "Release Diffs",
+        "eyebrow": "Module 09 · Releases",
+        "tagline": "Git tags as analysis nodes: the differences and new features of each release after v2.6.0.",
+        "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters.",
+        "tags": [
+          "Releases",
+          "Tags",
+          "Diffs",
+          "Upgrades"
+        ],
+        "relations": {
+          "context": "Tool output head/tail truncation, the standalone temp-dir instruction and the compaction-stable /goal prefix are all context assembly changes",
+          "tools": "Shell non-interactive environment defaults, read media result path and mime, persistent terminals resolving the configured shell",
+          "model": "Audio chat models and image context for transcription, GitHub Copilot image models, Claude quota usage window",
+          "server": "HTTP weak ETag/304, SSE gzip compression and keep-alive adjustments",
+          "extend": "MCP OAuth Entra template and watcher robustness fixes",
+          "session": "revert.stage with files: false skips Git snapshots and moves only the message boundary"
         }
       },
       "meta": {
