@@ -38,14 +38,14 @@
       <a class="btn btn-ghost" href="#/m/meta">维护指南 →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+      <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
       <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="模块与预计阅读时间">11 个模块 · 37 章 · 约 271 分钟 · 更新于 2026-12-18</span>
     </div>
   </header>
   <section class="landing hub-landing" id="hub-landing">
 <h2 id="h-ce994828">怎么读这份文档<a class="anchor" href="#/hub/h-ce994828" aria-hidden="true" tabindex="-1">#</a></h2>
-<ul><li><strong>先选模块</strong>：10 个技术模块各自成视图，全部在同一页面内切换，不打开新文档</li><li><strong>版本差异单独成模块</strong>：以 git tag 为节点，从 v2.6.0 起看每个版本改了什么、新增了什么</li><li><strong>参考手册随查随用</strong>：术语表、环境变量与路径、CLI、HTTP API / SDK 与错误分类集中在参考手册，按需跳转</li><li><strong>模块可连接</strong>：每个模块都有「相关模块」和交叉链接，概念互相引用而不是堆在一起</li><li><strong>上下文演示单独成视图</strong>：想动手试，切到「上下文机制」的互动演示，可与章节左右并排阅读</li><li><strong>按问题找答案</strong>：每个模块视图都能搜索章节与问题，章节头的「本章回答」列出它解决的问题</li></ul>
+<ul><li><strong>先选模块</strong>：10 个技术模块各自成视图，全部在同一页面内切换，不打开新文档</li><li><strong>版本差异单独成模块</strong>：以 git tag 为节点，从 v2.6.0 起看每个版本改了什么、新增了什么</li><li><strong>参考手册随查随用</strong>：术语表、环境变量与路径、CLI、HTTP API / SDK 与错误分类集中在参考手册，按需跳转</li><li><strong>模块可连接</strong>：每个模块都有「相关模块」和交叉链接，概念互相引用而不是堆在一起</li><li><strong>上下文演示单独成视图</strong>：想动手试，切到「上下文机制」的互动演示，可与章节左右并排阅读</li><li><strong>按问题找答案</strong>：每个模块视图都能搜索章节与问题，章节头的「本章回答」列出它解决的问题</li><li><strong>原理为主</strong>：这是一份原理导向的架构说明书，只配少量上手说明（速查卡）与配置配方（配置手册），不写逐步操作教程</li></ul>
 <h2 id="h-d206f3e4">模块之间怎么联系<a class="anchor" href="#/hub/h-d206f3e4" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul><li><strong>一次请求是主线</strong>：上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去</li><li><strong>会话与存储是地基</strong>：所有模块的状态最终都通过事件投影进 SQLite，或落在 Blob / KV 里</li><li><strong>代理与扩展决定边界</strong>：Agent 选择模型、权限与指令；插件、MCP 与配置决定这些从哪里来；想直接改配置，从「配置手册」查可配置项与配方</li><li><strong>服务与客户端是外壳</strong>：TUI、Desktop、CLI 与自动化都是本地服务的客户端，共享同一套 HTTP API 与事件流</li></ul>
 
@@ -91,7 +91,7 @@
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这份文档是单页面应用：首页、模块视图与互动演示都在这一个 HTML 里按需切换，不打开新文档；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见 <a href="#/m/meta">文档维护指南</a>。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -108,7 +108,7 @@
       <a class="btn btn-ghost" href="#/m/config">配置手册 →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+      <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
       <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="速查卡与定位">速查卡 · 每个主题直达详细章节 · 更新于 2026-12-18</span>
     </div>
@@ -126,7 +126,7 @@
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是独立的速查卡视图，不混入模块章节；返回 <a href="#/hub">模块首页</a> 或打开 <a href="#/m/config">配置手册</a>。所有视图都在同一个 HTML 内按需切换。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -143,7 +143,7 @@
       <a class="btn btn-ghost" href="#/m/context">上下文模块 →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+      <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
       <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="章节与预计时间">上下文机制 · 13 章 · 约 95 分钟 · 更新于 2026-12-18</span>
     </div>
@@ -194,7 +194,7 @@
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「上下文机制」的互动演示视图；返回 <a href="#/hub">模块首页</a> 或打开 <a href="#/m/context">上下文机制</a>章节视图。所有视图都在同一个 HTML 内按需切换。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -233,7 +233,7 @@
         </div>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>13</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>6</span></button><button class="filter-chip" type="button" data-level-filter="deep">深入 <span>6</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/session"><span class="card-num">02</span>会话与存储</a><span class="mr-note">历史边界与 compaction checkpoint 落在 session_message；投递与指令纪元通过事件投影持久化</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">工具输出统一截断后才进入历史；工具调用与结果参与消息投影</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">上下文窗口上限、价格与缓存价来自模型目录；原生压缩取决于 provider 路由</span></li><li><a href="#/m/agent"><span class="card-num">03</span>代理与技能</a><span class="mr-note">Agent 决定系统提示、指令与工具快照；子代理拥有独立上下文</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">MCP 说明与技能目录是上下文指令源；插件钩子可改写请求与压缩</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">事件流推送用量与压缩进度；HTTP 接口触发手动压缩并暴露用量分析</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">compaction、tool_output、media 与 warming 等配置项直接改变上下文预算与压缩行为</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">13 章 · 约 95 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2424,7 +2424,7 @@ U      = 一条 user 消息或 automation 任务</code></pre></div>
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「上下文机制」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/context/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -2448,7 +2448,7 @@ U      = 一条 user 消息或 automation 任务</code></pre></div>
         <p class="hero-desc">会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 后台任务、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">inbox 投递、revert commit 与压缩落地都通过事件投影写表</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">工具执行产生事件；截断后的完整输出落盘并按 7 天保留</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">服务重启凭 job 表与 wake_on_restart 恢复；自动化按会话 ID 投递 prompt</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">KV 的 plugin:&lt;id&gt; 命名空间供插件存储使用；配置热更新经 watcher 触发</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 12 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2532,7 +2532,7 @@ U      = 一条 user 消息或 automation 任务</code></pre></div>
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「会话与存储」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/session/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -2556,7 +2556,7 @@ U      = 一条 user 消息或 automation 任务</code></pre></div>
         <p class="hero-desc">会话的行为由 Agent 定义：字段、内置 build / general / explore 等角色、默认选择、配置与 Markdown 加载；Command 把模板变成输入，Skill 按需加载说明书，Subagent 开独立会话并异步回报。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">agent 的 system / instructions / permissions / model 在请求装配时生效；子代理上下文独立</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">agent.permissions 是权限策略的 base 层；工具快照按 agent 过滤</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">agent.model 只是 Model.Ref，由模型解析器校验可用性与认证</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">agents / commands / skills 配置与 Markdown 文件由配置系统热加载；插件可 transform 注册表</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">agents 与 Markdown agent 文件是 Agent 身份、提示词与权限的配置入口；完整字段与示例见配置手册</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 13 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2645,7 +2645,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「代理与技能」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/agent/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -2669,7 +2669,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
         <p class="hero-desc">模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>2</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">工具结果是历史的大头，经过统一截断与媒体预算才进入请求</span></li><li><a href="#/m/agent"><span class="card-num">03</span>代理与技能</a><span class="mr-note">权限策略由 agent 与会话规则层叠；subagent 与 skill 也是工具</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">托管/配置策略约束工具与插件；Formatter 在文件写入后运行</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">模型策略决定暴露 patch 还是 edit/write，并影响 Code Mode 工具目录</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">permissions 与 policies 在 opencode.jsonc 中声明；规则写法、顺序与默认值见配置手册</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 14 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2764,7 +2764,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「工具与权限」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/tools/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -2788,7 +2788,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
         <p class="hero-desc">从 Model.Ref 到一次真实模型调用：Provider 接入包与内置插件、models.dev 模型目录合并、凭据/OAuth/身份、变体覆盖、@opencode/ai 的协议适配、错误分类与重试策略。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">limit.context 与价格是窗口预算和计费输入；缓存策略影响前缀复用</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">providers 配置与内置 provider 插件共同构成模型目录</span></li><li><a href="#/m/agent"><span class="card-num">03</span>代理与技能</a><span class="mr-note">agent.model 与 request 覆盖在解析时合并到请求</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">模型与 Provider 列表经 HTTP API 暴露；凭据存于 credential 表</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">providers、model 与 identities 配置决定模型目录、网关与公司身份；配方见配置手册</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 13 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2876,7 +2876,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「模型与 Provider」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/model/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -2900,7 +2900,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
         <p class="hero-desc">OpenCode 如何被配置和扩展：配置发现与覆盖顺序、JSONC 变量替换、归一化与迁移、热重载、实验性 Flags；插件来源与钩子域、内置插件；MCP local/remote、协议协商、共享连接池、状态机与工具/说明注入。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">MCP 说明与技能目录作为指令源进入上下文；插件钩子可改写请求与压缩</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">MCP 工具注册进工具表；policies 约束工具、MCP、技能与插件</span></li><li><a href="#/m/agent"><span class="card-num">03</span>代理与技能</a><span class="mr-note">Markdown agent / command / skill 都从配置目录发现并热加载</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">配置与插件热更新通过 HTTP API 与事件流通知客户端</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">配置系统负责发现与合并；配置手册按主题梳理全部可配置项并给出配方</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 13 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -2993,7 +2993,7 @@ OPENCODE_CONFIG_CONTENT
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「配置与扩展」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/extend/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3017,7 +3017,7 @@ OPENCODE_CONFIG_CONTENT
         <p class="hero-desc">按主题梳理 OpenCode 2.x 的全部可配置内容：模型与 Provider、Agent 身份与提示词、权限与组织策略、指令/命令/技能、压缩与媒体、工具环境、MCP 与插件、运行时开关与默认值；并给出权限边界、自定义 Agent、网关与模型覆盖、压缩调优、公司身份等可直接套用的 JSONC / Markdown 配方。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/agent"><span class="card-num">03</span>代理与技能</a><span class="mr-note">Agent 身份、系统提示词与权限字段的语义与加载顺序见代理与技能模块</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">权限规则求值链路、Shell 解析与组织策略动作表见工具与权限模块</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">Provider 包、模型目录、凭据与变体解析机制见模型与 Provider 模块</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">配置发现、层叠、变量替换、热重载与 Flags 机制见配置与扩展模块</span></li><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">compaction、tool_output、media 与 warming 对上下文预算与压缩的影响见上下文机制模块</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">update、share、enterprise、automations 等运行时行为由服务与客户端实现</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 23 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -3452,7 +3452,7 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「配置手册」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/config/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3476,7 +3476,7 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
         <p class="hero-desc">本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；CLI、TUI、Rust/Rune Desktop、远程机器、持久终端、worktree 与自动化。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">会话与压缩通过 HTTP API 触发；事件流推送用量与状态</span></li><li><a href="#/m/session"><span class="card-num">02</span>会话与存储</a><span class="mr-note">服务图持有数据库、Job 与重启恢复服务</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">远程机器与持久终端扩展了工具可操作的环境</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">Provider 列表、模型目录与凭据接口由服务端提供</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">2 章 · 约 13 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -3559,7 +3559,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「服务与客户端」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/server/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3585,7 +3585,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
         <p class="hero-desc">以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>4</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>2</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>2</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">工具输出首尾截断、临时目录指令独立与 /goal 压缩前缀稳定都是上下文装配变化</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">Shell 非交互环境默认值、read 媒体结果路径与 mime、持久终端配置 shell</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">音频对话模型与转录图像上下文、GitHub Copilot 图像模型、Claude 配额用量窗口</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">HTTP 弱 ETag/304、SSE gzip 压缩与 keep-alive 调整</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">MCP OAuth 的 Entra 模板与监听器稳健性修复</span></li><li><a href="#/m/session"><span class="card-num">02</span>会话与存储</a><span class="mr-note">revert.stage 的 files: false 跳过 Git 快照，只移动消息边界</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">4 章 · 约 23 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -3646,7 +3646,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「版本差异」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/versions/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3673,7 +3673,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
         <p class="hero-desc">交叉检索型参考：全站术语中英对照与概念索引、XDG 目录与环境变量、配置发现来源、CLI 子命令与参数、HTTP API 路由与 @opencode/client / @opencode/sdk 调用示例、AIError 与 HTTP 错误分类及重试/退出行为。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>5</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">进阶 <span>4</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">上下文术语（Boundary、Anchor、Epoch、压缩检查点）与错误分类中的溢出/媒体限制恢复都指向上下文机制章节</span></li><li><a href="#/m/config"><span class="card-num">07</span>配置手册</a><span class="mr-note">配置字段的完整语义与配方在配置手册；环境变量与路径在本模块速查</span></li><li><a href="#/m/tools"><span class="card-num">04</span>工具与权限</a><span class="mr-note">工具定义、权限规则与 CLI 工具调用的对应关系</span></li><li><a href="#/m/model"><span class="card-num">05</span>模型与 Provider</a><span class="mr-note">AIError 分类、重试与 Provider/模型解析在模型模块展开</span></li><li><a href="#/m/extend"><span class="card-num">06</span>配置与扩展</a><span class="mr-note">Flags、插件与 MCP 的机制说明，以及扩展开发示例在配置与扩展模块</span></li><li><a href="#/m/server"><span class="card-num">08</span>服务与客户端</a><span class="mr-note">HTTP API 路由、鉴权与服务发现、客户端与自动化的运行形态</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">5 章 · 约 47 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -3778,7 +3778,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「参考手册」模块视图；返回 <a href="#/hub/modules">模块首页</a>，或阅读 <a href="#/m/meta">文档维护指南</a>。内容源在 <code>content/reference/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3801,7 +3801,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
         <p class="hero-desc">这份文档自己的维护手册：多模块仓库结构、单页路由、构建校验、内容模型、跨模块 open: 链接、继续看映射、交互组件约定与源码升级同步清单。</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="按难度筛选"><button class="filter-chip active" type="button" data-level-filter="all">全部 <span>1</span></button><button class="filter-chip" type="button" data-level-filter="beginner">入门 <span>1</span></button></div><span class="chapters-hint">全部章节直接展开，不再折叠；搜索与难度筛选作用于本模块</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">相关模块</span><span class="mr-hint">跨模块链接直接在当前页面内切换视图</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>上下文机制</a><span class="mr-note">互动演示、继续看映射与单页路由规则在维护指南中统一说明</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="文档版本">文档 v4.9.0</span>
+          <span class="badge badge-doc" title="文档版本">文档 v4.9.1</span>
           <span class="badge badge-src" title="对照源码版本与提交">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="章节与预计阅读时间">1 章 · 约 5 分钟 · 更新于 2026-12-18</span>
         </div>
@@ -3916,7 +3916,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>基于 OpenCode 2.6.4 (a448ad5c1c) 源码整理 · 仅覆盖 2.0+ 架构</p>
     <p>这是「文档维护」模块视图；返回 <a href="#/hub/modules">模块首页</a>。内容源在 <code>content/meta/</code>，运行 <code>node build.mjs</code> 重新生成。</p>
-    <p class="footer-muted">文档版本 v4.9.0 · 最后更新 2026-12-18</p>
+    <p class="footer-muted">文档版本 v4.9.1 · 最后更新 2026-12-18</p>
   </footer>
 </div>
 </section>
@@ -3950,14 +3950,14 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
       <a class="btn btn-ghost" href="#/m/meta">Maintenance guide →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+      <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
       <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="Modules and estimated reading time">11 modules · 37 chapters · ~271 min · Updated 2026-12-18</span>
     </div>
   </header>
   <section class="landing hub-landing" id="hub-landing">
 <h2 id="h-ce994828">How to read these docs<a class="anchor" href="#/hub/h-ce994828" aria-hidden="true" tabindex="-1">#</a></h2>
-<ul><li><strong>Pick a module first</strong>: each of the 10 technical modules is its own view; everything switches inside this single page, without opening new documents</li><li><strong>Release diffs are their own module</strong>: git tags as nodes, showing what each version changed and added since v2.6.0</li><li><strong>Reference handbook for lookups</strong>: glossary, environment variables and paths, CLI, HTTP API / SDK and error classification live together in the Reference module</li><li><strong>Modules connect</strong>: every module has &quot;Related modules&quot; and cross-links, so concepts reference each other instead of piling up in one place</li><li><strong>The context demo is its own view</strong>: to try things hands-on, switch to the interactive demo in &quot;Context Management&quot; and read it side by side with the chapters</li><li><strong>Find answers by question</strong>: every module view can search chapters and questions, and each chapter header's &quot;This chapter answers&quot; lists the questions it solves</li></ul>
+<ul><li><strong>Pick a module first</strong>: each of the 10 technical modules is its own view; everything switches inside this single page, without opening new documents</li><li><strong>Release diffs are their own module</strong>: git tags as nodes, showing what each version changed and added since v2.6.0</li><li><strong>Reference handbook for lookups</strong>: glossary, environment variables and paths, CLI, HTTP API / SDK and error classification live together in the Reference module</li><li><strong>Modules connect</strong>: every module has &quot;Related modules&quot; and cross-links, so concepts reference each other instead of piling up in one place</li><li><strong>The context demo is its own view</strong>: to try things hands-on, switch to the interactive demo in &quot;Context Management&quot; and read it side by side with the chapters</li><li><strong>Find answers by question</strong>: every module view can search chapters and questions, and each chapter header's &quot;This chapter answers&quot; lists the questions it solves</li><li><strong>Principles first</strong>: this is a principles-oriented architecture guide with just a little usage guidance (cheatsheet) and config recipes (Configuration Handbook), not a step-by-step operations manual</li></ul>
 <h2 id="h-d206f3e4">How the modules relate<a class="anchor" href="#/hub/h-d206f3e4" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul><li><strong>One request is the main thread</strong>: context management assembles the request, tools and permissions decide what can be done, and models and providers send it out</li><li><strong>Sessions and storage are the foundation</strong>: state from every module is eventually projected into SQLite through events, or stored in Blob / KV</li><li><strong>Agents and extensions define the boundaries</strong>: the Agent chooses the model, permissions and instructions; plugins, MCP and config decide where those come from; to change config directly, start from the Configuration Handbook for options and recipes</li><li><strong>Server and clients are the shell</strong>: TUI, Desktop, CLI and automation are all clients of the local server, sharing one HTTP API and event stream</li></ul>
 
@@ -4003,7 +4003,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>These docs are a single-page app: the hub, module views and interactive demo all switch on demand inside this one HTML file without opening new documents; content sources are in <code>content/</code> (English in <code>content/en/</code>), rebuild with <code>node build.mjs</code>; see the  <a href="#/m/meta">Docs Maintenance guide</a> for the maintenance workflow.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -4018,7 +4018,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
       <a class="btn btn-ghost" href="#/m/config">Configuration Handbook →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+      <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
       <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="Cheatsheet and scope">Cheatsheet · every topic links straight to detailed chapters · Updated 2026-12-18</span>
     </div>
@@ -4036,7 +4036,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the standalone cheatsheet view, kept out of the module chapters; back to <a href="#/hub">Modules home</a> or open the <a href="#/m/config">Configuration Handbook</a>. Every view switches on demand inside the same HTML file.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -4051,7 +4051,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
       <a class="btn btn-ghost" href="#/m/context">Context module →</a>
     </div>
     <div class="hero-meta">
-      <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+      <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
       <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
       <span class="badge" title="Chapters and estimated time">Context Management · 13 chapters · ~95 min · Updated 2026-12-18</span>
     </div>
@@ -4102,7 +4102,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the interactive demo view for “Context Management”; go back to <a href="#/hub">Modules home</a> or open the <a href="#/m/context">Context Management</a> chapter view. Every view switches on demand inside the same HTML file.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -4139,7 +4139,7 @@ event 帧格式：data: {&quot;id&quot;:&quot;…&quot;,&quot;type&quot;:&quot;�
         </div>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>13</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>6</span></button><button class="filter-chip" type="button" data-level-filter="deep">Deep dive <span>6</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/session"><span class="card-num">02</span>Sessions &amp; Storage</a><span class="mr-note">History boundaries and compaction checkpoints land in session_message; delivery and instruction epochs are persisted through event projection</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">Tool output is uniformly truncated before entering history; tool calls and results take part in message projection</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">Context window caps, pricing and cache prices come from the model catalog; native compaction depends on the provider route</span></li><li><a href="#/m/agent"><span class="card-num">03</span>Agents &amp; Skills</a><span class="mr-note">The Agent decides the system prompt, instructions and tool snapshot; subagents own an independent context</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">MCP instructions and the skill catalog are context instruction sources; plugin hooks can rewrite requests and compaction</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">The event stream pushes usage and compaction progress; HTTP endpoints trigger manual compaction and expose usage analysis</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">compaction, tool_output, media and warming options directly change context budgeting and compaction behavior</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">13 chapters · ~95 min · Updated 2026-12-18</span>
         </div>
@@ -6330,7 +6330,7 @@ U      = a user message or automation task</code></pre></div>
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Context Management” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/context/</code> (Chinese in <code>content/context/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6352,7 +6352,7 @@ U      = a user message or automation task</code></pre></div>
         <p class="hero-desc">How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, background Jobs, Undo/Redo staged / clear / commit, content-addressed Blobs and KV.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Inbox delivery, revert commit and compaction landing all write tables through event projection</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">Tool execution emits events; truncated full output lands on disk and is retained for 7 days</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">Server restarts recover from the job table and wake_on_restart; automation delivers prompts by session ID</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">The KV plugin namespace backs plugin storage; config hot reload is driven by the watcher</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~12 min · Updated 2026-12-18</span>
         </div>
@@ -6436,7 +6436,7 @@ U      = a user message or automation task</code></pre></div>
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Sessions &amp; Storage” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/session/</code> (Chinese in <code>content/session/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6458,7 +6458,7 @@ U      = a user message or automation task</code></pre></div>
         <p class="hero-desc">Session behavior is defined by the Agent: fields, built-in roles such as build / general / explore, default selection, config and Markdown loading; Command turns templates into input, Skill loads instructions on demand, Subagent opens an independent session and reports back asynchronously.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">The agent's system / instructions / permissions / model take effect at request assembly; subagent context is independent</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">agent.permissions is the base layer of the permission policy; the tool snapshot is filtered per agent</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">agent.model is only a Model.Ref; the model resolver validates availability and authentication</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">agents / commands / skills config and Markdown files are hot-loaded by the config system; plugins can transform registries</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">agents and Markdown agent files are the configuration entry points for agent identity, prompts and permissions; see the Configuration Handbook for full fields and examples</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~13 min · Updated 2026-12-18</span>
         </div>
@@ -6547,7 +6547,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Agents &amp; Skills” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/agent/</code> (Chinese in <code>content/agent/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6569,7 +6569,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
         <p class="hero-desc">What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing, rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>2</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Tool results are the bulk of history; they enter the request only after uniform truncation and the media budget</span></li><li><a href="#/m/agent"><span class="card-num">03</span>Agents &amp; Skills</a><span class="mr-note">The permission policy layers agent and session rules; subagent and skill are tools too</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">Managed/config policies constrain tools and plugins; Formatter runs after file writes</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">Model policy decides whether to expose patch or edit/write, and affects the Code Mode tool catalog</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">permissions and policies are declared in opencode.jsonc; see the Configuration Handbook for rule syntax, ordering and defaults</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~14 min · Updated 2026-12-18</span>
         </div>
@@ -6664,7 +6664,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Tools &amp; Permissions” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/tools/</code> (Chinese in <code>content/tools/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6686,7 +6686,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
         <p class="hero-desc">From Model.Ref to a real model call: Provider packages and built-in plugins, merging the models.dev model catalog, credentials/OAuth/identity, variant overlays, @opencode/ai protocol adaptation, error classification and retry strategy.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">limit.context and prices are inputs to window budget and billing; cache policy affects prefix reuse</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">providers config and built-in provider plugins together make up the model catalog</span></li><li><a href="#/m/agent"><span class="card-num">03</span>Agents &amp; Skills</a><span class="mr-note">agent.model and request overrides are merged into the request at resolution time</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">Model and Provider lists are exposed through the HTTP API; credentials live in the credential table</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">providers, model and identities config decide the model catalog, gateways and company identities; see the Configuration Handbook for recipes</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~13 min · Updated 2026-12-18</span>
         </div>
@@ -6774,7 +6774,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Models &amp; Providers” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/model/</code> (Chinese in <code>content/model/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6796,7 +6796,7 @@ $1 … $9         the Nth argument split on whitespace (preserving spaces inside
         <p class="hero-desc">How OpenCode is configured and extended: config discovery and override order, JSONC variable substitution, normalization and migration, hot reload, experimental flags; plugin sources and hook domains, built-in plugins; MCP local/remote, protocol negotiation, shared connection pool, state machine and tool/instruction injection.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">MCP instructions and the skill catalog enter context as instruction sources; plugin hooks can rewrite requests and compaction</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">MCP tools register into the tool table; policies constrain tools, MCP, skills and plugins</span></li><li><a href="#/m/agent"><span class="card-num">03</span>Agents &amp; Skills</a><span class="mr-note">Markdown agent / command / skill files are discovered from config directories and hot-loaded</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">Config and plugin hot updates reach clients through the HTTP API and event stream</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">The config system discovers and merges; the Configuration Handbook organizes every configurable item by topic and gives recipes</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~13 min · Updated 2026-12-18</span>
         </div>
@@ -6889,7 +6889,7 @@ Managed settings (system / MDM / group policy) ← loaded last → settings over
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Config &amp; Extensions” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/extend/</code> (Chinese in <code>content/extend/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -6911,7 +6911,7 @@ Managed settings (system / MDM / group policy) ← loaded last → settings over
         <p class="hero-desc">Every configurable item of OpenCode 2.x organized by topic: models and providers, agent identity and prompts, permissions and organization policies, instructions/commands/skills, compaction and media, tool environment, MCP and plugins, runtime switches and defaults; plus copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, gateways and model overrides, compaction tuning and company identities.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/agent"><span class="card-num">03</span>Agents &amp; Skills</a><span class="mr-note">Semantics and load order of agent identity, system prompt and permission fields live in the Agents &amp; Skills module</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">The permission evaluation chain, shell parsing and the organization-policy action table live in the Tools &amp; Permissions module</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">Provider packages, the model catalog, credentials and variant resolution live in the Models &amp; Providers module</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">Config discovery, layering, variable substitution, hot reload and Flags live in the Config &amp; Extensions module</span></li><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">How compaction, tool_output, media and warming affect context budgeting and compaction lives in the Context Management module</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">Runtime behaviors such as update, share, enterprise and automations are implemented by the Server &amp; Clients module</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~23 min · Updated 2026-12-18</span>
         </div>
@@ -7346,7 +7346,7 @@ Issue #$1: reproduce it first, then fix it and add tests. Current workspace stat
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Configuration Handbook” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/config/</code> (Chinese in <code>content/config/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -7368,7 +7368,7 @@ Issue #$1: reproduce it first, then fix it and add tests. Current workspace stat
         <p class="hero-desc">The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; CLI, TUI, Rust/Rune Desktop, remote machines, persistent terminals, worktrees and automation.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>2</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Sessions and compaction are triggered through the HTTP API; the event stream pushes usage and status</span></li><li><a href="#/m/session"><span class="card-num">02</span>Sessions &amp; Storage</a><span class="mr-note">The server graph owns the database, Jobs and restart-recovery services</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">Remote machines and persistent terminals extend the environments tools can operate on</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">Provider lists, the model catalog and credential endpoints are served by the server</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">2 chapters · ~13 min · Updated 2026-12-18</span>
         </div>
@@ -7451,7 +7451,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Server &amp; Clients” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/server/</code> (Chinese in <code>content/server/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -7475,7 +7475,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
         <p class="hero-desc">OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>4</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>2</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>2</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Tool output head/tail truncation, the standalone temp-dir instruction and the compaction-stable /goal prefix are all context assembly changes</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">Shell non-interactive environment defaults, read media result path and mime, persistent terminals resolving the configured shell</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">Audio chat models and image context for transcription, GitHub Copilot image models, Claude quota usage window</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">HTTP weak ETag/304, SSE gzip compression and keep-alive adjustments</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">MCP OAuth Entra template and watcher robustness fixes</span></li><li><a href="#/m/session"><span class="card-num">02</span>Sessions &amp; Storage</a><span class="mr-note">revert.stage with files: false skips Git snapshots and moves only the message boundary</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">4 chapters · ~23 min · Updated 2026-12-18</span>
         </div>
@@ -7536,7 +7536,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Release Diffs” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/versions/</code> (Chinese in <code>content/versions/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -7561,7 +7561,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
         <p class="hero-desc">Cross-cutting reference: Chinese–English glossary and concept index, XDG directories and environment variables, config discovery sources, CLI subcommands and flags, HTTP API routes with @opencode/client / @opencode/sdk examples, AIError and HTTP error classification with retry/exit behaviour.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>5</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button><button class="filter-chip" type="button" data-level-filter="advanced">Advanced <span>4</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Context terms (Boundary, Anchor, Epoch, compaction checkpoint) and the overflow/media-limit recovery in error classification point to the Context Management chapters</span></li><li><a href="#/m/config"><span class="card-num">07</span>Configuration Handbook</a><span class="mr-note">Full semantics and recipes for config fields live in the Configuration Handbook; environment variables and paths are quick-referenced here</span></li><li><a href="#/m/tools"><span class="card-num">04</span>Tools &amp; Permissions</a><span class="mr-note">Tool definitions, permission rules and their CLI/tool-call counterparts</span></li><li><a href="#/m/model"><span class="card-num">05</span>Models &amp; Providers</a><span class="mr-note">AIError classification, retry and Provider/model resolution are expanded in the Models module</span></li><li><a href="#/m/extend"><span class="card-num">06</span>Config &amp; Extensions</a><span class="mr-note">Flags, plugins and MCP mechanics, plus the extension development examples, live in Config &amp; Extensions</span></li><li><a href="#/m/server"><span class="card-num">08</span>Server &amp; Clients</a><span class="mr-note">HTTP API routes, auth and service discovery, and the runtime shapes of clients and automation</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">5 chapters · ~47 min · Updated 2026-12-18</span>
         </div>
@@ -7666,7 +7666,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Reference Handbook” module view; back to <a href="#/hub/modules">Modules home</a>, or read the <a href="#/m/meta">Docs Maintenance guide</a>. Content sources live in <code>content/en/reference/</code> (Chinese in <code>content/reference/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>
@@ -7687,7 +7687,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
         <p class="hero-desc">This documentation's own maintenance manual: multi-module repository layout, single-page routing, build validation, content model, cross-module open: links, Continue-reading mappings, interactive widget conventions and the source upgrade sync checklist.</p>
         <div class="chapters-tools"><div class="level-filter" role="group" aria-label="Filter by difficulty"><button class="filter-chip active" type="button" data-level-filter="all">All <span>1</span></button><button class="filter-chip" type="button" data-level-filter="beginner">Beginner <span>1</span></button></div><span class="chapters-hint">All chapters are directly expanded, no folding; search and difficulty filters apply to this module</span></div>
 <div class="module-relations"><div class="mr-head"><span class="mr-label">Related modules</span><span class="mr-hint">Cross-module links switch views right inside this page</span></div><ul><li><a href="#/m/context"><span class="card-num">01</span>Context Management</a><span class="mr-note">Interactive demos, Continue-reading mappings and single-page routing rules are explained centrally in the maintenance guide</span></li></ul></div>        <div class="hero-meta">
-          <span class="badge badge-doc" title="Docs version">Docs v4.9.0</span>
+          <span class="badge badge-doc" title="Docs version">Docs v4.9.1</span>
           <span class="badge badge-src" title="Source version and commit">OpenCode v2.6.4 · a448ad5c1c</span>
           <span class="badge" title="Chapters and estimated reading time">1 chapters · ~5 min · Updated 2026-12-18</span>
         </div>
@@ -7802,7 +7802,7 @@ sent first after connection is established: { &quot;type&quot;: &quot;server.con
     <div class="footer-rule"></div>
     <p>Based on the OpenCode 2.6.4 (a448ad5c1c) source · covers the 2.0+ architecture only</p>
     <p>This is the “Docs Maintenance” module view; back to <a href="#/hub/modules">Modules home</a>. Content sources live in <code>content/en/meta/</code> (Chinese in <code>content/meta/</code>); rebuild with <code>node build.mjs</code>.</p>
-    <p class="footer-muted">Docs version v4.9.0 · Last updated 2026-12-18</p>
+    <p class="footer-muted">Docs version v4.9.1 · Last updated 2026-12-18</p>
   </footer>
 </div>
 </template>

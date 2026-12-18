@@ -12,6 +12,7 @@ tagline: OpenCode 2.x is an event-driven, locally served coding agent. Start wit
 - **Modules connect**: every module has "Related modules" and cross-links, so concepts reference each other instead of piling up in one place
 - **The context demo is its own view**: to try things hands-on, switch to the interactive demo in "Context Management" and read it side by side with the chapters
 - **Find answers by question**: every module view can search chapters and questions, and each chapter header's "This chapter answers" lists the questions it solves
+- **Principles first**: this is a principles-oriented architecture guide with just a little usage guidance (cheatsheet) and config recipes (Configuration Handbook), not a step-by-step operations manual
 
 ## How the modules relate
 
