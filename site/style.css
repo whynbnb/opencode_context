@@ -259,6 +259,34 @@ button {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+.gsearch-btn {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.gsearch-glyph {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-faint);
+}
+.gsearch-btn kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 4px;
+  background: var(--bg-elev);
+  line-height: 1.3;
+}
+.gsearch-btn:hover kbd {
+  border-color: var(--border-strong);
+  color: var(--text-soft);
+}
 /* Avoid a flash of the default language while app.js swaps in a stored locale. */
 html.lang-pending body {
   visibility: hidden;
@@ -3199,6 +3227,18 @@ body[data-page="split"] .explorer-note {
   .search-box {
     display: none;
   }
+  .gsearch-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gsearch-btn .gsearch-label,
+  .gsearch-btn kbd {
+    display: none;
+  }
+  .gsearch-overlay {
+    padding: 4vh 8px 12px;
+  }
   .brand-text {
     max-width: 48vw;
     overflow: hidden;
@@ -3222,6 +3262,214 @@ body[data-page="split"] .explorer-note {
   }
 }
 
+/* ── global search overlay ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+html.gsearch-open,
+html.gsearch-open body {
+  overflow: hidden;
+}
+.gsearch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 9vh 16px 28px;
+  background: color-mix(in srgb, var(--text) 36%, transparent);
+}
+.gsearch-overlay[hidden] {
+  display: none;
+}
+.gsearch-panel {
+  width: min(800px, 100%);
+  max-height: min(78vh, 780px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(20, 18, 15, 0.28);
+  overflow: hidden;
+}
+.gsearch-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.gsearch-head .gsearch-glyph {
+  font-size: 18px;
+}
+.gsearch-head input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+  padding: 4px 0;
+}
+.gsearch-head input::placeholder {
+  color: var(--text-faint);
+}
+.gsearch-close {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-soft);
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.gsearch-close:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.gsearch-status {
+  padding: 8px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--border);
+  min-height: 30px;
+}
+.gsearch-status:empty {
+  display: none;
+}
+.gsearch-results {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.gsearch-empty {
+  padding: 26px 18px 30px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+}
+.gsearch-empty p {
+  margin: 0 0 14px;
+  line-height: 1.7;
+}
+.gsearch-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gsearch-example {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-soft);
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.gsearch-example:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.gsearch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 10px 12px 11px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+}
+.gsearch-item + .gsearch-item {
+  margin-top: 2px;
+}
+.gsearch-item:hover {
+  background: var(--bg-soft);
+}
+.gsearch-item.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.gsearch-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.gsearch-item.active .gsearch-crumb {
+  color: var(--text-soft);
+}
+.gs-sep {
+  opacity: 0.55;
+}
+.gsearch-title {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--text);
+}
+.gsearch-snippet {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.gsearch-results mark {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+.gsearch-item.active mark {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.gsearch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
 /* ── print ── */
 @media print {
   :root {
@@ -3237,6 +3485,7 @@ body[data-page="split"] .explorer-note {
   .topbar,
   .back-to-top,
   .reading-progress,
+  .gsearch-overlay,
   .copy-btn,
   .chapter-actions,
   .section-toc,

@@ -2017,6 +2017,9 @@ function buildPages() {
 
   const topbarActions =
     `<div class="topbar-actions">` +
+    `<button class="icon-btn gsearch-btn" id="global-search-open" type="button" data-i18n-aria="gsearch.aria" data-i18n-title="gsearch.title" aria-label="全站搜索" title="全站搜索 (Ctrl/⌘ K)">` +
+    `<span class="gsearch-glyph" aria-hidden="true">⌕</span><span class="gsearch-label" data-i18n="gsearch.trigger">全站搜索</span><kbd>⌘K</kbd>` +
+    `</button>` +
     `<div class="search-box">` +
     `<input id="chapter-search" type="search" placeholder="搜索章节 / 问题…" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.aria" autocomplete="off" aria-label="搜索">` +
     `<kbd>/</kbd>` +
@@ -2070,6 +2073,19 @@ function buildPages() {
     `  <button class="ghost-btn" type="button" id="exit-split-btn" data-i18n="split.exit">退出并排</button>\n` +
     `</div>\n` +
     `<button class="back-to-top" id="back-to-top" type="button" data-i18n-aria="top.label" data-i18n-title="top.label" aria-label="回到顶部" title="回到顶部">↑</button>\n` +
+    `<div class="gsearch-overlay" id="global-search" hidden>\n` +
+    `  <div class="gsearch-panel" role="dialog" aria-modal="true" aria-labelledby="gsearch-title">\n` +
+    `    <h2 class="sr-only" id="gsearch-title" data-i18n="gsearch.heading">全站搜索</h2>\n` +
+    `    <div class="gsearch-head">\n` +
+    `      <span class="gsearch-glyph" aria-hidden="true">⌕</span>\n` +
+    `      <input id="gsearch-input" type="search" autocomplete="off" spellcheck="false" aria-label="搜索全部章节正文" data-i18n-aria="gsearch.inputAria" data-i18n-placeholder="gsearch.placeholder" placeholder="搜索全部章节正文、术语、配置键…" />\n` +
+    `      <button type="button" class="gsearch-close" id="gsearch-close" data-i18n="gsearch.close" data-i18n-title="gsearch.closeTitle" title="关闭搜索">Esc</button>\n` +
+    `    </div>\n` +
+    `    <div class="gsearch-status" id="gsearch-status" aria-live="polite"></div>\n` +
+    `    <div class="gsearch-results" id="gsearch-results" role="listbox" aria-label="搜索结果"></div>\n` +
+    `    <div class="gsearch-foot"><span data-i18n="gsearch.hintKeys">↑↓ 选择 · Enter 打开 · Esc 关闭</span><span data-i18n="gsearch.scope">索引全部章节正文与标题 · 中英文各自索引</span></div>\n` +
+    `  </div>\n` +
+    `</div>\n` +
     templateHtml +
     `\n` +
     docDataScript +

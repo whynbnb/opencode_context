@@ -45,8 +45,29 @@
         "split.text": "并排阅读 · 左：上下文演示 / 右：上下文机制",
         "split.exit": "退出并排",
         "top.label": "回到顶部",
+        "gsearch.trigger": "全站搜索",
+        "gsearch.aria": "全站搜索（Ctrl 或 ⌘ + K）",
+        "gsearch.title": "全站搜索：全部章节正文、术语、配置键 (Ctrl/⌘ K)",
+        "gsearch.heading": "全站搜索",
+        "gsearch.inputAria": "搜索全部章节正文",
+        "gsearch.placeholder": "搜索全部章节正文、术语、配置键…",
+        "gsearch.close": "Esc",
+        "gsearch.closeTitle": "关闭搜索",
+        "gsearch.hintKeys": "↑↓ 选择 · Enter 打开 · Esc 关闭",
+        "gsearch.scope": "索引全部章节正文与标题 · 中英文各自索引",
       },
       search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…", cheatsheet: "搜索速查主题…" },
+      gsearch: {
+        idleTitle: "搜索全部章节正文",
+        idleText: (chapters, sections) =>
+          `输入关键词搜索全部 ${chapters} 章、${sections} 个小节的标题与正文，支持空格分隔多个关键词；结果按相关度排序并直达小节锚点。`,
+        hintExamples: ["keepEnds", "OPENCODE_CONFIG_CONTENT", "权限规则", "checkpoint"],
+        count: (n) => `找到 ${n} 处相关内容`,
+        countTruncated: (shown, total) => `显示前 ${shown} 条，共 ${total} 处匹配 · 输入更具体的关键词缩小范围`,
+        empty: "没有找到匹配内容，换个关键词试试。",
+        chapterLabel: (num, title) => `第 ${num} 章 · ${title}`,
+        overview: "章节概览",
+      },
       continue: { label: "继续看", title: (num, title) => `第 ${num} 章 · ${title}` },
       copy: { done: "已复制", failed: "复制失败" },
       pipeline: {
@@ -480,12 +501,33 @@
         "split.text": "Side-by-side · Left: context demo / Right: Context Management",
         "split.exit": "Exit side-by-side",
         "top.label": "Back to top",
+        "gsearch.trigger": "Search all",
+        "gsearch.aria": "Search all docs (Ctrl or ⌘ + K)",
+        "gsearch.title": "Search all chapters, terms and config keys (Ctrl/⌘ K)",
+        "gsearch.heading": "Search all",
+        "gsearch.inputAria": "Search all chapter text",
+        "gsearch.placeholder": "Search all chapter text, terms, config keys…",
+        "gsearch.close": "Esc",
+        "gsearch.closeTitle": "Close search",
+        "gsearch.hintKeys": "↑↓ select · Enter open · Esc close",
+        "gsearch.scope": "Indexes all chapter text and headings · separate per language",
       },
       search: {
         split: "Side-by-side reading…",
         hub: "Search modules / chapters…",
         module: "Search chapters / questions…",
         cheatsheet: "Search cheat topics…",
+      },
+      gsearch: {
+        idleTitle: "Search all chapter text",
+        idleText: (chapters, sections) =>
+          `Type keywords to search the headings and body text of all ${chapters} chapters and ${sections} sections; space-separated terms are combined. Results are ranked by relevance and jump straight to the section anchor.`,
+        hintExamples: ["keepEnds", "OPENCODE_CONFIG_CONTENT", "permission rules", "checkpoint"],
+        count: (n) => `${n} matching passages`,
+        countTruncated: (shown, total) => `Showing top ${shown} of ${total} matches · narrow the query for fewer results`,
+        empty: "No matches. Try another keyword.",
+        chapterLabel: (num, title) => `Ch. ${num} · ${title}`,
+        overview: "Chapter overview",
       },
       continue: { label: "Continue reading", title: (num, title) => `Ch. ${num} · ${title}` },
       copy: { done: "Copied", failed: "Copy failed" },
@@ -1561,6 +1603,315 @@
     }
   })
 
+  // ── global search (full-text across all chapters, indexed from the live DOM) ─
+  const gsOverlay = doc.getElementById("global-search")
+  const gsInput = doc.getElementById("gsearch-input")
+  const gsResults = doc.getElementById("gsearch-results")
+  const gsStatus = doc.getElementById("gsearch-status")
+  const gsOpenBtn = doc.getElementById("global-search-open")
+  const gsCloseBtn = doc.getElementById("gsearch-close")
+  const GS_LIMIT = 40
+  let gsIndexCache = new Map()
+  let gsItems = []
+  let gsActiveIndex = -1
+  let gsLastFocus = null
+  const gsClean = (value) => String(value ?? "").replace(/\s+/g, " ").trim()
+  const gsEscapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const gsCount = (haystack, needle) => {
+    if (!needle) return 0
+    let count = 0
+    let pos = 0
+    while ((pos = haystack.indexOf(needle, pos)) !== -1) {
+      count++
+      pos += needle.length
+    }
+    return count
+  }
+  const gsBuildIndex = () => {
+    const cached = gsIndexCache.get(lang)
+    if (cached) return cached
+    const entries = []
+    let order = 0
+    for (const module of docData.modules ?? []) {
+      const view = viewBy("module", module.id)
+      if (!view) continue
+      for (const chapterEl of $$("[data-chapter-doc]", view)) {
+        const slug = chapterEl.dataset.chapterDoc
+        const chapter = chapterBySlug.get(slug)
+        if (!chapter) continue
+        const summary = gsClean($(".chapter-desc", chapterEl)?.textContent)
+        const questions = $$(".chapter-questions-box li", chapterEl)
+          .map((li) => gsClean(li.textContent))
+          .join(" ")
+        const tags = $$(".chapter-tags span", chapterEl)
+          .map((span) => gsClean(span.textContent))
+          .join(" ")
+        const chapterTitle = gsClean(chapter.title || chapterEl.querySelector(".chapter-doc-title")?.textContent)
+        const chapterText = gsClean([summary, questions, tags].join(" "))
+        entries.push({
+          kind: "chapter",
+          order: order++,
+          moduleId: module.id,
+          moduleNum: module.num,
+          moduleTitle: module.title,
+          slug,
+          chapterNum: chapter.num,
+          chapterTitle,
+          anchor: `ch-${slug}`,
+          title: chapterTitle,
+          href: `#/m/${module.id}/ch-${slug}`,
+          text: chapterText,
+          lowerTitle: chapterTitle.toLowerCase(),
+          lowerText: chapterText.toLowerCase(),
+        })
+        for (const section of $$(".doc-section", chapterEl)) {
+          const id = section.id
+          if (!id) continue
+          const sectionTitle = gsClean(
+            section.querySelector(".doc-section-title .sec-title")?.textContent ||
+              section.querySelector(".doc-section-title")?.textContent,
+          )
+          const bodyText = gsClean(section.querySelector(".section-body")?.textContent)
+          entries.push({
+            kind: "section",
+            order: order++,
+            moduleId: module.id,
+            moduleNum: module.num,
+            moduleTitle: module.title,
+            slug,
+            chapterNum: chapter.num,
+            chapterTitle,
+            anchor: id,
+            title: sectionTitle,
+            href: `#/m/${module.id}/${id}`,
+            text: bodyText,
+            lowerTitle: sectionTitle.toLowerCase(),
+            lowerText: bodyText.toLowerCase(),
+          })
+        }
+      }
+    }
+    gsIndexCache.set(lang, entries)
+    return entries
+  }
+  const gsHighlight = (text, tokens) => {
+    const escaped = esc(text)
+    if (!tokens.length) return escaped
+    const pattern = tokens
+      .slice()
+      .sort((a, b) => b.length - a.length)
+      .map((token) => gsEscapeRe(esc(token)))
+      .filter(Boolean)
+      .join("|")
+    if (!pattern) return escaped
+    try {
+      return escaped.replace(new RegExp(`(${pattern})`, "gi"), "<mark>$1</mark>")
+    } catch {
+      return escaped
+    }
+  }
+  const gsSnippet = (text, tokens) => {
+    if (!text) return ""
+    const lower = text.toLowerCase()
+    let pos = -1
+    for (const token of tokens) {
+      const hit = lower.indexOf(token)
+      if (hit !== -1 && (pos === -1 || hit < pos)) pos = hit
+    }
+    if (pos === -1) {
+      const slice = text.slice(0, 150)
+      return gsHighlight(slice, tokens) + (text.length > slice.length ? "…" : "")
+    }
+    const start = Math.max(0, pos - 48)
+    const end = Math.min(text.length, pos + 126)
+    const slice = text.slice(start, end)
+    return (start > 0 ? "…" : "") + gsHighlight(slice, tokens) + (end < text.length ? "…" : "")
+  }
+  const gsSearch = (rawQuery) => {
+    const query = rawQuery.trim().toLowerCase()
+    if (!query) return { results: [], tokens: [] }
+    const tokens = query.split(/\s+/).filter(Boolean)
+    const scored = []
+    for (const entry of gsBuildIndex()) {
+      let score = 0
+      let matched = true
+      for (const token of tokens) {
+        const titleHits = gsCount(entry.lowerTitle, token)
+        const bodyHits = gsCount(entry.lowerText, token)
+        if (titleHits === 0 && bodyHits === 0) {
+          matched = false
+          break
+        }
+        score += titleHits * 80 + Math.min(bodyHits, 24) * 4 + Math.min(token.length, 12) * 2
+      }
+      if (!matched) continue
+      if (entry.kind === "chapter") score -= 6
+      scored.push({ entry, score })
+    }
+    scored.sort((a, b) => b.score - a.score || a.entry.order - b.entry.order)
+    return { results: scored, tokens }
+  }
+  const gsSetActive = (index) => {
+    if (!gsItems.length) {
+      gsActiveIndex = -1
+      return
+    }
+    const next = Math.max(0, Math.min(gsItems.length - 1, index))
+    gsActiveIndex = next
+    for (const item of $$("[data-gsearch-idx]", gsResults)) {
+      const active = Number(item.dataset.gsearchIdx) === next
+      item.classList.toggle("active", active)
+      item.setAttribute("aria-selected", active ? "true" : "false")
+      if (active) {
+        item.scrollIntoView({ block: "nearest" })
+        gsInput?.setAttribute("aria-activedescendant", item.id)
+      }
+    }
+  }
+  const gsRender = () => {
+    if (!gsResults || !gsStatus || !gsInput) return
+    const T = I18N[lang].gsearch
+    const raw = gsInput.value
+    const query = raw.trim()
+    const entries = gsBuildIndex()
+    const sectionCount = entries.reduce((sum, entry) => sum + (entry.kind === "section" ? 1 : 0), 0)
+    const chapterCount = (docData.chapters ?? []).length
+    if (!query) {
+      gsItems = []
+      gsActiveIndex = -1
+      gsInput.removeAttribute("aria-activedescendant")
+      gsStatus.textContent = T.idleTitle
+      gsResults.innerHTML =
+        `<div class="gsearch-empty">` +
+        `<p>${esc(T.idleText(chapterCount, sectionCount))}</p>` +
+        `<div class="gsearch-examples">` +
+        T.hintExamples.map(
+          (example) =>
+            `<button type="button" class="gsearch-example" data-gsearch-example="${esc(example)}">${esc(example)}</button>`,
+        ).join("") +
+        `</div></div>`
+      gsInput.setAttribute("aria-expanded", "true")
+      return
+    }
+    const { results, tokens } = gsSearch(query)
+    const shown = results.slice(0, GS_LIMIT).map((item) => item.entry)
+    gsItems = shown
+    gsActiveIndex = shown.length ? 0 : -1
+    gsStatus.textContent = results.length
+      ? results.length > shown.length
+        ? T.countTruncated(shown.length, results.length)
+        : T.count(results.length)
+      : T.empty
+    if (!shown.length) {
+      gsInput.removeAttribute("aria-activedescendant")
+      gsResults.innerHTML = `<div class="gsearch-empty"><p>${esc(T.empty)}</p></div>`
+      return
+    }
+    gsResults.innerHTML = shown
+      .map((entry, index) => {
+        const crumb =
+          `<span class="gs-mod">${esc(entry.moduleNum)} · ${esc(entry.moduleTitle)}</span>` +
+          `<span class="gs-sep" aria-hidden="true">/</span>` +
+          `<span class="gs-chapter">${esc(T.chapterLabel(entry.chapterNum, entry.chapterTitle))}</span>`
+        const title = entry.kind === "chapter" ? T.overview : entry.title || T.overview
+        return (
+          `<button type="button" class="gsearch-item${index === 0 ? " active" : ""}" role="option"` +
+          ` id="gsearch-item-${index}" data-gsearch-idx="${index}" data-gsearch-href="${esc(entry.href)}"` +
+          ` aria-selected="${index === 0 ? "true" : "false"}">` +
+          `<span class="gsearch-crumb">${crumb}</span>` +
+          `<span class="gsearch-title">${gsHighlight(title, tokens)}</span>` +
+          `<span class="gsearch-snippet">${gsSnippet(entry.text, tokens)}</span>` +
+          `</button>`
+        )
+      })
+      .join("")
+    gsInput.setAttribute("aria-activedescendant", "gsearch-item-0")
+    gsInput.setAttribute("aria-expanded", "true")
+  }
+  const gsOpen = () => {
+    if (!gsOverlay) return
+    gsLastFocus = doc.activeElement
+    gsOverlay.hidden = false
+    html.classList.add("gsearch-open")
+    gsRender()
+    gsInput?.focus()
+    gsInput?.select()
+  }
+  const gsClose = () => {
+    if (!gsOverlay || gsOverlay.hidden) return
+    gsOverlay.hidden = true
+    html.classList.remove("gsearch-open")
+    gsInput?.removeAttribute("aria-activedescendant")
+    if (gsLastFocus && typeof gsLastFocus.focus === "function") gsLastFocus.focus()
+  }
+  const gsGo = (href) => {
+    if (!href) return
+    gsClose()
+    navigateHref(href, { smooth: false, push: true })
+  }
+  if (gsInput) {
+    gsInput.setAttribute("role", "combobox")
+    gsInput.setAttribute("aria-controls", "gsearch-results")
+    gsInput.setAttribute("aria-autocomplete", "list")
+    gsInput.setAttribute("aria-expanded", "false")
+    gsInput.addEventListener("input", () => {
+      gsActiveIndex = -1
+      gsRender()
+    })
+    gsInput.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault()
+        gsSetActive(gsActiveIndex < 0 ? 0 : gsActiveIndex + 1)
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault()
+        gsSetActive(gsActiveIndex <= 0 ? 0 : gsActiveIndex - 1)
+      } else if (event.key === "Enter") {
+        event.preventDefault()
+        if (gsItems[gsActiveIndex]) gsGo(gsItems[gsActiveIndex].href)
+        else if (gsItems.length) gsGo(gsItems[0].href)
+      } else if (event.key === "Escape") {
+        event.preventDefault()
+        event.stopPropagation()
+        gsClose()
+      }
+    })
+  }
+  gsOpenBtn?.addEventListener("click", gsOpen)
+  gsCloseBtn?.addEventListener("click", gsClose)
+  gsOverlay?.addEventListener("mousedown", (event) => {
+    if (event.target === gsOverlay) gsClose()
+  })
+  gsResults?.addEventListener("click", (event) => {
+    const example = event.target.closest?.("[data-gsearch-example]")
+    if (example) {
+      if (gsInput) {
+        gsInput.value = example.dataset.gsearchExample || ""
+        gsRender()
+        gsInput.focus()
+        gsInput.setSelectionRange(gsInput.value.length, gsInput.value.length)
+      }
+      return
+    }
+    const item = event.target.closest?.("[data-gsearch-href]")
+    if (item) gsGo(item.dataset.gsearchHref)
+  })
+  window.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && (event.key === "k" || event.key === "K")) {
+      event.preventDefault()
+      if (gsOverlay && !gsOverlay.hidden) {
+        gsInput?.focus()
+        gsInput?.select()
+      } else {
+        gsOpen()
+      }
+      return
+    }
+    if (event.key === "Escape" && gsOverlay && !gsOverlay.hidden) {
+      event.preventDefault()
+      gsClose()
+    }
+  })
+
   // ── split reading controls (delegated: views are re-rendered on language switch)
   doc.addEventListener("click", (event) => {
     if (event.target.closest?.("#side-by-side-btn, #split-from-context")) {
@@ -2369,6 +2720,7 @@
 
   const swapViewsForLanguage = (nextLang) => {
     if (nextLang === renderedLang) return
+    gsIndexCache.clear()
     for (const view of views) {
       const key = view.dataset.scroll || view.dataset.view
       const nextHtml =
@@ -2400,6 +2752,7 @@
     swapViewsForLanguage(lang)
     resetFilters()
     applyChrome()
+    if (gsOverlay && !gsOverlay.hidden) gsRender()
     if (inSplit) {
       for (const [view, top] of paneScrolls) view.scrollTop = top
       window.requestAnimationFrame(() => {
