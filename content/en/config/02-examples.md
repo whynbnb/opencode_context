@@ -515,6 +515,8 @@ A model can declare its own variants (`variants`) and request settings; a varian
 
 ## 10. Common Pitfalls and Debugging Checklist
 
+> This section only covers config-related pitfalls; for symptom-driven cross-module troubleshooting steps (logs, service, models, permissions, compaction, MCP, API and upgrades) see [Troubleshooting](open:reference-06-troubleshooting).
+
 | Symptom | Cause and fix |
 | --- | --- |
 | Wrote `{env:TOKEN}` but the config "seems not to take effect" | A missing environment variable becomes an empty string without error; check the variable name or save credentials via `/connect` |

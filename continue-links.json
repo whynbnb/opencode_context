@@ -960,6 +960,40 @@
       ],
       "labelEn": "Sessions & forks"
     },
+    "cheatsheet.troubleshoot": {
+      "label": "排查顺序",
+      "targets": [
+        {
+          "chapter": "reference-06-troubleshooting",
+          "section": "1. 日志与诊断入口",
+          "label": "日志与诊断入口",
+          "sectionEn": "1. Logs and Diagnostic Entry Points",
+          "labelEn": "Logs and diagnostic entry points"
+        },
+        {
+          "chapter": "reference-06-troubleshooting",
+          "section": "3. 配置、Agent 与提示词",
+          "label": "配置、Agent 与提示词",
+          "sectionEn": "3. Config, Agents and Prompts",
+          "labelEn": "Config, agents and prompts"
+        },
+        {
+          "chapter": "reference-06-troubleshooting",
+          "section": "2. 启动、服务与连接",
+          "label": "启动、服务与连接",
+          "sectionEn": "2. Startup, Service and Connection",
+          "labelEn": "Startup, service and connection"
+        },
+        {
+          "chapter": "reference-06-troubleshooting",
+          "section": "6. 上下文、压缩与媒体",
+          "label": "上下文、压缩与媒体",
+          "sectionEn": "6. Context, Compaction and Media",
+          "labelEn": "Context, compaction and media"
+        }
+      ],
+      "labelEn": "Troubleshooting order"
+    },
     "cheatsheet.flags": {
       "label": "实验开关",
       "targets": [

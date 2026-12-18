@@ -237,3 +237,5 @@ A: After one overflow compaction, the request is rebuilt within the same logical
 
 **Q: Can an old session continue after switching models?**
 A: Yes. Local summaries are fully portable; assistant provider-specific state (encrypted reasoning, signatures, call IDs) is only replayed with the same model and credential, otherwise it degrades to readable text or is dropped; a native window serves as a boundary only when the model/credential match, otherwise it falls back to an earlier replayable boundary.
+
+> For more symptom-driven troubleshooting (overflow, media limits, compaction, logs and commands) see [Troubleshooting](open:reference-06-troubleshooting).

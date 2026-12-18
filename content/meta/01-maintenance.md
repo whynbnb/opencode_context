@@ -40,7 +40,7 @@ questions:
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端
 │   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能）
-│   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误）
+│   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
 │   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
 │   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
@@ -55,7 +55,7 @@ questions:
 | --- | --- | --- |
 | `#/hub`（或空 hash） | `hub` | 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
 | `#/demo` | `demo` | 上下文互动演示：4 句要点、6 个互动组件、按问题入口、context 章节卡片目录 |
-| `#/cheatsheet` | `cheatsheet` | 独立速查卡（不混入模块章节）：三步上手 + 4 组 14 张主题卡片（`:::widget cheatsheet`），每张卡片底部用「继续看」直达详细章节小节；搜索框过滤主题卡片 |
+| `#/cheatsheet` | `cheatsheet` | 独立速查卡（不混入模块章节）：三步上手 + 4 组 15 张主题卡片（`:::widget cheatsheet`），每张卡片底部用「继续看」直达详细章节小节；搜索框过滤主题卡片 |
 | `#/m/<module>` | `module` | 左侧粘性目录 + 全部章节直接展开；带难度筛选与搜索 |
 | `#/split` | `split` | 同页左右并排阅读：左 `demo`、右 `module-context`，各自独立滚动 |
 
@@ -145,7 +145,7 @@ questions:                   # 本章回答的问题；演示页「按问题找�
 
 - `content/00-start.md`：`layout: landing`，`tagline` 进首页 hero；正文渲染在模块卡片之前；生成器随后自动追加模块网格、关系表与演示入口；
 - `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录；
-- `content/00-cheatsheet.md`：`layout: cheatsheet`，`title` / `tagline` 进速查卡 hero；正文是手写的三步上手与使用说明，`:::widget cheatsheet` 渲染 `I18N[lang].cheatsheet` 里的 4 组 14 张主题卡片（每张卡片以 `continueHtml("cheatsheet.<topic>")` 附「继续看」）；速查卡是独立视图，不进模块地图、不进 `doc.config.json` 的 `modules`；
+- `content/00-cheatsheet.md`：`layout: cheatsheet`，`title` / `tagline` 进速查卡 hero；正文是手写的三步上手与使用说明，`:::widget cheatsheet` 渲染 `I18N[lang].cheatsheet` 里的 4 组 15 张主题卡片（每张卡片以 `continueHtml("cheatsheet.<topic>")` 附「继续看」）；速查卡是独立视图，不进模块地图、不进 `doc.config.json` 的 `modules`；
 - 英文对应文件为 `content/en/00-start.md`、`content/en/00-demo.md` 与 `content/en/00-cheatsheet.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
 
 ### 4.5 链接、深链与 `open:` 语法

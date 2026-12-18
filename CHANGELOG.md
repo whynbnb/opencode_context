@@ -4,6 +4,15 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.10.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（排障梳理与故障排查章节，参考手册第 6 章）:
+  - 新增 `content/reference/06-troubleshooting.md` 与英文镜像：按「日志与诊断入口 → 启动/服务/连接 → 配置/Agent/提示词 → 模型/Provider/配额 → 权限/工具/Shell → 上下文/压缩/媒体 → 会话/回退/后台任务 → MCP/插件/文件监听 → HTTP API/SSE/客户端 → 升级/迁移/版本差异 → 源码索引」10 个 H2 共 11 节，按“现象 → 常见原因与诊断/处理”表格整理；包含 `opencode debug paths/config/agents/heap-dump`、日志路径与 `--print-logs`/`OPENCODE_LOG_LEVEL`、`service status`、401 密码、`{env:VAR}` 空串、权限最后匹配、模型配额/重试、溢出压缩只允许一次、快照与 `files: false`、MCP/插件/Effect 私有路径、SDK 内存库、ETag 304、`--format json` 退出码等条目。
+  - 速查卡「定制与排障」组新增「排查顺序 / Troubleshooting order」卡片（`cheat-troubleshoot`），4 条要点并附「继续看」；`continue-links.json` 新增 `cheatsheet.troubleshoot` 来源（4 个目标：故障排查 §1/§2/§3/§6），卡片由 14 张增至 15 张。
+  - 散落的排错入口统一回链：`config/02` §10 顶部与 `context/13` §5 FAQ 末尾各加一条指向「故障排查」的提示（中英文同步）。
+  - README 中英参考手册行改为 6 章并提及故障排查，速查卡计数同步为 15；中英文维护指南目录树与卡片计数同步；`docVersion` 升至 4.10.0（`docs/index.html` 重新生成，约 2,877 KiB）。
+
 ## [4.9.1] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)
