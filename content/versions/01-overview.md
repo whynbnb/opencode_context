@@ -12,6 +12,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 # 版本节点：从 v2.6.0 到 v2.6.4
 
 > 对应源码：`sample/opencode` 的 git 历史。本文档以 tag 为分析节点，从 **v2.6.0** 起逐个 tag 对比（`git diff <tag> <tag>`），更早的 tag 不在讨论范围内；正文事实已统一校对到最新 tag **v2.6.4**（`a448ad5c1c`）。
+>
+> 想看 v2.6.0 之前的历史？见 [发展时间线](open:versions-05-milestones)：把前身、v0 与 v1 的功能里程碑也纳入视野。
 
 ## 1. 分析口径：以 tag 为节点
 

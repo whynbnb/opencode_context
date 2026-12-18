@@ -39,7 +39,7 @@ questions:
 │   ├── extend/               # 模块：配置与扩展
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端
-│   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能）
+│   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能；05-milestones 为前身/v0/v1/v2 时间线）
 │   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
 │   ├── security/             # 模块：安全与隐私（信任边界与访问控制、数据落盘与隐私）
 │   ├── meta/                 # 模块：文档维护（kind: meta，仅保留在仓库并参与校验，不渲染进公开文档）
@@ -90,6 +90,7 @@ node build.mjs --check
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `"demo": true`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
 - `:::widget <name>` 只能出现在 `layout: demo` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
+- `:::timeline` 只能出现在模块章节中，每项一行 `- 日期 | 阶段 | 标题 | 说明`，以单独一行 `:::` 结束，用于渲染 `.milestone-timeline` 时间线；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
 - `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点；
 - 技术模块每章的 front matter 必须声明 `source:` 且包含 `doc.config.json` 的 `source.version` 与 `source.commit` 前 10 位（章节头显示为源码徽标）；每章必须包含标题匹配 `源码索引` / `Source Index` 的 H2 小节（`meta` 模块豁免）；
@@ -177,7 +178,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.jso
 
 ### 4.7 Markdown 子集
 
-支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:` 与 `:::widget`。**不支持原始 HTML**（会被转义）。
+支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget` 与 `:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）。**不支持原始 HTML**（会被转义）。
 
 ## 5. 交互组件约定
 

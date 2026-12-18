@@ -4,6 +4,16 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.15.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（OpenCode 功能里程碑时间线：前身、v0、v1 与 v2）:
+  - 版本差异模块新增第 5 章 `content/versions/05-milestones.md`（中英镜像 `content/en/versions/05-milestones.md`），按时间线梳理 OpenCode 的功能里程碑：前身（TermAI / 初代 Go + Bubble Tea 原型）、与 Charm Crush 的分流、TypeScript/Bun 重写（`f3da73553c`）、v0 阶段、v1（OpenTUI 重写、SQLite 迁移、WebUI 内嵌、Effect 化与 v2 预研）与 v2（单后台服务、重写 API、Code Mode、插件化、Rune 原生桌面等）。
+  - 构建器新增 `:::timeline` 指令（仅模块章节，支持 `- 日期 | 阶段 | 标题 | 说明` 条目），生成 `.milestone-timeline` 语义化时间线；`site/style.css` 新增暖纸墨色时间线样式、移动端单列与打印防截断规则。
+  - `versions/01-overview` 顶部加入指向时间线的入口；首页阅读路径「升级与维护」与首页说明加入时间线链接；`doc.config.json` 的 versions 模块描述与 `00-start` 同步更新。
+  - 术语与范围说明更新：README 中英、`00-start` 与维护指南注明时间线是 v2.0 之前历史背景的附录，架构事实仍以 2.0+ / v2.6.4 为准；维护指南补充 `:::timeline` 语法说明。
+  - `docVersion` 升至 4.15.0（`docs/index.html` 重新生成）。
+
 ## [4.14.1] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

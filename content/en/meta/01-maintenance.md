@@ -39,7 +39,7 @@ questions:
 │   ├── extend/               # module: config and extensions
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client
-│   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0)
+│   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0; 05-milestones is the predecessor/v0/v1/v2 timeline)
 │   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting)
 │   ├── security/             # module: security & privacy (trust boundaries and access control, data at rest and privacy)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, repo-only and validated, never rendered into the published docs)
@@ -90,6 +90,7 @@ The generator validates the following and reports `file:line` on failure:
 - Module `id`s in `doc.config.json` are unique and valid, modules referenced by `relations` exist, and at most one module declares `"demo": true`;
 - Each file starts with `# Level-1 heading`; front matter syntax is valid; fenced code blocks are paired; table column counts match;
 - `:::widget <name>` may only appear in files with `layout: demo` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`;
+- `:::timeline` may only appear in module chapters; each entry is one line `- date | era | title | description`, closed by a standalone `:::` line, and renders a `.milestone-timeline` timeline;
 - Other `:::` directives produce an error; chapter and section titles targeted by `open:` links must exist;
 - Source ids in `continue-links.json` have the form `<widget>.<name>`, the target chapter (in the context module) and section fragment must exist, and the same source must not point to the same anchor more than once;
 - Every technical-module chapter must declare `source:` in front matter containing `source.version` and the first 10 characters of `source.commit` from `doc.config.json` (rendered as a source badge in the chapter header); every chapter must include an H2 section whose title matches `源码索引` / `Source Index` (the `meta` module is exempt);
@@ -177,7 +178,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # required for technical modules; update 
 
 ### 4.7 Markdown Subset
 
-Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:` and `:::widget`. **Raw HTML is not supported** (it is escaped).
+Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget` and `:::timeline` (`- date | era | title | description`, module chapters only). **Raw HTML is not supported** (it is escaped).
 
 ## 5. Interactive Widget Conventions
 

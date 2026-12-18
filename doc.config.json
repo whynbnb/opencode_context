@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.14.1",
+  "docVersion": "4.15.0",
   "updated": "2026-12-18",
   "source": {
     "name": "opencode",
@@ -305,8 +305,8 @@
       "id": "versions",
       "title": "版本差异",
       "eyebrow": "Module 09 · Releases",
-      "tagline": "以 git tag 为分析节点：v2.6.0 之后每个版本的差异与新增功能。",
-      "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接。",
+      "tagline": "以 git tag 为节点看 v2.6.x 差异，附一条从前身、v0、v1 到 v2 的功能里程碑时间线。",
+      "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接；第 5 章另附发展时间线，覆盖前身、v0、v1 与 v2 的功能里程碑。",
       "tags": [
         "版本",
         "Tag",
@@ -607,8 +607,8 @@
       "versions": {
         "title": "Release Diffs",
         "eyebrow": "Module 09 · Releases",
-        "tagline": "Git tags as analysis nodes: the differences and new features of each release after v2.6.0.",
-        "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters.",
+        "tagline": "Git-tag release diffs for v2.6.x, plus a feature-milestone timeline from the predecessor and v0/v1 through v2.",
+        "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters; chapter 5 adds a milestone timeline covering the predecessor, v0, v1 and v2.",
         "tags": [
           "Releases",
           "Tags",

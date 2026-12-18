@@ -12,6 +12,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 # Release Nodes: From v2.6.0 to v2.6.4
 
 > Corresponding source: the git history of `sample/opencode`. These docs use tags as analysis nodes, comparing tag by tag starting from **v2.6.0** (`git diff <tag> <tag>`); earlier tags are out of scope. Every factual statement in the chapters has been checked against the latest tag **v2.6.4** (`a448ad5c1c`).
+>
+> Want the history before v2.6.0? See the [Milestone Timeline](open:versions-05-milestones), which adds the feature milestones of the predecessor, v0 and v1.
 
 ## 1. Scope: Tags as Analysis Nodes
 

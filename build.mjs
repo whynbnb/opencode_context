@@ -620,6 +620,7 @@ const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE_RE = /^\s*>\s?(.*)$/
 const WIDGET_RE = /^:::widget\s+([a-z0-9-]+)\s*$/
+const TIMELINE_RE = /^:::timeline\s*$/
 
 const inlineToText = (html) =>
   html
@@ -738,8 +739,57 @@ function parseChapter(file, raw, options = {}) {
       index++
       continue
     }
+    // timeline directive (chapter bodies)
+    if (TIMELINE_RE.test(line)) {
+      flushParagraph()
+      if (demo || cheatsheet || landing)
+        throw new BuildError(file, lineNumber, ":::timeline is only supported in module chapters")
+      const blockLine = lineNumber
+      index++
+      const items = []
+      let closed = false
+      while (index < lines.length) {
+        const trimmed = lines[index].trim()
+        if (trimmed === ":::") {
+          closed = true
+          index++
+          break
+        }
+        if (trimmed === "") {
+          index++
+          continue
+        }
+        const entry = /^-\s+(.*)$/.exec(trimmed)
+        if (!entry)
+          throw new BuildError(file, index + 1, "timeline entries must use `- date | era | title | description`")
+        const parts = entry[1].split("|").map((part) => part.trim())
+        if (parts.length < 3 || parts.length > 4 || !parts[0] || !parts[1] || !parts[2])
+          throw new BuildError(file, index + 1, "timeline entries must use `- date | era | title | description`")
+        items.push({ date: parts[0], era: parts[1], title: parts[2], desc: parts[3] ?? "" })
+        index++
+      }
+      if (!closed) throw new BuildError(file, blockLine, "unclosed :::timeline block")
+      if (items.length === 0) throw new BuildError(file, blockLine, ":::timeline requires at least one entry")
+      append(
+        `<ol class="milestone-timeline">` +
+          items
+            .map(
+              (item) =>
+                `<li class="timeline-item">` +
+                `<div class="timeline-date">${inline(item.date)}</div>` +
+                `<div class="timeline-card">` +
+                `<div class="timeline-head"><span class="timeline-era">${inline(item.era)}</span><span class="timeline-title">${inline(item.title)}</span></div>` +
+                (item.desc ? `<p class="timeline-desc">${inline(item.desc)}</p>` : "") +
+                `</div>` +
+                `</li>`,
+            )
+            .join("") +
+          `</ol>\n`,
+      )
+      continue
+    }
     if (line.trim().startsWith(":::"))
-      throw new BuildError(file, lineNumber, "unsupported ::: directive (use `:::widget <name>`)")
+      throw new BuildError(file, lineNumber, "unsupported ::: directive (use `:::widget <name>` or `:::timeline`)")
 
     // fenced code block
     const fence = FENCE_RE.exec(line)
