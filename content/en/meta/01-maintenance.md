@@ -42,7 +42,7 @@ questions:
 │   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0)
 │   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting)
 │   ├── security/             # module: security & privacy (trust boundaries and access control, data at rest and privacy)
-│   ├── meta/                 # module: documentation maintenance (kind: meta, only shown in a secondary position on the hub)
+│   ├── meta/                 # module: documentation maintenance (kind: meta, repo-only and validated, never rendered into the published docs)
 │   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
 └── docs/
     └── index.html            # single-page app: Chinese views + English <template> blocks + #doc-data all live in this one HTML file
@@ -114,7 +114,7 @@ The generator validates the following and reports `file:line` on failure:
         { "module": "context", "note": "History boundaries and checkpoints land in the session_message table" }
       ]
     }
-    // … add "kind": "meta" to the meta module
+    // … add "kind": "meta" to the meta module (validated but not rendered into the published docs)
     // add "demo": true to the context module (only as a boolean flag meaning "has a demo view")
   ]
 }

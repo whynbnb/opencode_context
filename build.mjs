@@ -1166,8 +1166,6 @@ const UI = {
     hubKicker: "Architecture Overview · 交互式文档",
     browseModules: "浏览模块",
     openDemo: "打开上下文演示",
-    maintenanceGuide: "维护指南 →",
-    maintenanceGuideLink: "文档维护指南",
     badgeDocTitle: "文档版本",
     docBadge: (version) => `文档 v${version}`,
     badgeSrcTitle: "对照源码版本与提交",
@@ -1181,7 +1179,6 @@ const UI = {
     relationsEyebrow: "Connections",
     relationsTitle: "模块之间怎么联系",
     relationsDesc: "模块各自独立，只在交叉处互相链接；每条关系都标出两个模块在哪里衔接",
-    aboutDocs: "关于这份文档",
     moreChapters: (count) => `还有 ${count} 章…`,
     enterModuleAria: (title) => `进入模块：${title}`,
     enterModule: "进入模块",
@@ -1199,8 +1196,8 @@ const UI = {
       ["子代理", "父子上下文隔离与合成回报"],
       ["按问题找答案", "从问题直达上下文章节"],
     ],
-    hubFooter: (metaLink) =>
-      `这份文档是单页面应用：首页、模块视图与互动演示都在这一个 HTML 里按需切换，不打开新文档；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成；维护流程见${metaLink}。`,
+    hubFooter: () =>
+      `这份文档是单页面应用：首页、模块视图与互动演示都在这一个 HTML 里按需切换，不打开新文档；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成。`,
     generatedNote: (version, commit) => `基于 OpenCode ${version} (${commit}) 源码整理 · 仅覆盖 2.0+ 架构`,
     footerVersion: (version, updated) => `文档版本 v${version} · 最后更新 ${updated}`,
     approxMinutes: (minutes) => `约 ${minutes} 分钟`,
@@ -1249,10 +1246,8 @@ const UI = {
     badgeModuleText: (chapters, minutes, updated) => `${chapters} 章 · 约 ${minutes} 分钟 · 更新于 ${updated}`,
     openDemoBtn: "打开互动演示",
     splitWithDemo: "并排阅读（演示 + 章节）",
-    moduleFooter: (title, hubHref, metaHref, moduleId) =>
-      `这是「${title}」模块视图；返回 <a href="${hubHref}">模块首页</a>` +
-      (metaHref ? `，或阅读 <a href="${metaHref}">文档维护指南</a>` : "") +
-      `。内容源在 <code>content/${moduleId}/</code>，运行 <code>node build.mjs</code> 重新生成。`,
+    moduleFooter: (title, hubHref, moduleId) =>
+      `这是「${title}」模块视图；返回 <a href="${hubHref}">模块首页</a>。内容源在 <code>content/${moduleId}/</code>，运行 <code>node build.mjs</code> 重新生成。`,
     searchEmptyChapters: "没有匹配的章节，换个关键词试试。",
     prevChapter: "上一章",
     nextChapter: "下一章",
@@ -1286,8 +1281,6 @@ const UI = {
     hubKicker: "Architecture Overview · Interactive docs",
     browseModules: "Browse modules",
     openDemo: "Open context demo",
-    maintenanceGuide: "Maintenance guide →",
-    maintenanceGuideLink: "Docs Maintenance guide",
     badgeDocTitle: "Docs version",
     docBadge: (version) => `Docs v${version}`,
     badgeSrcTitle: "Source version and commit",
@@ -1303,7 +1296,6 @@ const UI = {
     relationsTitle: "How the modules connect",
     relationsDesc:
       "Modules stay independent and link only where they meet; every relation notes where the two modules join",
-    aboutDocs: "About these docs",
     moreChapters: (count) => `+${count} more chapters…`,
     enterModuleAria: (title) => `Open module: ${title}`,
     enterModule: "Open module",
@@ -1321,8 +1313,8 @@ const UI = {
       ["Subagents", "Parent/child context isolation and synthetic reports"],
       ["Find answers by question", "Jump from a question straight to a context chapter"],
     ],
-    hubFooter: (metaLink) =>
-      `These docs are a single-page app: the hub, module views and interactive demo all switch on demand inside this one HTML file without opening new documents; content sources are in <code>content/</code> (English in <code>content/en/</code>), rebuild with <code>node build.mjs</code>; see the ${metaLink} for the maintenance workflow.`,
+    hubFooter: () =>
+      `These docs are a single-page app: the hub, module views and interactive demo all switch on demand inside this one HTML file without opening new documents; content sources are in <code>content/</code> (English in <code>content/en/</code>), rebuild with <code>node build.mjs</code>.`,
     generatedNote: (version, commit) => `Based on the OpenCode ${version} (${commit}) source · covers the 2.0+ architecture only`,
     footerVersion: (version, updated) => `Docs version v${version} · Last updated ${updated}`,
     approxMinutes: (minutes) => `~${minutes} min`,
@@ -1371,10 +1363,8 @@ const UI = {
     badgeModuleText: (chapters, minutes, updated) => `${chapters} chapters · ~${minutes} min · Updated ${updated}`,
     openDemoBtn: "Open interactive demo",
     splitWithDemo: "Side-by-side (demo + chapters)",
-    moduleFooter: (title, hubHref, metaHref, moduleId) =>
-      `This is the “${title}” module view; back to <a href="${hubHref}">Modules home</a>` +
-      (metaHref ? `, or read the <a href="${metaHref}">Docs Maintenance guide</a>` : "") +
-      `. Content sources live in <code>content/en/${moduleId}/</code> (Chinese in <code>content/${moduleId}/</code>); rebuild with <code>node build.mjs</code>.`,
+    moduleFooter: (title, hubHref, moduleId) =>
+      `This is the “${title}” module view; back to <a href="${hubHref}">Modules home</a>. Content sources live in <code>content/en/${moduleId}/</code> (Chinese in <code>content/${moduleId}/</code>); rebuild with <code>node build.mjs</code>.`,
     searchEmptyChapters: "No matching chapters. Try another keyword.",
     prevChapter: "Previous chapter",
     nextChapter: "Next chapter",
@@ -1714,12 +1704,14 @@ function buildPages() {
 
   const renderLocale = (content, locale, meta) => {
     const L = UI[locale]
-    const { modules, landing, landingMeta, demo, demoMeta, cheatsheet, cheatsheetMeta, continueRegistry } = content
+    const { landing, landingMeta, demo, demoMeta, cheatsheet, cheatsheetMeta, continueRegistry } = content
+    // The `meta` module (maintenance guide) is validated in the build but kept
+    // out of the published docs: no nav tab, hub card, view, route or search entry.
+    const modules = content.modules.filter((module) => module.kind !== "meta")
     const moduleById = new Map(modules.map((module) => [module.id, module]))
     const demoModule = modules.find((module) => module.demo) ?? null
-    const metaModule = modules.find((module) => module.kind === "meta") ?? null
     const techModules = modules.filter((module) => module.kind === "tech")
-    const allChapters = content.allChapters
+    const allChapters = modules.flatMap((module) => module.chapters)
     const chapterOrderIndex = new Map(allChapters.map((chapter, index) => [chapter.slug, index]))
 
     const moduleDto = (module) => ({
@@ -1809,7 +1801,7 @@ function buildPages() {
       )
     }
 
-    const questionGroups = modules
+    const questionGroups = techModules
       .map((module) => ({
         module,
         items: module.chapters.flatMap((chapter, position) =>
@@ -1937,7 +1929,7 @@ function buildPages() {
         .join("")
       const more = rest > 0 ? `<li class="mc-more">${escapeHtml(L.moreChapters(rest))}</li>` : ""
       return (
-        `<a class="module-card${module.kind === "meta" ? " module-card-meta" : ""}" href="${routeModule(module.id)}" data-card="${module.id}" data-kind="${module.kind}" aria-label="${escapeHtml(L.enterModuleAria(module.title))}">` +
+        `<a class="module-card" href="${routeModule(module.id)}" data-card="${module.id}" data-kind="${module.kind}" aria-label="${escapeHtml(L.enterModuleAria(module.title))}">` +
         `<div class="module-card-top"><span class="module-num">${escapeHtml(module.num)}</span><span class="module-meta">${escapeHtml(L.chapterCountMinutes(module.chapters.length, module.minutes))}</span></div>` +
         `<h3 class="module-title">${escapeHtml(module.title)}</h3>` +
         `<p class="module-tagline">${escapeHtml(module.tagline ?? "")}</p>` +
@@ -1950,9 +1942,6 @@ function buildPages() {
       )
     }
     const moduleGridHtml = techModules.map(renderModuleCard).join("\n")
-    const metaRowHtml = metaModule
-      ? `<div class="meta-module-row"><span class="meta-row-label">${escapeHtml(L.aboutDocs)}</span>${renderModuleCard(metaModule)}</div>`
-      : ""
     const relationsHtml = modules
       .filter((module) => (module.relations ?? []).length > 0)
       .map((module) => {
@@ -1993,12 +1982,11 @@ function buildPages() {
       `    <div class="hero-actions">\n` +
       `      <a class="btn btn-primary" href="${routeHub("modules")}">${escapeHtml(L.browseModules)}</a>\n` +
       (demoModule ? `      <a class="btn" href="${routeDemo()}">${escapeHtml(L.openDemo)}</a>\n` : "") +
-      (metaModule ? `      <a class="btn btn-ghost" href="${routeModule(metaModule.id)}">${escapeHtml(L.maintenanceGuide)}</a>\n` : "") +
       `    </div>\n` +
       `    <div class="hero-meta">\n` +
       `      <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
       `      <span class="badge badge-src" title="${escapeHtml(L.badgeSrcTitle)}">OpenCode v${escapeHtml(sourceVersion)} · ${escapeHtml(commitShort)}</span>\n` +
-      `      <span class="badge" title="${escapeHtml(L.badgeHubTitle)}">${escapeHtml(L.badgeHubText(modules.length, totalChaptersAll, totalMinutesAll, updated))}</span>\n` +
+      `      <span class="badge" title="${escapeHtml(L.badgeHubTitle)}">${escapeHtml(L.badgeHubText(techModules.length, totalChaptersAll, totalMinutesAll, updated))}</span>\n` +
       `    </div>\n` +
       `  </header>\n` +
       `  <section class="landing hub-landing" id="hub-landing">\n${landing.html}\n  </section>\n` +
@@ -2006,7 +1994,6 @@ function buildPages() {
       `    <div class="section-head"><div><div class="eyebrow">${escapeHtml(L.modulesEyebrow)}</div><h2 class="explorer-title">${escapeHtml(L.modulesTitle)}</h2>` +
       `<p class="explorer-desc">${escapeHtml(L.modulesDesc(techModules.length))}</p></div></div>\n` +
       `    <div class="module-grid" id="module-grid">\n${moduleGridHtml}\n    </div>\n` +
-      `    ${metaRowHtml}\n` +
       `    <p class="search-empty" hidden>${escapeHtml(L.searchEmptyModules)}</p>\n` +
       `  </section>\n` +
       `  <section class="hub-relations" id="relations">\n` +
@@ -2023,13 +2010,7 @@ function buildPages() {
       `    </details>\n` +
       `  </section>\n` +
       `  ${demoCalloutHtml}\n` +
-      footerHtml(
-        L.hubFooter(
-          metaModule
-            ? ` <a href="${routeModule(metaModule.id)}">${escapeHtml(L.maintenanceGuideLink)}</a>`
-            : escapeHtml(L.maintenanceGuideLink),
-        ),
-      ) +
+      footerHtml(L.hubFooter()) +
       `</div>\n`
 
     // ── demo view ─────────────────────────────────────────────────────────
@@ -2136,7 +2117,6 @@ function buildPages() {
       const footerLine = L.moduleFooter(
         escapeHtml(module.title),
         routeHub("modules"),
-        metaModule && metaModule.id !== module.id ? routeModule(metaModule.id) : "",
         module.id,
       )
       return (
@@ -2205,7 +2185,7 @@ function buildPages() {
   const description = escapeHtml(config.description ?? "")
   const title = escapeHtml(config.title)
 
-  const moduleIdsInOrder = rawModules.map((item) => item.id)
+  const moduleIdsInOrder = rawModules.filter((item) => item.kind !== "meta").map((item) => item.id)
   const renderViewSection = (key, id) => {
     if (key === "hub")
       return `<section class="spa-view" data-view="hub" data-scroll="hub">\n${primary.views.hub}</section>\n`
@@ -2249,9 +2229,6 @@ function buildPages() {
     `<a href="${routeHub("modules")}" data-nav="modules" data-i18n="nav.modules">模块</a>`,
     `<a href="${routeCheatsheet()}" data-nav="cheatsheet" data-i18n="nav.cheatsheet">速查卡</a>`,
     demoModules.length ? `<a href="${routeDemo()}" data-nav="demo" data-i18n="nav.demo">上下文演示</a>` : "",
-    localeContent[defaultLocale].modules.find((module) => module.kind === "meta")
-      ? `<a href="${routeModule("meta")}" data-nav="meta" data-i18n="nav.meta">维护指南</a>`
-      : "",
   ]
     .filter(Boolean)
     .join("\n    ")

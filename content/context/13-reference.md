@@ -11,7 +11,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 参考：常量、不变量、全流程伪代码与源码索引
 
-> 本章是速查手册。常量均摘自 OpenCode v2.6.4（`sample/opencode`，提交 `a448ad5c1c`）；升级源码后请按 [文档维护指南](open:meta-01-maintenance) 逐项核对。
+> 本章是速查手册。常量均摘自 OpenCode v2.6.4（`sample/opencode`，提交 `a448ad5c1c`）；升级源码后请逐项核对本章常量。
 
 ## 1. 常量速查
 

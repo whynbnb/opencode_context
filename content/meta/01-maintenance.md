@@ -42,7 +42,7 @@ questions:
 │   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能）
 │   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
 │   ├── security/             # 模块：安全与隐私（信任边界与访问控制、数据落盘与隐私）
-│   ├── meta/                 # 模块：文档维护（kind: meta，只在首页次要位置出现）
+│   ├── meta/                 # 模块：文档维护（kind: meta，仅保留在仓库并参与校验，不渲染进公开文档）
 │   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
     └── index.html            # 单页应用：中文视图 + 英文 <template> + #doc-data 都在这一个 HTML 里
@@ -114,7 +114,7 @@ node build.mjs --check
         { "module": "context", "note": "历史边界与 checkpoint 落在 session_message 表" }
       ]
     }
-    // … meta 模块加 "kind": "meta"
+    // … meta 模块加 "kind": "meta"（仅参与校验，不渲染进公开文档）
     // context 模块加 "demo": true（仅作为"有演示视图"的布尔标记）
   ]
 }

@@ -25,7 +25,7 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 | 架构通读 | 想完整理解一次请求怎么走 | [请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry) | 90 分钟 |
 | 配置与权限管理员 | 要落地项目/团队配置 | [可配置项全景](open:config-01-overview) → [配置配方](open:config-02-examples) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [Agent 模型](open:agent-01-agent-model) → [Provider 与模型解析](open:model-01-providers-models-auth) → [安全与信任边界](open:security-01-trust-boundaries) | 70 分钟 |
 | 扩展开发者 | 要写插件、工具或 Provider | [插件扩展与 MCP](open:extend-02-plugins-mcp) → [扩展开发入门](open:extend-03-extension-guide) → [工具注册](open:tools-01-tool-registry) → [Provider 与模型解析](open:model-01-providers-models-auth) → [HTTP API 与 SDK](open:reference-04-http-api) | 55 分钟 |
-| 升级与维护 | 跟进版本或维护这份文档 | [版本节点总览](open:versions-01-overview) → [故障排查](open:reference-06-troubleshooting) → [文档维护指南](open:meta-01-maintenance) | 40 分钟 |
+| 升级与维护 | 跟进版本与排障 | [版本节点总览](open:versions-01-overview) → [故障排查](open:reference-06-troubleshooting) | 40 分钟 |
 | 安全与隐私评审 | 评估暴露面与数据边界 | [信任边界](open:security-01-trust-boundaries) → [数据落盘与隐私](open:security-02-data-privacy) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [HTTP API 与事件流](open:server-01-http-api-events-sdk) → [环境变量与路径](open:reference-02-env-paths) | 45 分钟 |
 
 ## 模块之间怎么联系

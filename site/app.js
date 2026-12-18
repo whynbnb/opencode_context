@@ -33,7 +33,6 @@
         "nav.cheatsheet": "速查卡",
         "nav.modules": "模块",
         "nav.demo": "上下文演示",
-        "nav.meta": "维护指南",
         "search.placeholder": "搜索章节 / 问题…",
         "search.aria": "搜索",
         "theme.toggleTitle": "切换浅色/深色主题",
@@ -522,7 +521,6 @@
         "nav.cheatsheet": "Cheatsheet",
         "nav.modules": "Modules",
         "nav.demo": "Context demo",
-        "nav.meta": "Maintenance",
         "search.placeholder": "Search chapters / questions…",
         "search.aria": "Search",
         "theme.toggleTitle": "Toggle light/dark theme",
@@ -1448,9 +1446,7 @@
           ? "cheatsheet"
           : pageKind === "demo" || pageKind === "split"
             ? "demo"
-            : moduleId === "meta"
-              ? "meta"
-              : "modules"
+            : "modules"
     for (const link of topnavLinks) {
       const active = link.dataset.nav === navKey
       link.classList.toggle("active", active)

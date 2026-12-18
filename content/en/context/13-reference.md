@@ -11,7 +11,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Reference: Constants, Invariants, End-to-End Pseudocode, and Source Index
 
-> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.4 (`sample/opencode`, commit `a448ad5c1c`); after upgrading the source, verify each item against the [Documentation Maintenance Guide](open:meta-01-maintenance).
+> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.4 (`sample/opencode`, commit `a448ad5c1c`); after upgrading the source, verify each item in this chapter.
 
 ## 1. Constants Quick Reference
 
