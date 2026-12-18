@@ -4,6 +4,14 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.9.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（首次启动与升级/卸载说明，忽略安装方式与平台要求）:
+  - 速查卡「跑起来（第一次用）」新增「首次启动与升级 / First run and upkeep」卡片（中英文 `I18N`）：首次运行按需拉起本地后台服务并通过 `service.json` 共享；`--standalone` 使用进程内私有服务；`opencode service start|status|stop` 管理后台服务；`opencode upgrade [版本]`（别名 `update`）与 `opencode uninstall`（只移除程序与缓存，保留会话数据、配置与状态）；`opencode debug paths` 查看目录。
+  - `continue-links.json` 新增 `cheatsheet.first-run` 来源（4 个目标：参考手册的目录与环境变量、全局参数、子命令地图，以及服务与客户端模块的 CLI 入口），速查卡主题卡片由 13 张增至 14 张，被引用小节出现「速查卡提到」反链。
+  - README 中英与中英文维护指南的速查卡卡片计数同步为 14；`docVersion` 升至 4.9.0（`docs/index.html` 重新生成，约 2,799 KiB）。
+
 ## [4.8.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

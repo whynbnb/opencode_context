@@ -328,6 +328,17 @@
                 ],
               },
               {
+                id: "first-run",
+                title: "首次启动与升级",
+                lead: "首次运行会按需拉起本地后台服务；升级与卸载都不丢数据",
+                lines: [
+                  "首次在项目目录运行 `opencode` 会按需启动本地后台服务，并通过 `service.json` 与 TUI / CLI 共享同一服务",
+                  "`--standalone` 改为当前进程内的私有服务（不共享后台服务）；后台服务用 `opencode service start|status|stop` 管理",
+                  "`opencode upgrade [版本]` 升级（别名 `update`）；`opencode uninstall` 只移除程序与缓存，保留会话数据、配置与状态",
+                  "数据、配置与日志位置用 `opencode debug paths` 查看",
+                ],
+              },
+              {
                 id: "connect",
                 title: "登录与选模型",
                 lead: "先连上一个 Provider，再挑一个模型",
@@ -786,6 +797,17 @@
                   '`opencode run "fix the failing tests"` runs once and exits',
                   "`opencode -c` continues the last session; `-m provider/model` picks a model, `--agent` picks an agent",
                   "`--auto` auto-approves permissions that are not explicitly denied (use with care)",
+                ],
+              },
+              {
+                id: "first-run",
+                title: "First run and upkeep",
+                lead: "The first run starts the local background service as needed; upgrading and uninstalling keep your data",
+                lines: [
+                  "The first `opencode` run in a project starts the local background service as needed and shares it with the TUI / CLI through `service.json`",
+                  "`--standalone` runs a private server inside this process instead (not shared); manage the background service with `opencode service start|status|stop`",
+                  "`opencode upgrade [version]` upgrades (alias `update`); `opencode uninstall` removes only the program and cache, keeping session data, config and state",
+                  "Use `opencode debug paths` to see data, config and log locations",
                 ],
               },
               {

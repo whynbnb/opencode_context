@@ -614,6 +614,40 @@
       ],
       "labelEn": "Start and run"
     },
+    "cheatsheet.first-run": {
+      "label": "首次启动与升级",
+      "targets": [
+        {
+          "chapter": "reference-02-env-paths",
+          "section": "1. 目录与路径",
+          "label": "目录与环境变量",
+          "sectionEn": "1. Directories and Paths",
+          "labelEn": "Directories and env vars"
+        },
+        {
+          "chapter": "reference-03-cli",
+          "section": "1. 根命令与全局参数",
+          "label": "全局参数与 --standalone",
+          "sectionEn": "1. Root Command and Global Flags",
+          "labelEn": "Global flags and --standalone"
+        },
+        {
+          "chapter": "reference-03-cli",
+          "section": "2. 子命令地图",
+          "label": "upgrade / uninstall / service 命令",
+          "sectionEn": "2. Command Map",
+          "labelEn": "upgrade / uninstall / service commands"
+        },
+        {
+          "chapter": "server-02-clients-automation-runtime",
+          "section": "1. CLI：一个可脚本化的入口",
+          "label": "CLI 与服务的关系",
+          "sectionEn": "1. CLI: A Scriptable Entry Point",
+          "labelEn": "How the CLI relates to the server"
+        }
+      ],
+      "labelEn": "First run & upkeep"
+    },
     "cheatsheet.connect": {
       "label": "登录与选模型",
       "targets": [

@@ -55,7 +55,7 @@ The whole site is a single HTML document; all views are statically rendered insi
 | --- | --- | --- |
 | `#/hub` (or empty hash) | `hub` | Module card grid + relations table + demo entry; the search box filters module cards |
 | `#/demo` | `demo` | Interactive context demo: 4 key points, 6 interactive widgets, entry by question, context chapter card directory |
-| `#/cheatsheet` | `cheatsheet` | Standalone cheatsheet (kept out of module chapters): three-step quick start + 4 groups / 13 topic cards (`:::widget cheatsheet`), each ending with “Continue reading” chips that jump to detailed chapter sections; the search box filters topic cards |
+| `#/cheatsheet` | `cheatsheet` | Standalone cheatsheet (kept out of module chapters): three-step quick start + 4 groups / 14 topic cards (`:::widget cheatsheet`), each ending with “Continue reading” chips that jump to detailed chapter sections; the search box filters topic cards |
 | `#/m/<module>` | `module` | Sticky left table of contents + all chapters expanded directly; with difficulty filter and search |
 | `#/split` | `split` | Side-by-side reading in the same page: `demo` on the left, `module-context` on the right, each scrolling independently |
 
@@ -145,7 +145,7 @@ questions:                   # questions answered by this chapter; the demo page
 
 - `content/00-start.md`: `layout: landing`, `tagline` goes into the hub hero; the body renders before the module cards; the generator then automatically appends the module grid, relations table, and demo entry;
 - `content/00-demo.md`: `layout: demo`, `title` / `tagline` go into the demo view hero; embed interactive widgets with a standalone line `:::widget <name>` (whitelist: `pipeline`, `budget`, `compaction`, `prefix`, `subagent`, `scenarios`); the generator then automatically appends the context chapter card directory;
-- `content/00-cheatsheet.md`: `layout: cheatsheet`, `title` / `tagline` go into the cheatsheet hero; the body holds the hand-written three-step quick start and usage notes, and `:::widget cheatsheet` renders the 4 groups / 13 topic cards from `I18N[lang].cheatsheet` (each card uses `continueHtml("cheatsheet.<topic>")` for “Continue reading”); the cheatsheet is a standalone view and is not listed in the module map or in `doc.config.json` `modules`;
+- `content/00-cheatsheet.md`: `layout: cheatsheet`, `title` / `tagline` go into the cheatsheet hero; the body holds the hand-written three-step quick start and usage notes, and `:::widget cheatsheet` renders the 4 groups / 14 topic cards from `I18N[lang].cheatsheet` (each card uses `continueHtml("cheatsheet.<topic>")` for “Continue reading”); the cheatsheet is a standalone view and is not listed in the module map or in `doc.config.json` `modules`;
 - The English counterparts are `content/en/00-start.md`, `content/en/00-demo.md` and `content/en/00-cheatsheet.md`; heading levels and `:::widget` positions must match the Chinese files.
 
 ### 4.5 Links, Deep Links, and `open:` Syntax
