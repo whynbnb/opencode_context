@@ -7,6 +7,7 @@ questions:
   - How do you write a custom slash command, and how are arguments substituted?
   - Where are skills (SKILL.md) discovered, and when do they enter context?
   - How are subagents spawned, and what are the depth limit and reporting mechanisms?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Commands, Skills, and Subagent Orchestration
 
@@ -78,3 +79,8 @@ The `subagent` tool (`tool/plugin/subagent.ts`) hands work to an **independent c
 | Parallelism, isolated context, specialized roles | Subagent | New child session + synthetic report flowing back to the parent session |
 
 Subagent context isolation, the post-compaction `<subagents>` list, and report synthesis belong to context mechanisms, see [Execution Lifecycle](open:04-step-lifecycle); child session storage and `parent_id` projection are in [Event Stream and Projection](open:session-01-event-store); dispatch goes through the permission engine, see [Shell and Permission Engine](open:tools-02-shell-permissions).
+
+## 5. Source Index
+
+- Corresponding source: `packages/core/src/command.ts`, `plugin/command.ts`, `config/plugin/command.ts`, `skill.ts`, `skill/*`, `config/plugin/skill*.ts`, `plugin/skill.ts`, `tool/plugin/{subagent,skill}.ts`, `session/subagent-*.ts`, `session/subagent-depth.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

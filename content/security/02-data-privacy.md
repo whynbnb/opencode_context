@@ -8,6 +8,7 @@ questions:
   - 工具输出、日志、Blob、快照与会话数据保留多久，怎么清理？
   - 哪些数据会离开本机（模型 Provider、MCP、WebSearch、OTLP 遥测），默认是否开启？
   - 备份、导出、共享调试输出时如何脱敏，删除数据时哪些会留哪些会被清？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 数据落盘与隐私
 

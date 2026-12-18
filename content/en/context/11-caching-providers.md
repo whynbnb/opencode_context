@@ -7,6 +7,7 @@ questions:
   - Why avoid rewriting a prefix that has already been sent?
   - Why does Claude's 1M window compact at 367k?
   - How do plugins rewrite OpenAI's window caps?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Prompt Cache Affinity Design and Provider Limit Adaptation
 

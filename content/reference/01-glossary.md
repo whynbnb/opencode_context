@@ -7,6 +7,7 @@ questions:
   - 这份文档反复出现的 Boundary、Anchor、Epoch、Projection 分别是什么意思？
   - Provider、Integration、Credential、Identity 之间是什么关系？
   - 想快速查某个术语的详细解释，应该去读哪一章？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 术语表：中英对照与概念索引
 
@@ -85,3 +86,9 @@ questions:
 | 客户端 Client | 通过 HTTP/SSE 连接本地服务的界面或程序（TUI、Desktop、CLI、SDK）。 | [HTTP API 与 SDK](open:reference-04-http-api) |
 | SDK | `@opencode/sdk` 是进程内的 OpenCode 宿主，直接执行 Server 路由而不监听端口。 | [HTTP API 与 SDK](open:reference-04-http-api) |
 | HttpApi 分组 | `packages/protocol/src/api.ts` 组合的 33 个组，OpenAPI 与各语言客户端都由它生成。 | [HTTP API 与 SDK](open:reference-04-http-api) |
+
+## 5. 源码索引
+
+- 术语出处：本仓库各模块正文（每条「详见」直达）与 `sample/opencode` v2.6.4 源码
+- 跨模块 schema 与核心实现：`packages/schema/src/*.ts`、`packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`、`packages/server/src/{auth,cors,remote-access}.ts`、`packages/ai/src/{provider-error,schema/errors}.ts`
+- 术语一致性：维护术语表时同步更新中英文行，并核对各章中的常量与字段名

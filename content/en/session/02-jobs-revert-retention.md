@@ -7,6 +7,7 @@ questions:
   - After a tool call is moved to the background, how does its result get back to the session?
   - What does Undo/Redo change in the persistence layer?
   - Where are large files, media, and shell output stored, and for how long?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Background Jobs, Revert, and Data Retention
 
@@ -82,3 +83,8 @@ Key points:
 - **SQLite settings**: WAL journal, `synchronous = NORMAL`, `busy_timeout = 5000`, `cache_size = -64000`, `foreign_keys = ON` (PRAGMA is only set on platforms without native managed transactions; e.g. Durable Object enforces foreign keys itself). Migrations and legacy credential import are run serially at startup by `DatabaseMigration`.
 - **Event log**: `EventLogger` (`event-logger.ts`) writes info logs only for a few key events (`agent.updated`, `provider.updated`, `model.updated`, `command.updated`, `config.updated`) to avoid flushing every streaming event step into the log.
 - **Cleanup**: `FileRetention.cleanup` scans and deletes expired files according to retention periods (concurrency 8); shell output and tool output each declare 7 days; Blob reclamation is handled by its own timer.
+
+## 6. Source Index
+
+- Corresponding source: `packages/core/src/job.ts`, `packages/core/src/job/*`, `session/revert.ts`, `session/projector.ts`, `snapshot.ts`, `blob-store.ts`, `session/blob.ts`, `kv.ts`, `tool-output.ts`, `shell.ts`, `file-retention.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

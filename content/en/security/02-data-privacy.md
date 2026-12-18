@@ -8,6 +8,7 @@ questions:
   - How long are tool output, logs, Blobs, snapshots and session data kept, and how are they cleaned?
   - What data leaves the machine (model Provider, MCP, WebSearch, OTLP telemetry), and is it on by default?
   - How do I redact data for backup, export and sharing debug output, and what survives deletion?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Data at Rest and Privacy
 

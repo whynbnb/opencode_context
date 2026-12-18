@@ -8,6 +8,7 @@ questions:
   - Which switches and policies govern remote access, paired devices and remote machines?
   - Which boundaries are enforced by the permission engine, and where do we rely on user judgement (e.g. --auto, plugins and MCP)?
   - How are secrets, credentials and config protected or redacted on disk and in outputs?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Trust Boundaries and Access Control
 

@@ -9,6 +9,7 @@ questions:
   - What are the override, append, and insertion rules for different models?
   - Which loading steps take the system prompt from a txt file to a provider request?
   - How do agent.system, identity, and the Code Mode parallel hint change the system array?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # System Prompt: A Section-by-Section Analysis of the Default Prompt and Its Loading Mechanism
 

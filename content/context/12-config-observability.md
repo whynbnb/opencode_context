@@ -7,6 +7,7 @@ questions:
   - compaction.buffer 怎么设？
   - 有哪些实验性 flag 影响上下文？
   - 上下文出问题时看哪里？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 配置、Flags、事件与可观测性
 

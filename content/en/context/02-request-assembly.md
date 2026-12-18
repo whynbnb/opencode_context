@@ -7,6 +7,7 @@ questions:
   - What exactly does the request sent to the model contain on each step?
   - In what order are AGENTS.md and the system prompt concatenated?
   - How is maxTokens computed?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Request Anatomy: How System, Tools, and Messages Are Assembled
 

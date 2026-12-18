@@ -8,6 +8,7 @@ questions:
   - 配置里的 {env:…} 与 {file:…} 怎么展开？
   - 什么是 Flags，它们与 experimental 配置项什么关系？
   - 改了配置之后为什么不用重启就生效？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 配置系统：分层发现、归一化与热重载
 
@@ -102,3 +103,8 @@ OPENCODE_CONFIG_CONTENT
 - **`{env:…}` 缺失会被替换为空串**：不会报错，所以拼写错误可能表现为"配置看起来没生效"；`opencode debug config` 可以列出当前加载的配置条目（`document` / `directory` 及其路径），归一化诊断只写入服务日志。
 - **目录条目也是配置**：`.opencode/` 下出现 `opencode.json(c)` 与 `agents/commands/skills` 目录都会被扫描，不要把这些目录当成普通源码目录随意放无关 Markdown。
 - **显式文件是单独一层**：`OPENCODE_CONFIG` 并不跳过系统/全局/项目发现，它只是第 2 节层叠顺序里的一层，仍会与其它来源合并。
+
+## 7. 源码索引
+
+- 对应源码：`packages/core/src/config.ts`、`config/{discovery,normalize,watch,variable,integration,markdown}.ts`、`config/plugin/*`、`packages/schema/src/config.ts`、`packages/schema/src/config/{flag,policy,experimental}.ts`、`core/flag.ts`、`core/managed-policy.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

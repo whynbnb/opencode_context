@@ -7,6 +7,7 @@ questions:
   - What is the package structure and request execution flow of @opencode/ai?
   - How are errors returned by models classified into overflow, rate limit, or ordinary failure?
   - What is the retry backoff strategy and quota?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # @opencode/ai Request Channel and Retry
 
@@ -77,3 +78,8 @@ Failure reasons also carry the `http` status code, `retryAfterMs`, rate limit de
 - Model and credential resolution and provider package loading are in [Provider and Model Resolution](open:model-01-providers-models-auth).
 - Per-provider rewriting of window limits and cache affinity (Claude / OpenAI caps, `PromptCacheKeyPlugin`, `OptimizePlugin`) are in [Caching and Provider Adaptation](open:11-caching-providers).
 - Retry at this layer only covers "transport failures within one `llm.stream`"; Step-level overflow compaction, media downgrade, signature error recovery, and output continuation are in [Execution Lifecycle](open:04-step-lifecycle).
+
+## 6. Source Index
+
+- Corresponding source: `packages/ai/src/{index,ai,effect,promise-api,effect-api}.ts`, `packages/ai/src/route/{client,executor,send,auth,transport/*}.ts`, `packages/ai/src/protocols/*`, `packages/ai/src/providers/*`, `packages/ai/src/provider-error.ts`, `packages/ai/src/cache-policy.ts`, `packages/core/src/model-retry.ts`, `packages/core/src/session/runner/retry.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

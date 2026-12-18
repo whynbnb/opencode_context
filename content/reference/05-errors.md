@@ -8,6 +8,7 @@ questions:
   - 错误在每一层（@opencode/ai、ModelRetry、Step 恢复循环、HTTP API、CLI）分别怎么处理？
   - HTTP API 的各类错误状态码和 TaggedError 名称是什么？
   - opencode run 失败时的退出码与输出是什么？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 错误分类、HTTP 错误与退出行为
 

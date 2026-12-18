@@ -8,6 +8,7 @@ questions:
   - In what order are config files discovered, and where do managed system sources and project overlays sit?
   - Which OPENCODE_* environment variables are for users, and which are set by OpenCode itself?
   - What are the background service's service.json, database file and log files called, and where are they?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Environment Variables, Directories and Paths
 

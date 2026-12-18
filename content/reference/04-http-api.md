@@ -8,6 +8,7 @@ questions:
   - 本地服务的鉴权方式和调试调用入口是什么？
   - 怎样用 @opencode/client 或 @opencode/sdk 发请求、开会话？
   - OpenAPI 与各语言客户端是如何从同一份定义生成的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # HTTP API 与 SDK 速查
 

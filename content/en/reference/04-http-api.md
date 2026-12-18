@@ -8,6 +8,7 @@ questions:
   - How is the local service authenticated, and what is the debugging call entry point?
   - How do I send requests or create sessions with @opencode/client or @opencode/sdk?
   - How are OpenAPI and every language client generated from one definition?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # HTTP API and SDK Reference
 

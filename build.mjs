@@ -127,6 +127,74 @@ function parseFrontMatter(file, raw) {
   return { meta, lines: lines.slice(end + 1), offset: end + 1 }
 }
 
+function stripJsoncComments(input) {
+  let out = ""
+  let index = 0
+  let inString = false
+  let escaped = false
+  while (index < input.length) {
+    const ch = input[index]
+    if (inString) {
+      out += ch
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === '"') inString = false
+      index++
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      out += ch
+      index++
+      continue
+    }
+    if (ch === "/" && input[index + 1] === "/") {
+      while (index < input.length && input[index] !== "\n") index++
+      continue
+    }
+    if (ch === "/" && input[index + 1] === "*") {
+      index += 2
+      while (index + 1 < input.length && !(input[index] === "*" && input[index + 1] === "/")) index++
+      index += 2
+      continue
+    }
+    out += ch
+    index++
+  }
+  return out.replace(/,(\s*[}\]])/g, "$1")
+}
+
+function validateJsoncBlocks(file, raw) {
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n")
+  let inFence = false
+  let lang = ""
+  let startLine = 0
+  let buffer = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!inFence) {
+      const match = /^```\s*(jsonc?)(?:\s+.*)?$/i.exec(line.trim())
+      if (match) {
+        inFence = true
+        lang = match[1].toLowerCase()
+        startLine = i + 1
+        buffer = []
+      }
+      continue
+    }
+    if (line.trim() === "```") {
+      try {
+        JSON.parse(stripJsoncComments(buffer.join("\n")))
+      } catch (error) {
+        throw new BuildError(file, startLine, `invalid ${lang} block: ${error.message}`)
+      }
+      inFence = false
+      continue
+    }
+    buffer.push(line)
+  }
+}
+
 // ─────────────────────────────────────────────────────────────── inline ──
 
 function inline(text) {
@@ -590,6 +658,7 @@ function parseChapter(file, raw, options = {}) {
   const locale = options.locale === "en" ? "en" : "zh"
   const idSequence = Array.isArray(options.idSequence) ? options.idSequence : null
   const expectedStructure = Array.isArray(options.expectedStructure) ? options.expectedStructure : null
+  validateJsoncBlocks(file, raw)
   const { meta, lines } = parseFrontMatter(file, raw)
   const usedIds = new Set()
   const structure = []
@@ -1196,6 +1265,22 @@ const UI = {
       `收录全部 ${count} 个章节问题，按模块分组，点击直达对应章节；也可以用全站搜索（Ctrl/⌘+K）直接搜正文关键词。`,
     questionsSummary: (count) => `展开全部 ${count} 个问题`,
     questionsCount: (count) => `${count} 个问题`,
+    chapterSourceTitle: "本章对照的 OpenCode 版本与提交",
+    copySectionAria: "复制本节链接",
+    copySectionTitle: "复制本节深链 (Ctrl/⌘+C 到剪贴板)",
+    shortcutsOpenAria: "键盘快捷键",
+    shortcutsOpenTitle: "键盘快捷键 (?)",
+    shortcuts: {
+      title: "键盘快捷键",
+      close: "Esc",
+      closeTitle: "关闭",
+      searchView: "聚焦当前视图过滤框（模块 / 章节 / 速查卡）",
+      searchAll: "打开全站搜索浮层",
+      chapter: "上一章 / 下一章（模块视图）",
+      theme: "切换浅色 / 深色主题",
+      help: "打开 / 关闭本快捷键面板",
+      escape: "关闭搜索 / 帮助面板，或清空当前过滤",
+    },
   },
   en: {
     hubKicker: "Architecture Overview · Interactive docs",
@@ -1302,12 +1387,31 @@ const UI = {
       `All ${count} chapter questions grouped by module, each linking straight to its chapter; you can also use global search (Ctrl/⌘+K) to search body keywords directly.`,
     questionsSummary: (count) => `Expand all ${count} questions`,
     questionsCount: (count) => `${count} questions`,
+    chapterSourceTitle: "OpenCode version and commit this chapter was checked against",
+    copySectionAria: "Copy section link",
+    copySectionTitle: "Copy a deep link to this section",
+    shortcutsOpenAria: "Keyboard shortcuts",
+    shortcutsOpenTitle: "Keyboard shortcuts (?)",
+    shortcuts: {
+      title: "Keyboard shortcuts",
+      close: "Esc",
+      closeTitle: "Close",
+      searchView: "Focus the current view filter (modules / chapters / cheatsheet)",
+      searchAll: "Open the global search overlay",
+      chapter: "Previous / next chapter (module view)",
+      theme: "Toggle light / dark theme",
+      help: "Open / close this shortcut panel",
+      escape: "Close search / help overlay, or clear the current filter",
+    },
   },
 }
 
 function buildPages() {
   if (!fs.existsSync(CONFIG_FILE)) throw new BuildError("doc.config.json", 0, "missing config")
   const config = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"))
+  const sourceMeta = config.source ?? {}
+  const expectedSourceVersion = String(sourceMeta.version ?? "")
+  const expectedSourceCommit = String(sourceMeta.commit ?? "").slice(0, 10)
   const rawModules = config.modules
   if (!Array.isArray(rawModules) || rawModules.length === 0)
     throw new BuildError("doc.config.json", 0, "expected a non-empty `modules` array")
@@ -1513,8 +1617,27 @@ function buildPages() {
         const raw = fs.readFileSync(path.join(module.dir, name), "utf8")
         const meta = parseFrontMatter(file, raw).meta
         if (meta.layout) throw new BuildError(`content/${file}`, 0, "module chapters must not declare `layout`")
+        if (module.kind !== "meta") {
+          const chapterSource = typeof meta.source === "string" ? meta.source.trim() : ""
+          if (!chapterSource)
+            throw new BuildError(`content/${file}`, 0, "chapters must declare `source:` (e.g. OpenCode v2.6.4 (a448ad5c1c))")
+          if (
+            (expectedSourceVersion && !chapterSource.includes(expectedSourceVersion)) ||
+            (expectedSourceCommit && !chapterSource.includes(expectedSourceCommit))
+          )
+            throw new BuildError(
+              `content/${file}`,
+              0,
+              `chapter source must match doc.config.json (${expectedSourceVersion} / ${expectedSourceCommit})`,
+            )
+        }
         const slug = slugOf(module.id, name)
         const chapter = parseChapter(file, raw, { slug, module: module.id, locale, ...structOptions(slug, isEn) })
+        if (
+          module.kind !== "meta" &&
+          !chapter.toc.some((item) => /源码索引|source index/i.test(inlineToText(item.text)))
+        )
+          throw new BuildError(`content/${file}`, 0, "chapters must include a Source Index / 源码索引 H2 section")
         recordStructure(slug, chapter, isEn)
         draftChapters.push(chapter)
       }
@@ -1650,6 +1773,7 @@ function buildPages() {
       tags: chapter.meta.tags ?? [],
       summary: chapter.meta.summary ?? "",
       questions: chapter.meta.questions ?? [],
+      source: chapter.meta.source ?? "",
       toc: chapter.toc.map((item) => ({ id: item.id, text: inlineToText(item.text), level: item.level })),
     })
     const modulesData = modules.map(moduleDto)
@@ -1739,6 +1863,7 @@ function buildPages() {
             `<span class="sec-index">${String(index + 1).padStart(2, "0")}</span>` +
             `<span class="sec-title">${inline(section.text)}</span>` +
             `<a class="anchor" href="${routeModule(module.id, section.id)}" aria-hidden="true" tabindex="-1">#</a>` +
+            `<button class="anchor-copy" type="button" data-copy-anchor="${escapeHtml(section.id)}" aria-label="${escapeHtml(L.copySectionAria)}" title="${escapeHtml(L.copySectionTitle)}">⧉</button>` +
             `</h3>` +
             `<div class="section-body">${section.html}</div>` +
             `</section>`
@@ -1748,7 +1873,11 @@ function buildPages() {
       return (
         `<article class="chapter-doc" id="ch-${chapter.slug}" data-chapter-doc="${chapter.slug}" data-level="${escapeHtml(chapter.levelKey)}">` +
         `<header class="chapter-doc-head">` +
-        `<div class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${chapter.levelKey}">${escapeHtml(level)}</span><span class="chapter-time">${escapeHtml(L.approxMinutes(chapter.meta.minutes ?? 5))}</span></div>` +
+        `<div class="chapter-kicker"><span class="card-num">${num}</span><span class="level-badge lv-${chapter.levelKey}">${escapeHtml(level)}</span><span class="chapter-time">${escapeHtml(L.approxMinutes(chapter.meta.minutes ?? 5))}</span>` +
+        (chapter.meta.source
+          ? `<span class="chapter-source" title="${escapeHtml(L.chapterSourceTitle)}">${escapeHtml(chapter.meta.source)}</span>`
+          : "") +
+        `</div>` +
         `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
         `<p class="chapter-desc">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
         `<div class="chapter-tags">${tags.map((tag) => `<span>#${escapeHtml(tag)}</span>`).join("")}</div>` +
@@ -2112,6 +2241,7 @@ function buildPages() {
     `</div>` +
     `<button class="icon-btn lang-btn" id="lang-toggle" type="button" aria-label="Switch to English" title="Switch to English">EN</button>` +
     `<button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题" title="切换浅色/深色主题">◐</button>` +
+    `<button class="icon-btn shortcut-btn" id="shortcut-help-btn" type="button" data-i18n-aria="shortcutsOpenAria" data-i18n-title="shortcutsOpenTitle" aria-label="键盘快捷键" title="键盘快捷键 (?)">?</button>` +
     `<button class="icon-btn" id="print-btn" type="button" data-i18n-aria="print.label" data-i18n-title="print.title" aria-label="打印" title="打印 / 另存为 PDF">⎙</button>` +
     `</div>`
   const sharedTopnav = [
@@ -2170,6 +2300,19 @@ function buildPages() {
     `    <div class="gsearch-status" id="gsearch-status" aria-live="polite"></div>\n` +
     `    <div class="gsearch-results" id="gsearch-results" role="listbox" aria-label="搜索结果"></div>\n` +
     `    <div class="gsearch-foot"><span data-i18n="gsearch.hintKeys">↑↓ 选择 · Enter 打开 · Esc 关闭</span><span data-i18n="gsearch.scope">索引全部章节正文与标题 · 中英文各自索引</span></div>\n` +
+    `  </div>\n` +
+    `</div>\n` +
+    `<div class="shortcut-overlay" id="shortcut-help" hidden>\n` +
+    `  <div class="shortcut-panel" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">\n` +
+    `    <div class="shortcut-head"><h2 id="shortcut-title" data-i18n="shortcuts.title">键盘快捷键</h2><button type="button" class="shortcut-close" id="shortcut-close" data-i18n="shortcuts.close" data-i18n-title="shortcuts.closeTitle" title="关闭">Esc</button></div>\n` +
+    `    <dl class="shortcut-list">\n` +
+    `      <div><dt><kbd>/</kbd></dt><dd data-i18n="shortcuts.searchView">聚焦当前视图过滤框</dd></div>\n` +
+    `      <div><dt><kbd>Ctrl/⌘ K</kbd></dt><dd data-i18n="shortcuts.searchAll">打开全站搜索浮层</dd></div>\n` +
+    `      <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd data-i18n="shortcuts.chapter">上一章 / 下一章（模块视图）</dd></div>\n` +
+    `      <div><dt><kbd>t</kbd></dt><dd data-i18n="shortcuts.theme">切换浅色 / 深色主题</dd></div>\n` +
+    `      <div><dt><kbd>?</kbd></dt><dd data-i18n="shortcuts.help">打开 / 关闭本快捷键面板</dd></div>\n` +
+    `      <div><dt><kbd>Esc</kbd></dt><dd data-i18n="shortcuts.escape">关闭搜索 / 帮助面板，或清空当前过滤</dd></div>\n` +
+    `    </dl>\n` +
     `  </div>\n` +
     `</div>\n` +
     templateHtml +

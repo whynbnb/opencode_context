@@ -7,6 +7,7 @@ questions:
   - What are the defaults for the key constants?
   - Which invariants must be remembered?
   - Is there a one-page end-to-end pseudocode?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Reference: Constants, Invariants, End-to-End Pseudocode, and Source Index
 
@@ -166,7 +167,7 @@ questions:
 └────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 4. Source Map (by Directory)
+## 4. Source Index (by Directory)
 
 | File | Responsibility |
 | --- | --- |

@@ -7,6 +7,7 @@ questions:
   - 一个 Agent 由哪些字段定义？
   - 内置的 build / general / explore 有什么区别？
   - 自定义 Agent 的 Markdown 文件放在哪里、怎么合并？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Agent 模型：字段、内置角色与加载
 
@@ -101,3 +102,8 @@ configured default_agent（且可选）
 - **模型与 Provider**：agent 的 `model` 只是一个 `Model.Ref`，真正的可用性、变体与认证由 [Provider 与模型解析](open:model-01-providers-models-auth) 决定。
 - **工具与权限**：agent 的 `permissions` 是权限策略的 base 层，叠加会话权限与保存的授权后才得出最终 `allow / ask / deny`。
 - **子代理与技能**：`subagent` / `general` / `explore` 只是普通 agent 的一种用法；派发、深度与回报机制见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent)。
+
+## 7. 源码索引
+
+- 对应源码：`packages/schema/src/agent.ts`、`packages/core/src/agent.ts`、`plugin/agent.ts`、`config/plugin/agent.ts`、`session/context.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

@@ -7,6 +7,7 @@ questions:
   - Which fields define an Agent?
   - What is the difference between the built-in build / general / explore agents?
   - Where do custom Agent Markdown files go, and how are they merged?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Agent Model: Fields, Built-in Roles, and Loading
 
@@ -101,3 +102,8 @@ During request assembly (`session/context.ts`):
 - **Models and Providers**: an agent's `model` is just a `Model.Ref`; actual availability, variants, and authentication are determined by [Providers and Model Resolution](open:model-01-providers-models-auth).
 - **Tools and permissions**: an agent's `permissions` are the base layer of the permission policy; session permissions and saved grants are layered on top to produce the final `allow / ask / deny`.
 - **Subagents and skills**: `subagent` / `general` / `explore` are just particular uses of ordinary agents; dispatch, depth, and reporting mechanisms are covered in [Commands, Skills, and Subagent Orchestration](open:agent-02-commands-skills-subagent).
+
+## 7. Source Index
+
+- Corresponding source: `packages/schema/src/agent.ts`, `packages/core/src/agent.ts`, `plugin/agent.ts`, `config/plugin/agent.ts`, `session/context.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

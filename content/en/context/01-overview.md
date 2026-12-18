@@ -7,6 +7,7 @@ questions:
   - How is the context of OpenCode 2.x composed?
   - When are compaction or maintenance triggered?
   - What are Boundary, Anchor, and Epoch?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Overview: OpenCode 2.x LLM Context Maintenance Mechanism
 

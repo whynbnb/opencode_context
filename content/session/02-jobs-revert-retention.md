@@ -7,6 +7,7 @@ questions:
   - 工具调用后台化之后，结果怎么回到会话？
   - Undo/Redo 在持久层改了什么？
   - 大文件、媒体和 shell 输出存在哪里、留多久？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 后台任务、回退与数据保留
 
@@ -82,3 +83,8 @@ Undo 的持久层分三步，`session/revert.ts` 负责文件，projector 负责
 - **SQLite 设置**：WAL 日志、`synchronous = NORMAL`、`busy_timeout = 5000`、`cache_size = -64000`、`foreign_keys = ON`（在非原生托管事务的平台才设置 PRAGMA，如 Durable Object 由平台强制外键）。迁移与旧版凭据导入在启动时由 `DatabaseMigration` 串行执行。
 - **事件日志**：`EventLogger`（`event-logger.ts`）只对少量关键事件（`agent.updated`、`provider.updated`、`model.updated`、`command.updated`、`config.updated`）写 info 日志，避免把每步流式事件都刷进日志。
 - **清理**：`FileRetention.cleanup` 按保留期扫描并删除超期文件（并发 8），shell 输出与工具输出各自声明 7 天；Blob 回收由自身定时器完成。
+
+## 6. 源码索引
+
+- 对应源码：`packages/core/src/job.ts`、`packages/core/src/job/*`、`session/revert.ts`、`session/projector.ts`、`snapshot.ts`、`blob-store.ts`、`session/blob.ts`、`kv.ts`、`tool-output.ts`、`shell.ts`、`file-retention.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

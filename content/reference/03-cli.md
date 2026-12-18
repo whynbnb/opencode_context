@@ -7,6 +7,7 @@ questions:
   - opencode 根命令支持哪些全局参数与快捷别名？
   - run、serve、mini、stats、api、debug 等子命令有哪些常用 flag？
   - 哪些行为会影响退出码、日志或持久终端清理？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # CLI 命令速查
 

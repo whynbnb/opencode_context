@@ -7,6 +7,7 @@ questions:
   - Which global flags and shortcut aliases does the root opencode command support?
   - What are the common flags of run, serve, mini, stats, api, debug and other subcommands?
   - Which behaviours affect exit codes, logs or persistent terminal cleanup?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # CLI Command Reference
 

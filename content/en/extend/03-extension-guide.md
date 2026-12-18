@@ -8,6 +8,7 @@ questions:
   - How do the Promise and Effect plugin APIs look, and what transform domains and hook callback fields are available?
   - How do I register a custom tool and reuse or wrap a Provider access package?
   - How do I call or test extensions with the CLI, curl, @opencode/client and the embedded @opencode/sdk?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Extension Development: Runnable Examples and API Reference
 

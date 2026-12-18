@@ -8,6 +8,7 @@ questions:
   - HTTP API 有多少接口，客户端代码是怎么生成的？
   - /api/event 事件流的语义和限制是什么？
   - 本地服务如何鉴权、客户端如何发现它？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # HTTP API、事件流与 SDK
 
@@ -80,3 +81,8 @@ event 帧格式：data: {"id":"…","type":"…","created":…,"location":…,"d
 ## 6. 事件流与客户端的关系
 
 客户端启动时订阅 `/api/event` 获取权限请求、会话状态、消息增量等实时更新，再用 REST 拉取完整数据。理解 `Bus` 的公开事件清单（`packages/schema/src/event-manifest.ts`）是排查"UI 状态不同步"的关键：持久事件决定历史，短暂事件只负责通知。客户端的其他形态（TUI、Desktop、CLI、自动化）见下一章 [客户端、自动化与运行形态](open:server-02-clients-automation-runtime)。
+
+## 7. 源码索引
+
+- 对应源码：`AGENTS.md`、`packages/protocol/src/{api,client,groups/*}.ts`、`packages/protocol/script/generate-openapi.ts`、`packages/server/src/{routes,handlers.ts,event-feed,auth,pairing,api}.ts`、`packages/client/src/*`、`packages/sdk/src/index.ts`、`packages/util/src/effect`、`packages/cli/src/commands/commands.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

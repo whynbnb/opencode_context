@@ -8,6 +8,7 @@ questions:
   - 插件钩子有哪些域、按什么顺序触发？
   - MCP 服务器怎么连接、共享连接与掉线恢复？
   - MCP 的工具、提示词和说明怎么进入会话？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 插件扩展与 MCP
 
@@ -104,3 +105,8 @@ Starting { started, settled, retained?, retry? }
 | 插件 | 进程内 | 注册表 transform + 钩子 | `session.context` / `compaction` 直接参与请求装配与压缩；工具/技能/命令进快照与指令 |
 | MCP | 外部进程或远程 | 协议（tools / prompts / resources / skills / instructions） | 工具进快照；prompts 变命令；instructions 进指令源 |
 | Formatter | 本地子进程 | 文件编辑后执行 | 不直接改上下文，但影响后续 `read` 结果与文件快照 |
+
+## 7. 源码索引
+
+- 对应源码：`packages/core/src/plugin.ts`、`plugin/{hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

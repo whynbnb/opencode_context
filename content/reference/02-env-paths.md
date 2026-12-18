@@ -8,6 +8,7 @@ questions:
   - 配置文件按什么顺序被发现？系统托管来源和项目覆盖在哪一层？
   - 哪些 OPENCODE_* 环境变量是给用户用的，哪些由 OpenCode 自动设置？
   - 后台服务的 service.json、数据库文件和日志文件叫什么、在哪？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 环境变量、目录与路径
 

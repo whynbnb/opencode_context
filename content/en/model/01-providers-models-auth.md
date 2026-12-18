@@ -8,6 +8,7 @@ questions:
   - How are the models.dev model catalog and built-in provider plugins merged?
   - What is the flow for credentials, OAuth sign-in, and model resolution?
   - Which parts of a request do model variants change?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Provider and Model Resolution: Catalog, Credentials, and Variants
 
@@ -90,3 +91,8 @@ Resolution failures use tagged errors: `VariantUnavailableError`, `UnsupportedPa
 - Model `cost` (including context tiers and cache read/write prices) is used for billing in `session/usage.ts`; for `usage` and `cache` statistics see [Measurement and Budgets](open:08-measurement-window).
 - Switching models or credentials makes native compaction checkpoints no longer replayable, rewriting the cache prefix, see [Caching and Provider Adaptation](open:11-caching-providers).
 - Request streaming, error classification, and retry policy are covered in the next chapter [@opencode/ai Request Channel and Retry](open:model-02-ai-route-retry).
+
+## 5. Source Index
+
+- Corresponding source: `packages/schema/src/{provider,model,credential}.ts`, `core/provider.ts`, `core/model.ts`, `core/model-resolver.ts`, `core/models-dev.ts`, `core/credential.ts`, `core/integration.ts`, `core/variant.ts`, `plugin/models-dev.ts`, `plugin/provider.ts`, `plugin/provider/{openai-context-caps,claude-context-caps}.ts`, `config/plugin/provider.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

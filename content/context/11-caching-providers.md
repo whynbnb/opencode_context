@@ -7,6 +7,7 @@ questions:
   - 为什么尽量不改写已发送过的前缀？
   - Claude 1M 窗口为什么压缩在 367k？
   - OpenAI 的窗口上限是怎么被插件改写的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Prompt Cache 亲和设计与 Provider 限制适配
 

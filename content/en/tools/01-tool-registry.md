@@ -7,6 +7,7 @@ questions:
   - How are tools registered and updated? Which built-in tools are there?
   - What is the validation, hook, and error normalization pipeline for one tool call?
   - How is each Step's tool snapshot trimmed?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Tool Registration, Execution, and Snapshots
 
@@ -101,3 +102,8 @@ snapshot(policy, { mode, services, api, agents, tools })
 - Before tool results enter history they go through unified head-and-tail truncation (up to 2000 lines / 50 KiB) and media budget trimming, see [Tool Output and Media](open:07-limits-media-tools).
 - Tool definitions sit as part of the stable prefix after system / instructions, so changes to the tool list rewrite the prefix; therefore snapshot order and content should stay deterministic, see [Request Anatomy](open:02-request-assembly) and [Caching and Provider Adaptation](open:11-caching-providers).
 - For the types and replay rules of tool calls/results in message projection, see [Message Projection and History Boundaries](open:03-message-projection).
+
+## 6. Source Index
+
+- Corresponding source: `packages/schema/src/tool.ts`, `packages/core/src/tool.ts`, `tool/runtime.ts`, `tool/model-policy.ts`, `tool/plugin/*`, `codemode/tool.ts`, `session/context.ts`, `session/runner/step.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

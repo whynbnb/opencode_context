@@ -7,6 +7,7 @@ questions:
   - 这次同步用哪个版本作为分析基线，为什么以 tag 为节点？
   - v2.6.0 之后出现了哪些 tag，每个版本主要改了什么？
   - 哪些正文章节受版本变化影响，应该从哪里读起？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 版本节点：从 v2.6.0 到 v2.6.4
 
@@ -46,3 +47,9 @@ questions:
 ## 4. 备注：v2.6.4 之后的 dev 提交
 
 `dev` 在 `v2.6.4` 之后领先 57 个提交（未打 tag），除 1 条内核修复外都是桌面端改动：MCP OAuth 发往**同源**地址的请求现在会携带该服务器配置的 `headers`（跨源仍不携带），改动在 `packages/core/src/mcp/oauth.ts` 的 `loggedFetch`（`b82cfd4a48`）。它尚未进入任何 tag，等下一个 tag 发布后再归入对应版本。
+
+## 5. 源码索引
+
+- 对照仓库：`sample/opencode` 的 git 历史（本地参考，不随本仓库分发）
+- 节点查看：`git -C sample/opencode tag --sort=creatordate`、`git -C sample/opencode rev-list --count <oldTag>..<newTag>`
+- 对比命令：`git -C sample/opencode diff --stat <oldTag> <newTag> -- packages/core/src packages/schema/src packages/ai/src packages/server/src packages/protocol/src packages/plugin/src`

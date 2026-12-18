@@ -8,6 +8,7 @@ questions:
   - Promise 与 Effect 两套插件 API 怎么写，常用的 transform 域和 hook 回调字段有哪些？
   - 怎样注册自定义工具、复用或封装一个 Provider 接入包？
   - 怎样用 CLI、curl、@opencode/client 与内嵌 @opencode/sdk 调用或测试扩展？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 扩展开发入门：可运行示例与接口速查
 

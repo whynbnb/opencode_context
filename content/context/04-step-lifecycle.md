@@ -8,6 +8,7 @@ questions:
   - provider 拒绝或断流时会发生什么？
   - 为什么输出超长还能自动续写？
   - 子代理的上下文是怎么隔离和回报的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 执行生命周期：Drain、Step 与恢复分支
 

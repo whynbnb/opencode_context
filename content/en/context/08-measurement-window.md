@@ -7,6 +7,7 @@ questions:
   - How is context size estimated?
   - When is automatic compaction triggered?
   - How are the context usage buckets in the UI calculated?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Measurement and Budgeting: Token Estimation, Window Limits, and Context Usage Analysis
 

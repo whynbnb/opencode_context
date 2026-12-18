@@ -8,6 +8,7 @@ questions:
   - How are {env:…} and {file:…} expanded in config?
   - What are Flags, and how do they relate to experimental config options?
   - Why does a config change take effect without a restart?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Configuration System: Layered Discovery, Normalization, and Hot Reload
 
@@ -102,3 +103,8 @@ Context-related flags (`compaction_jobs`, `idle_compaction`, `subagent_join`, `f
 - **A missing `{env:…}` is replaced with an empty string**: no error is raised, so a typo may look like "the config doesn't seem to take effect"; `opencode debug config` can list the currently loaded config entries (`document` / `directory` and their paths), while normalization diagnostics are only written to the server log.
 - **Directory entries are also config**: an `opencode.json(c)` appearing under `.opencode/` and `agents/commands/skills` directories are all scanned, so do not treat these directories as ordinary source directories and drop unrelated Markdown into them.
 - **The explicit file is a separate layer**: `OPENCODE_CONFIG` does not skip system/global/project discovery; it is just one layer in the layering order of Section 2, and still merges with other sources.
+
+## 7. Source Index
+
+- Corresponding source: `packages/core/src/config.ts`, `config/{discovery,normalize,watch,variable,integration,markdown}.ts`, `config/plugin/*`, `packages/schema/src/config.ts`, `packages/schema/src/config/{flag,policy,experimental}.ts`, `core/flag.ts`, `core/managed-policy.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

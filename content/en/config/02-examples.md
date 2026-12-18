@@ -9,6 +9,7 @@ questions:
   - How do I connect an OpenAI-compatible gateway or custom model and override its context window, prices and reasoning variants?
   - How do I tune compaction, tool output, media and cache warming?
   - How do I configure MCP, plugins, a company identity and experimental switches?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Configuration Cookbook: Examples for Common Scenarios
 

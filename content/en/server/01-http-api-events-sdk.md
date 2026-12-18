@@ -8,6 +8,7 @@ questions:
   - How many endpoints does the HTTP API have, and how is client code generated?
   - What are the semantics and limits of the /api/event event stream?
   - How does the local server authenticate, and how do clients discover it?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # HTTP API, Event Streams, and SDK
 
@@ -80,3 +81,8 @@ Taking permission as an example (`server/src/handlers/permission.ts`), a handler
 ## 6. Relationship Between Event Streams and Clients
 
 On startup, clients subscribe to `/api/event` to receive real-time updates such as permission requests, session state, and message deltas, then use REST to fetch complete data. Understanding the public event list of `Bus` (`packages/schema/src/event-manifest.ts`) is key to diagnosing "UI state out of sync": persistent events determine history, while transient events are only responsible for notifications. Other client forms (TUI, Desktop, CLI, automation) are covered in the next chapter, [Clients, Automation, and Runtime Forms](open:server-02-clients-automation-runtime).
+
+## 7. Source Index
+
+- Corresponding source: `AGENTS.md`, `packages/protocol/src/{api,client,groups/*}.ts`, `packages/protocol/script/generate-openapi.ts`, `packages/server/src/{routes,handlers.ts,event-feed,auth,pairing,api}.ts`, `packages/client/src/*`, `packages/sdk/src/index.ts`, `packages/util/src/effect`, `packages/cli/src/commands/commands.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

@@ -67,7 +67,8 @@ questions:
 - **滚动位置记忆**：`sessionStorage["opencode-context-doc-scroll:<key>"]`，key 为 `hub`、`demo`、`module-<id>`（并排时是 `demo` 与 `module-context` 两个滚动容器）；离开视图前保存，回到无锚点的视图时恢复；并排的两栏刷新后各自恢复 `scrollTop`。此外，`pushState` 前会把当前滚动位置写入当前历史条目的 `history.state.scroll`，因此同一视图内跳转锚点后按浏览器后退能回到跳转前的阅读位置。
 - **中英文切换**：顶栏 `#lang-toggle` 在中文与 English 之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`。默认语言（中文）视图直接渲染在 DOM 中；`docs/index.html` 末尾用 `<template data-lang="en" data-view-key="…">` 内嵌英文视图，切换时 `swapViewsForLanguage()` 就地替换各 `.spa-view` 的 `innerHTML` 并重新初始化组件（不重新加载页面、不改 hash）；当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变。`<html lang>`、标题、导航、搜索占位、分栏条与控件 aria 文案随 `I18N[lang]` 更新；首屏若存了英文，head 内联脚本先隐藏 body（`.lang-pending`），切换完成即移除。
 - **并排阅读**：演示页 `#side-by-side-btn` 与上下文模块页的「并排阅读」链接都导航到 `#/split`；`body[data-page="split"]` 时 `.spa-main` 变成两列 grid，两个 `.spa-view` 成为独立滚动容器；在并排中点左侧「继续看」只在右栏定位，点右栏「演示里提到」只在左栏定位，不改变路由；`#exit-split-btn` 回到 `#/demo`。窄屏（≤820px）自动改为上下两行。
-- 顶部固定栏（品牌、导航高亮、全站搜索按钮 `Ctrl/⌘+K`、当前视图过滤框 `/`、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下当前视图过滤框禁用、进度条/回到顶部/难度筛选隐藏。
+- 顶部固定栏（品牌、导航高亮、全站搜索按钮 `Ctrl/⌘+K`、当前视图过滤框 `/`、主题切换、快捷键帮助 `?`、打印）、阅读进度条、回到顶部、代码块复制、小节标题右侧的「复制本节链接」按钮（`.anchor-copy`，由 `site/app.js` 读取相邻 `a.anchor` 的规范路由拼成绝对 URL）、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下当前视图过滤框禁用、进度条/回到顶部/难度筛选隐藏。
+- **快捷键与帮助面板**：`?` 打开 `#shortcut-help` 面板（`Esc` 或点击遮罩关闭）；`t` 切换主题；全局快捷键处理会跳过输入框聚焦与浮层打开状态。
 - **问题索引、阅读路径与翻章**：首页 `#questions` 由构建期按模块分组生成所有章节的 `questions`（`<details>` 折叠，链接直达章节卡片）；`00-start.md` 手写角色化「阅读路径」表；构建期为每章在 `/doc-sections` 之后追加 `.chapter-nav`（全站章节顺序的上一章/下一章，带 `data-chapter-nav`）；`site/app.js` 的键盘监听在模块视图按 `[` / `]` 跳转上一章/下一章（输入框聚焦或搜索浮层打开时忽略）。
 - **全站搜索**：#global-search-open 按钮或 Ctrl/⌘+K 打开 `#global-search` 浮层，在 `site/app.js` 里直接从当前语言的已渲染 `.spa-view[data-view="module"]` DOM 构建索引（每章一条概览 + 每个 `.doc-section` 一条，记录模块、章节、小节标题、锚点与 `.section-body` 文本），不额外写入 `docs/index.html`；语言切换时清空 `gsIndexCache` 并按新 DOM 重建。查询按空格拆词做 AND 匹配，按标题命中权重排序，取前 40 条渲染带 `<mark>` 的片段；`↑/↓` 选择、`Enter` 调用 `navigateHref()` 在当前页面跳到 `#/m/<module>/<anchor>`、`Esc` 关闭。旁边的 `#chapter-search`（`/` 聚焦）仍只过滤当前视图的卡片与本地目录。
 
@@ -91,6 +92,8 @@ node build.mjs --check
 - `:::widget <name>` 只能出现在 `layout: demo` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
 - `continue-links.json` 的来源 id 形如 `<widget>.<name>`，目标章节（context 模块）与小节片段必须存在，同一来源内不重复指向同一锚点；
+- 技术模块每章的 front matter 必须声明 `source:` 且包含 `doc.config.json` 的 `source.version` 与 `source.commit` 前 10 位（章节头显示为源码徽标）；每章必须包含标题匹配 `源码索引` / `Source Index` 的 H2 小节（`meta` 模块豁免）；
+- 所有标记为 `json` / `jsonc` 的围栏代码块会按 JSONC 规则（去 `//`、`/* */` 注释与尾逗号）做 `JSON.parse` 语法校验，非法即报 `文件:行号` 失败；
 - **双语校验**：`content/en/` 必须镜像中文的根文件与每章文件名；英文 front matter 的 `level` 取 `beginner` / `advanced` / `deep`；英文每篇的标题层级序列必须与中文完全一致（英文按出现顺序复用中文标题锚点 id，切换语言后深链不变）；`doc.config.json` 的 `en` 必须为每个模块提供 title / tagline / description / tags 与全部 relations 文案；`continue-links.json` 的英文构建要求每个来源带 `labelEn`、每个目标带 `labelEn` 与 `sectionEn`，且 `sectionEn` 必须命中英文标题。
 
 ## 4. 内容模型
@@ -131,6 +134,7 @@ summary: 一句话摘要…         # 卡片 / 章节头 / 搜索结果，必须
 tags: [关键词, 关键词]
 questions:                   # 本章回答的问题；演示页「按问题找答案」取 context 模块的问题
   - 问题一？
+source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.json 的 source 更新
 ---
 ```
 

@@ -4,6 +4,17 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.14.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（来源可追溯性、构建校验、许可与可访问性补齐）:
+  - **统一源码追溯**：全部 80 个技术模块章节（中英文）front matter 新增 `source: OpenCode v2.6.4 (a448ad5c1c)`，构建器校验其必须存在且包含 `doc.config.json` 的 `source.version` 与 `source.commit` 前 10 位，并在章节头渲染 `.chapter-source` 徽标；为 16 个缺少源码索引的章节（session / agent / tools / model / extend 01–02 / server / versions，中英共 32 篇）补齐「源码索引 / Source Index」H2 小节（版本章节列提交区间、对比命令与核心文件），`context/13` 的「源码地图」更名为「源码索引（按目录）」，`reference/01` 增补术语出处索引；构建器强制每个技术模块章节包含源码索引小节（`meta` 豁免）。
+  - **JSONC 语法校验**：`build.mjs` 新增 `stripJsoncComments()` 与 `validateJsoncBlocks()`，对所有 `json` / `jsonc` 围栏代码块按 JSONC 规则（去注释与尾逗号）做 `JSON.parse` 语法校验，错误带 `文件:行号` 报出。
+  - **复制小节深链**：每个小节标题右侧新增 `.anchor-copy` 按钮（悬停/聚焦显示，触摸设备常显，打印隐藏），复制由相邻 `a.anchor` 规范路由拼出的绝对 URL，带 ✓/✕ 与 title 反馈。
+  - **快捷键面板**：顶栏新增 `?` 按钮与 `#shortcut-help` 面板（`role="dialog"`，`Esc` 或点击遮罩关闭），`?` 开关面板、`t` 切换主题；面板列出 `/`、`Ctrl/⌘ K`、`[` / `]`、`t`、`?`、`Esc` 并随语言切换；输入框聚焦、全站搜索打开时跳过全局快捷键。
+  - **许可与范围说明**：新增根目录 `LICENSE`（MIT）；README 中英新增「范围、限制与归属 / Scope, limitations and attribution」章节，说明 2.0+ 架构范围、非安装/操作手册定位、校验边界、非官方归属与 MIT 许可；README 目录树补上 `LICENSE`；新增章节说明补上 `source` 字段与源码索引要求；中英文维护指南 §2/§3/§4.2 同步补充验证项、front matter 示例与快捷键/复制链接实现说明；文档正文 `context/13` 与 `reference/01` 增加源码索引。
+  - `docVersion` 升至 4.14.0（`docs/index.html` 重新生成，约 3,356 KiB）。
+
 ## [4.13.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

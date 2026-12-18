@@ -7,6 +7,7 @@ questions:
   - OpenCode 2.x 的上下文是怎么组成的？
   - 什么时候会触发压缩或维护？
   - 什么是 Boundary、Anchor、Epoch？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 总览：OpenCode 2.x 的大模型上下文维护机制
 

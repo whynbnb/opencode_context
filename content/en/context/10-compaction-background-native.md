@@ -7,6 +7,7 @@ questions:
   - Why doesn't compaction have to wait for the summary to finish?
   - What happens when you come back after an hour of idleness?
   - Why does native compaction stop working when you switch models?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Background Precompute, Idle Compaction, and Native Compaction
 

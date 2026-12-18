@@ -55,6 +55,17 @@
         "gsearch.closeTitle": "关闭搜索",
         "gsearch.hintKeys": "↑↓ 选择 · Enter 打开 · Esc 关闭",
         "gsearch.scope": "索引全部章节正文与标题 · 中英文各自索引",
+        "shortcutsOpenAria": "键盘快捷键",
+        "shortcutsOpenTitle": "键盘快捷键 (?)",
+        "shortcuts.title": "键盘快捷键",
+        "shortcuts.close": "Esc",
+        "shortcuts.closeTitle": "关闭",
+        "shortcuts.searchView": "聚焦当前视图过滤框（模块 / 章节 / 速查卡）",
+        "shortcuts.searchAll": "打开全站搜索浮层",
+        "shortcuts.chapter": "上一章 / 下一章（模块视图）",
+        "shortcuts.theme": "切换浅色 / 深色主题",
+        "shortcuts.help": "打开 / 关闭本快捷键面板",
+        "shortcuts.escape": "关闭搜索 / 帮助面板，或清空当前过滤",
       },
       search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…", cheatsheet: "搜索速查主题…" },
       gsearch: {
@@ -533,6 +544,17 @@
         "gsearch.closeTitle": "Close search",
         "gsearch.hintKeys": "↑↓ select · Enter open · Esc close",
         "gsearch.scope": "Indexes all chapter text and headings · separate per language",
+        "shortcutsOpenAria": "Keyboard shortcuts",
+        "shortcutsOpenTitle": "Keyboard shortcuts (?)",
+        "shortcuts.title": "Keyboard shortcuts",
+        "shortcuts.close": "Esc",
+        "shortcuts.closeTitle": "Close",
+        "shortcuts.searchView": "Focus the current view filter (modules / chapters / cheatsheet)",
+        "shortcuts.searchAll": "Open the global search overlay",
+        "shortcuts.chapter": "Previous / next chapter (module view)",
+        "shortcuts.theme": "Toggle light / dark theme",
+        "shortcuts.help": "Open / close this shortcut panel",
+        "shortcuts.escape": "Close search / help overlay, or clear the current filter",
       },
       search: {
         split: "Side-by-side reading…",
@@ -1150,7 +1172,7 @@
     themeBtn.setAttribute("title", t["theme.toggleTitle"])
   }
   syncThemeBtn()
-  themeBtn?.addEventListener("click", () => {
+  const toggleTheme = () => {
     const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark"
     html.setAttribute("data-theme", next)
     try {
@@ -1159,7 +1181,8 @@
       /* ignore */
     }
     syncThemeBtn()
-  })
+  }
+  themeBtn?.addEventListener("click", toggleTheme)
   doc.getElementById("print-btn")?.addEventListener("click", () => window.print())
 
   // ── copy code buttons ────────────────────────────────────────────────────
@@ -1202,6 +1225,26 @@
     window.setTimeout(() => {
       button.textContent = original
       button.classList.remove("copied")
+    }, 1600)
+  })
+
+  // ── copy section deep link buttons ───────────────────────────────────────
+  doc.addEventListener("click", async (event) => {
+    const button = event.target.closest?.("[data-copy-anchor]")
+    if (!button) return
+    const href = button.closest(".doc-section-title")?.querySelector("a.anchor")?.getAttribute("href")
+    if (!href) return
+    const url = window.location.href.split("#")[0] + href
+    const original = button.textContent
+    const oldTitle = button.getAttribute("title") || ""
+    const ok = await copyText(url)
+    button.textContent = ok ? "✓" : "✕"
+    button.classList.toggle("copied", ok)
+    button.setAttribute("title", ok ? I18N[lang].copy.done : I18N[lang].copy.failed)
+    window.setTimeout(() => {
+      button.textContent = original
+      button.classList.remove("copied")
+      button.setAttribute("title", oldTitle)
     }, 1600)
   })
 
@@ -1953,6 +1996,54 @@
     if (event.key === "Escape" && gsOverlay && !gsOverlay.hidden) {
       event.preventDefault()
       gsClose()
+    }
+  })
+
+  // ── keyboard shortcut help overlay + global shortcuts ───────────────────
+  const shortcutOverlay = doc.getElementById("shortcut-help")
+  const shortcutOpenBtn = doc.getElementById("shortcut-help-btn")
+  const shortcutCloseBtn = doc.getElementById("shortcut-close")
+  let shortcutLastFocus = null
+  const openShortcuts = () => {
+    if (!shortcutOverlay) return
+    shortcutLastFocus = doc.activeElement
+    shortcutOverlay.hidden = false
+    html.classList.add("shortcut-open")
+    shortcutCloseBtn?.focus?.()
+  }
+  const closeShortcuts = () => {
+    if (!shortcutOverlay || shortcutOverlay.hidden) return
+    shortcutOverlay.hidden = true
+    html.classList.remove("shortcut-open")
+    if (shortcutLastFocus && typeof shortcutLastFocus.focus === "function") shortcutLastFocus.focus()
+  }
+  shortcutOpenBtn?.addEventListener("click", openShortcuts)
+  shortcutCloseBtn?.addEventListener("click", closeShortcuts)
+  shortcutOverlay?.addEventListener("mousedown", (event) => {
+    if (event.target === shortcutOverlay) closeShortcuts()
+  })
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && shortcutOverlay && !shortcutOverlay.hidden) {
+      event.preventDefault()
+      closeShortcuts()
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const tag = doc.activeElement?.tagName?.toLowerCase()
+    if (tag === "input" || tag === "textarea" || tag === "select" || doc.activeElement?.isContentEditable) return
+    const searchOpen = (() => {
+      const overlay = doc.getElementById("global-search")
+      return Boolean(overlay && !overlay.hidden)
+    })()
+    if (event.key === "?") {
+      event.preventDefault()
+      if (shortcutOverlay && !shortcutOverlay.hidden) closeShortcuts()
+      else if (!searchOpen) openShortcuts()
+      return
+    }
+    if ((event.key === "t" || event.key === "T") && !searchOpen && !(shortcutOverlay && !shortcutOverlay.hidden)) {
+      event.preventDefault()
+      toggleTheme()
     }
   })
 

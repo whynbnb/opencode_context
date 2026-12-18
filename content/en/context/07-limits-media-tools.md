@@ -7,6 +7,7 @@ questions:
   - What does the model see when tool output is too large?
   - What if there are too many images or the model does not support images?
   - Why don't screenshots blow up the history every time?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Tool Output and Media: Truncation, Degradation, and Adaptive Budgets
 

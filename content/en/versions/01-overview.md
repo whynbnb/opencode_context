@@ -7,6 +7,7 @@ questions:
   - Which version is the baseline for this sync, and why use tags as nodes?
   - Which tags appeared after v2.6.0, and what did each version mainly change?
   - Which chapters are affected by version changes, and where should I start reading?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Release Nodes: From v2.6.0 to v2.6.4
 
@@ -46,3 +47,9 @@ The Configuration Handbook's options and defaults did not change, so only its ve
 ## 4. Note: dev Commits After v2.6.4
 
 `dev` is 57 commits ahead of `v2.6.4` (untagged), and apart from one core fix they are all desktop changes: MCP OAuth requests to a **same-origin** URL now carry that server's configured `headers` (cross-origin requests still do not), changed in `loggedFetch` in `packages/core/src/mcp/oauth.ts` (`b82cfd4a48`). It has not entered any tag yet; it will be filed under the matching release once the next tag is cut.
+
+## 5. Source Index
+
+- Reference repository: git history of `sample/opencode` (local reference, not distributed with this repository)
+- Node listing: `git -C sample/opencode tag --sort=creatordate`, `git -C sample/opencode rev-list --count <oldTag>..<newTag>`
+- Diff command: `git -C sample/opencode diff --stat <oldTag> <newTag> -- packages/core/src packages/schema/src packages/ai/src packages/server/src packages/protocol/src packages/plugin/src`

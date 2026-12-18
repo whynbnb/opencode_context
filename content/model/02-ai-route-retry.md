@@ -7,6 +7,7 @@ questions:
   - @opencode/ai 的包结构和请求执行流程是什么？
   - 模型返回的错误怎么被分类成 overflow、限流或普通失败？
   - 重试的退避策略和配额是怎样的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # @opencode/ai 请求通道与重试
 
@@ -77,3 +78,8 @@ packages/ai/src/
 - 模型与凭据的解析、provider 包加载在 [Provider 与模型解析](open:model-01-providers-models-auth)。
 - 各 provider 对窗口上限的改写与缓存亲和（Claude / OpenAI caps、`PromptCacheKeyPlugin`、`OptimizePlugin`）在 [缓存与 Provider 适配](open:11-caching-providers)。
 - 本层的重试只管"一次 `llm.stream` 内的传输失败"；Step 级的 overflow 压缩、媒体降级、签名错误恢复与输出续写在 [执行生命周期](open:04-step-lifecycle)。
+
+## 6. 源码索引
+
+- 对应源码：`packages/ai/src/{index,ai,effect,promise-api,effect-api}.ts`、`packages/ai/src/route/{client,executor,send,auth,transport/*}.ts`、`packages/ai/src/protocols/*`、`packages/ai/src/providers/*`、`packages/ai/src/provider-error.ts`、`packages/ai/src/cache-policy.ts`、`packages/core/src/model-retry.ts`、`packages/core/src/session/runner/retry.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

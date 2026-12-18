@@ -7,6 +7,7 @@ questions:
   - 会话历史在数据库里长什么样？
   - 写一条消息时到底改了哪些表？
   - 为什么删除会话不用逐表手动清理？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 事件流与投影：会话如何落库
 
@@ -102,3 +103,8 @@ switch (event.type) {
 - **事务一致**：`session.inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态；执行器重启后可以凭 `wake_on_restart` 恢复。
 - **可回放与审计**：事件是唯一写入口，`session_message` 等投影表是为读取优化的物化视图；`fork` 复制的是 `session_message`，`stats` 读取消息表与 `event` 表（compaction 用量），`EventLogger` 监听实时总线事件。开启 `events.persist` 时 `event` 表还会保留完整持久事件载荷，供历史日志读取与回放。
 - **级联清晰**：外键 + 显式资源释放（blob、REPL）让删除和 fork 的行为可预测。
+
+## 6. 源码索引
+
+- 对应源码：`packages/core/src/bus.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/projector.ts`、`session/sql.ts`、`session/store.ts`、`database/schema.gen.ts`、`session.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

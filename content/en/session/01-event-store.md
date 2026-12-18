@@ -7,6 +7,7 @@ questions:
   - What does session history look like in the database?
   - Which tables are actually modified when writing a message?
   - Why doesn't deleting a session require manual cleanup table by table?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Event Stream and Projection: How Sessions Persist
 
@@ -102,3 +103,8 @@ The real-time view of session state (busy or not, recent errors, usage) is provi
 - **Transactional consistency**: `session.inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop in an intermediate state; after a restart the executor can recover using `wake_on_restart`.
 - **Replayability and auditability**: events are the sole write entry point, and projection tables such as `session_message` are materialized views optimized for reads; `fork` copies `session_message`, `stats` reads the message table and the `event` table (compaction usage), and `EventLogger` listens to the live bus events. When `events.persist` is enabled, the `event` table also retains full durable event payloads for historical log reads and replay.
 - **Clear cascades**: foreign keys plus explicit resource release (blob, REPL) make delete and fork behavior predictable.
+
+## 6. Source Index
+
+- Corresponding source: `packages/core/src/bus.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/projector.ts`, `session/sql.ts`, `session/store.ts`, `database/schema.gen.ts`, `session.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

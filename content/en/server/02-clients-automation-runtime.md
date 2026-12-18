@@ -8,6 +8,7 @@ questions:
   - What is the relationship between TUI and Desktop, and how is each implemented?
   - What can automation (scheduled/event-triggered) do?
   - How do remote machines, worktrees, and persistent terminals work?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Clients, Automation, and Runtime Forms
 
@@ -87,3 +88,8 @@ User
 ```
 
 Therefore, when troubleshooting, you can locate issues layer by layer along this chain: for client issues look at TUI/Desktop or the HTTP client; for protocol and authentication issues look at `server/` and `protocol/`; session, tool, model, and context issues all live in Core — corresponding to the chapters of this page and other modules.
+
+## 6. Source Index
+
+- Corresponding source: `packages/cli/src/{index,commands/commands}.ts`, `cli/src/commands/handlers/*`, `packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`, `packages/desktop/ARCHITECTURE.md`, `packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`, `packages/schema/src/automation.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

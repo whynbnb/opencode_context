@@ -7,6 +7,7 @@ questions:
   - After compaction, which message does history start reading from?
   - Why can old tool calls still continue after switching models?
   - What does conversation-checkpoint look like?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Message Projection and History Boundary
 

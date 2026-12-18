@@ -7,6 +7,7 @@ questions:
   - 压缩后历史从哪一条开始读？
   - 为什么换模型后旧工具调用还能继续？
   - conversation-checkpoint 长什么样？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 消息投影与历史边界
 

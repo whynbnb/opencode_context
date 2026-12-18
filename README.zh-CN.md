@@ -43,7 +43,7 @@
 10. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 15 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
 11. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引。
 12. **全站搜索 `Ctrl/⌘+K` 或顶栏「全站搜索」按钮**：覆盖全部章节标题与正文的搜索浮层（中英文各自索引），按相关度排序（标题命中优先），结果带高亮关键词的上下文片段，支持空格分隔多关键词，`↑`/`↓` 选择、`Enter` 在当前页面直达对应章节/小节锚点、`Esc` 关闭；旁边的输入框（`/`）仍只过滤当前视图（模块卡片、章节卡片、速查卡与本地目录）。
-13. **阅读路径、连续翻章与问题索引**：首页落地页按角色给出阅读路径（首次上手、架构通读、配置与权限管理员、扩展开发者、升级与维护、安全与隐私评审）并直接链接到章节；每章底部都有「上一章 / 下一章」（按全站阅读顺序，快捷键 `[` / `]`）；首页还有按模块分组、可折叠的全站问题索引，所有章节问题同样可被全站搜索命中。
+13. **阅读路径、连续翻章与问题索引**：首页落地页按角色给出阅读路径（首次上手、架构通读、配置与权限管理员、扩展开发者、升级与维护、安全与隐私评审）并直接链接到章节；每章底部都有「上一章 / 下一章」（按全站阅读顺序，快捷键 `[` / `]`）；首页还有按模块分组、可折叠的全站问题索引，所有章节问题同样可被全站搜索命中。悬停小节标题可点右侧按钮复制本节深链（`.anchor-copy`）；按 `?` 打开快捷键面板（`/`、`Ctrl/⌘+K`、`[`、`]`、`t`、`Esc`）。
 
 ## 构建
 
@@ -64,6 +64,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 .
 ├── .gitignore            # 忽略 sample/、.DS_Store、node_modules
 ├── README.md / README.zh-CN.md  # 英文（默认）/ 中文 README
+├── LICENSE               # 文档、生成器与站点代码的 MIT 许可
 ├── CHANGELOG.md          # 文档自身变更记录
 ├── doc.config.json       # 站点元数据 + 模块清单（id / title / tagline / relations / demo / kind）+ en 英文覆盖
 ├── continue-links.json   # 演示 ↔ 上下文小节的「继续看」多对多映射（构建期解析校验）
@@ -87,10 +88,17 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```
 
+## 范围、限制与归属
+
+- **范围**：只覆盖 **OpenCode 2.0+ 架构**（1.x 及更早版本不在范围内）；正文事实对照 `opencode v2.6.4`（提交 `a448ad5c1c`）。版本差异以 git tag 为分析节点、从 `v2.6.0` 起，只列与架构模块相关的变化（桌面端、性能、CI、站点与数据看板细节默认不逐条记录，除非用来解释架构边界）。
+- **定位**：这是一份**原理导向的架构说明书**，只配少量使用说明（速查卡、配置配方、参考手册）；刻意不写成安装或操作手册——安装方式与平台要求不在范围内，任务型操作步骤只保留在速查卡里。
+- **可验证性**：`node build.mjs` 会校验中英标题结构一致、章节 `source:` 与 `doc.config.json` 对齐、每个技术模块章节都有「源码索引 / Source Index」小节、`json` / `jsonc` 代码块语法、`open:` 链接、继续看映射与标题锚点。配置片段与代码示例只做语法校验与源码对照，不在 CI 中对真实 OpenCode 服务执行。
+- **归属与许可**：这是**非官方文档**；OpenCode 是独立项目，由其作者维护并采用 MIT 许可（见其上游 `LICENSE`）。项目名称与商标归各自所有者。`sample/opencode/` 下的本地对照源码已在 `.gitignore` 中忽略，不随本仓库分发。文档内容、生成器与站点代码采用 [`LICENSE`](LICENSE) 中的 MIT 许可。
+
 ## 长期维护
 
 - **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——拉取 tag，以 `doc.config.json` 记录的 tag 为起点逐个对比新 tag（`git diff <旧tag> <新tag>`），在 `content/versions/` 按 tag 记录与架构模块相关的差异与新增功能，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`source.tag`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
-- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`）；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续与双语标题结构一致。
+- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.4 (a448ad5c1c)` 且与 `doc.config.json` 对齐）；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题结构、源码元数据与 JSONC 代码块语法。
 - **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
 - **新增互动组件**：在 `content/00-demo.md` 与 `content/en/00-demo.md` 的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
 - **双语同步**：英文源与中文源在文件名、标题层级、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。

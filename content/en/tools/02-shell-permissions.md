@@ -8,6 +8,7 @@ questions:
   - What is the precedence of allow / ask / deny rules?
   - What does "Allow always" save, and why do some directories or commands still prompt?
   - How are environment secrets and protected paths kept from leaking?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Shell and the Permission Engine
 
@@ -90,3 +91,8 @@ For loading precedence, `policies` from managed sources (system directories, mac
 - A permission denial enters the tool result as a `Tool.Error`, eventually becoming an error message visible to the model (see [Tool Registration, Execution, and Snapshots](open:tools-01-tool-registry)).
 - A session can carry its own `permissions` ruleset (`session.permissions` is updated by `switchAgent` / `Session.setPermissions`) to temporarily tighten or loosen it (see [Event Stream and Projection](open:session-01-event-store)).
 - Automation runs in unattended mode; for the related policies and `Unattended` logic see [Clients, Automation, and Runtime Shapes](open:server-02-clients-automation-runtime).
+
+## 7. Source Index
+
+- Corresponding source: `packages/schema/src/permission.ts`, `core/permission.ts`, `permission/policy.ts`, `permission/saved.ts`, `shell.ts`, `shell/{select,scan,parse,permissions}.ts`, `file-access.ts`, `filesystem/protected.ts`, `env-secret.ts`, `env-secret/redact.ts`, `managed-policy.ts`, `server/handlers/permission.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

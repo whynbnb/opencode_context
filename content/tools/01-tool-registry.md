@@ -7,6 +7,7 @@ questions:
   - 工具是怎么注册和更新的？内置工具有哪些？
   - 一次工具调用的校验、钩子与错误归一化流程是什么？
   - 每个 Step 的工具快照是怎么裁剪出来的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 工具注册、执行与快照
 
@@ -101,3 +102,8 @@ snapshot(policy, { mode, services, api, agents, tools })
 - 工具结果进入历史前要经过统一的首尾各半截断（上限 2000 行 / 50 KiB）与媒体预算裁剪，见 [工具输出与媒体](open:07-limits-media-tools)。
 - 工具定义作为稳定前缀的一部分排在 system / 指令之后，工具列表变化会改写前缀；因此快照顺序与内容应保持确定，见 [请求解剖](open:02-request-assembly) 与 [缓存与 Provider 适配](open:11-caching-providers)。
 - 工具调用/结果在消息投影中的类型与重放规则，见 [消息投影与历史边界](open:03-message-projection)。
+
+## 6. 源码索引
+
+- 对应源码：`packages/schema/src/tool.ts`、`packages/core/src/tool.ts`、`tool/runtime.ts`、`tool/model-policy.ts`、`tool/plugin/*`、`codemode/tool.ts`、`session/context.ts`、`session/runner/step.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

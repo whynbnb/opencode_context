@@ -8,6 +8,7 @@ questions:
   - allow / ask / deny 规则的优先级是怎样的？
   - 「Allow always」保存了什么，为什么有些目录或命令还会再问？
   - 环境密钥与受保护路径是如何防泄漏的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Shell 与权限引擎
 
@@ -90,3 +91,8 @@ Permission.assert(input)
 - 权限拒绝会作为 `Tool.Error` 进入工具结果，最终成为模型可见的错误信息（见 [工具注册、执行与快照](open:tools-01-tool-registry)）。
 - 会话可以携带自己的 `permissions` 规则集（`session.permissions` 由 `switchAgent` / `Session.setPermissions` 更新），从而临时收紧或放宽（见 [事件流与投影](open:session-01-event-store)）。
 - 自动化运行在无人值守模式，相关策略与 `Unattended` 逻辑见 [客户端、自动化与运行形态](open:server-02-clients-automation-runtime)。
+
+## 7. 源码索引
+
+- 对应源码：`packages/schema/src/permission.ts`、`core/permission.ts`、`permission/policy.ts`、`permission/saved.ts`、`shell.ts`、`shell/{select,scan,parse,permissions}.ts`、`file-access.ts`、`filesystem/protected.ts`、`env-secret.ts`、`env-secret/redact.ts`、`managed-policy.ts`、`server/handlers/permission.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

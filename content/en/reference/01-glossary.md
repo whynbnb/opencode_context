@@ -7,6 +7,7 @@ questions:
   - What do Boundary, Anchor, Epoch and Projection mean throughout these docs?
   - How do Provider, Integration, Credential and Identity relate to one another?
   - Where should I go to read the full explanation of a given term?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Glossary: Chinese–English Terms and Concept Index
 
@@ -85,3 +86,9 @@ questions:
 | Client 客户端 | An interface or program connected to the local service over HTTP/SSE (TUI, Desktop, CLI, SDK). | [HTTP API and SDK](open:reference-04-http-api) |
 | SDK | `@opencode/sdk` is an in-process OpenCode host that executes Server routes without listening on a port. | [HTTP API and SDK](open:reference-04-http-api) |
 | HttpApi group | One of the 33 groups composed by `packages/protocol/src/api.ts`, from which OpenAPI and every language client are generated. | [HTTP API and SDK](open:reference-04-http-api) |
+
+## 5. Source Index
+
+- Term sources: the module chapters in this repository (each “See” links directly) and `sample/opencode` v2.6.4 source
+- Cross-module schemas and core implementations: `packages/schema/src/*.ts`, `packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`, `packages/server/src/{auth,cors,remote-access}.ts`, `packages/ai/src/{provider-error,schema/errors}.ts`
+- Term consistency: when editing the glossary, update both Chinese and English rows and verify constants and field names against the chapters

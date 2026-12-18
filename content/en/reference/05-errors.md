@@ -8,6 +8,7 @@ questions:
   - How does each layer (@opencode/ai, ModelRetry, the Step recovery loop, HTTP API, CLI) handle an error?
   - What are the HTTP API status codes and TaggedError names?
   - What are the exit code and output when opencode run fails?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Error Classification, HTTP Errors and Exit Behaviour
 

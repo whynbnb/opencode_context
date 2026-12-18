@@ -8,6 +8,7 @@ questions:
   - What domains do plugin hooks have, and in what order do they fire?
   - How do MCP servers connect, share connections, and recover from disconnects?
   - How do MCP tools, prompts, and instructions enter a session?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Plugin Extensions and MCP
 
@@ -104,3 +105,8 @@ Starting { started, settled, retained?, retry? }
 | Plugin | In-process | Registry transform + hooks | `session.context` / `compaction` directly participate in request assembly and compaction; tools/skills/commands enter snapshots and instructions |
 | MCP | External process or remote | Protocol (tools / prompts / resources / skills / instructions) | Tools enter snapshots; prompts become commands; instructions enter instruction sources |
 | Formatter | Local subprocess | Executed after file edits | Does not directly change context, but affects subsequent `read` results and file snapshots |
+
+## 7. Source Index
+
+- Corresponding source: `packages/core/src/plugin.ts`, `plugin/{hooks,host,module,service,source-directory}.ts`, `config/plugin/source.ts`, `config/plugin/{entry-observer,skill-scan,skill-file}.ts`, `packages/plugin/src/effect/*`, `packages/core/src/mcp/*`, `packages/schema/src/mcp.ts`, `core/formatter.ts`, `formatter/builtins.ts`
+- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)

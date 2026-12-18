@@ -8,6 +8,7 @@ questions:
   - What happens when a provider rejects or the stream drops?
   - Why can overlong output continue automatically?
   - How is a subagent's context isolated and reported back?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Execution Lifecycle: Drain, Step, and Recovery Branches
 

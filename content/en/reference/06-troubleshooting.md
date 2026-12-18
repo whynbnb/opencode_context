@@ -7,6 +7,7 @@ questions:
   - Where do I look first: logs, debug commands and paths?
   - How do I diagnose config not taking effect, unavailable models, denied permissions, compaction failures or MCP connection problems?
   - Which behaviours are design choices or rule ordering rather than bugs?
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Troubleshooting: Symptoms, Diagnosis and Fixes
 

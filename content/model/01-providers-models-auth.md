@@ -8,6 +8,7 @@ questions:
   - 模型目录 models.dev 与内置 Provider 插件是怎么合并的？
   - 凭据、OAuth 登录与模型解析的流程是什么？
   - 模型变体（variant）改了请求的哪些部分？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # Provider 与模型解析：目录、凭据和变体
 
@@ -90,3 +91,8 @@ ModelResolver.Service.resolve(session/agent 选中的 Ref → prepare(selected, 
 - 模型 `cost`（含上下文档位与缓存读写价）用于 `session/usage.ts` 的计费；`usage` 与 `cache` 统计见 [度量与预算](open:08-measurement-window)。
 - 切换模型或凭据会让原生压缩 checkpoint 不再可重放，从而重写缓存前缀，见 [缓存与 Provider 适配](open:11-caching-providers)。
 - 请求的流式传输、错误分类与重试策略在下一章 [@opencode/ai 请求通道与重试](open:model-02-ai-route-retry)。
+
+## 5. 源码索引
+
+- 对应源码：`packages/schema/src/{provider,model,credential}.ts`、`core/provider.ts`、`core/model.ts`、`core/model-resolver.ts`、`core/models-dev.ts`、`core/credential.ts`、`core/integration.ts`、`core/variant.ts`、`plugin/models-dev.ts`、`plugin/provider.ts`、`plugin/provider/{openai-context-caps,claude-context-caps}.ts`、`config/plugin/provider.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

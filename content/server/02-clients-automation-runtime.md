@@ -8,6 +8,7 @@ questions:
   - TUI 和 Desktop 是什么关系、各自怎么实现？
   - 自动化（定时/事件触发）能做什么？
   - 远程机器、worktree 与持久终端怎么工作？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 客户端、自动化与运行形态
 
@@ -87,3 +88,8 @@ type Info = {
 ```
 
 因此排查问题时可以按这条链路分层定位：客户端问题看 TUI/Desktop 或 HTTP 客户端；协议与鉴权问题看 `server/` 与 `protocol/`；会话、工具、模型、上下文问题都在 Core 里——对应本页与其它模块的章节。
+
+## 6. 源码索引
+
+- 对应源码：`packages/cli/src/{index,commands/commands}.ts`、`cli/src/commands/handlers/*`、`packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`、`packages/desktop/ARCHITECTURE.md`、`packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`、`packages/schema/src/automation.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）

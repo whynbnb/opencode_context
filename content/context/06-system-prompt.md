@@ -9,6 +9,7 @@ questions:
   - 不同模型的提示词覆盖、追加与插入规则是什么？
   - 系统提示词从 txt 文件到 provider 请求经过哪些加载步骤？
   - agent.system、identity 与 Code Mode 并行提示如何改变 system 数组？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 系统提示词：默认提示词的逐段分析与加载机制
 

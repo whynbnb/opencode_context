@@ -7,6 +7,7 @@ questions:
   - 每一步发给模型的请求到底包含什么？
   - AGENTS.md 和系统提示按什么顺序拼接？
   - maxTokens 是怎么算出来的？
+source: OpenCode v2.6.4 (a448ad5c1c)
 ---
 # 请求解剖：System、Tools 与 Messages 如何装配
 
