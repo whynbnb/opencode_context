@@ -1956,6 +1956,42 @@
     }
   })
 
+  // ── keyboard chapter navigation ([ previous / ] next) ──────────────────
+  window.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.key !== "[" && event.key !== "]") return
+    if (pageKind !== "module" || !activeView) return
+    const overlay = doc.getElementById("global-search")
+    if (overlay && !overlay.hidden) return
+    const tag = doc.activeElement?.tagName?.toLowerCase()
+    if (tag === "input" || tag === "textarea" || tag === "select" || doc.activeElement?.isContentEditable) return
+    const chapters = $$("[data-chapter-doc]", activeView).filter((el) => !el.classList.contains("hidden-by-filter"))
+    if (!chapters.length) return
+    let current = null
+    try {
+      const rawParts = decodeURIComponent((location.hash || "").replace(/^#\/?/, "")).split("/")
+      const anchorId = rawParts[0] === "m" ? rawParts.slice(2).join("/") : ""
+      const anchorEl = anchorId ? doc.getElementById(anchorId) : null
+      const chapterEl = anchorEl?.closest?.("[data-chapter-doc]")
+      if (chapterEl && chapterEl.closest(".spa-view") === activeView && !chapterEl.classList.contains("hidden-by-filter"))
+        current = chapterEl
+    } catch {
+      /* ignore malformed hash */
+    }
+    if (!current) {
+      current = chapters[0]
+      for (const el of chapters) {
+        if (el.getBoundingClientRect().top <= 140) current = el
+        else break
+      }
+    }
+    const link = current.querySelector(event.key === "[" ? '[data-chapter-nav="prev"]' : '[data-chapter-nav="next"]')
+    const href = link?.getAttribute("href")
+    if (!href) return
+    event.preventDefault()
+    navigateHref(href, { smooth: false, push: true })
+  })
+
   // ── split reading controls (delegated: views are re-rendered on language switch)
   doc.addEventListener("click", (event) => {
     if (event.target.closest?.("#side-by-side-btn, #split-from-context")) {

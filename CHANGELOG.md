@@ -4,6 +4,15 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.13.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（阅读路径、连续翻章与全站问题索引）:
+  - `content/00-start.md` 与英文镜像新增「阅读路径 / Reading Paths」H2：6 条角色化路径（先上手再理解、架构通读、配置与权限管理员、扩展开发者、升级与维护、安全与隐私评审），每条给出「适合谁 / 建议顺序（`open:` 直达章节或 `#/cheatsheet`、`#/demo`）/ 约需时间」。
+  - 构建期 `build.mjs` 为每个 `.chapter-doc` 追加 `.chapter-nav`：按全站章节顺序给出「上一章 / 下一章」链接（模块徽标、模块名、章节序号与标题，`data-chapter-nav="prev|next"`，title 提示 `[` / `]` 快捷键）；支持当前模块视图用 `[` / `]` 翻章（`site/app.js` 键盘监听，输入框聚焦、筛选后隐藏章节与搜索浮层打开时跳过）。
+  - 首页新增 `#questions` 全站问题索引（`<details>` 折叠）：由构建期按模块分组渲染所有章节 `questions`，条数、模块分组标题与链接直达各章节，`site/app.js` 全站搜索同时命中问题文本。
+  - `build.mjs` 新增中英文文案（`prevChapter`、`nextChapter`、`questions*` 等），`site/style.css` 新增 `.chapter-nav*`、`.hq-*` 样式（两列→单列响应式、打印隐藏）；README 中英「阅读方式」新增第 13 条；中英文维护指南 §2 补充实现说明；`docVersion` 升至 4.13.0（`docs/index.html` 重新生成，约 3,225 KiB）。
+
 ## [4.12.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

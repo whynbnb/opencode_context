@@ -68,6 +68,7 @@ questions:
 - **中英文切换**：顶栏 `#lang-toggle` 在中文与 English 之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`。默认语言（中文）视图直接渲染在 DOM 中；`docs/index.html` 末尾用 `<template data-lang="en" data-view-key="…">` 内嵌英文视图，切换时 `swapViewsForLanguage()` 就地替换各 `.spa-view` 的 `innerHTML` 并重新初始化组件（不重新加载页面、不改 hash）；当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变。`<html lang>`、标题、导航、搜索占位、分栏条与控件 aria 文案随 `I18N[lang]` 更新；首屏若存了英文，head 内联脚本先隐藏 body（`.lang-pending`），切换完成即移除。
 - **并排阅读**：演示页 `#side-by-side-btn` 与上下文模块页的「并排阅读」链接都导航到 `#/split`；`body[data-page="split"]` 时 `.spa-main` 变成两列 grid，两个 `.spa-view` 成为独立滚动容器；在并排中点左侧「继续看」只在右栏定位，点右栏「演示里提到」只在左栏定位，不改变路由；`#exit-split-btn` 回到 `#/demo`。窄屏（≤820px）自动改为上下两行。
 - 顶部固定栏（品牌、导航高亮、全站搜索按钮 `Ctrl/⌘+K`、当前视图过滤框 `/`、主题切换、打印）、阅读进度条、回到顶部、代码块复制、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下当前视图过滤框禁用、进度条/回到顶部/难度筛选隐藏。
+- **问题索引、阅读路径与翻章**：首页 `#questions` 由构建期按模块分组生成所有章节的 `questions`（`<details>` 折叠，链接直达章节卡片）；`00-start.md` 手写角色化「阅读路径」表；构建期为每章在 `/doc-sections` 之后追加 `.chapter-nav`（全站章节顺序的上一章/下一章，带 `data-chapter-nav`）；`site/app.js` 的键盘监听在模块视图按 `[` / `]` 跳转上一章/下一章（输入框聚焦或搜索浮层打开时忽略）。
 - **全站搜索**：#global-search-open 按钮或 Ctrl/⌘+K 打开 `#global-search` 浮层，在 `site/app.js` 里直接从当前语言的已渲染 `.spa-view[data-view="module"]` DOM 构建索引（每章一条概览 + 每个 `.doc-section` 一条，记录模块、章节、小节标题、锚点与 `.section-body` 文本），不额外写入 `docs/index.html`；语言切换时清空 `gsIndexCache` 并按新 DOM 重建。查询按空格拆词做 AND 匹配，按标题命中权重排序，取前 40 条渲染带 `<mark>` 的片段；`↑/↓` 选择、`Enter` 调用 `navigateHref()` 在当前页面跳到 `#/m/<module>/<anchor>`、`Esc` 关闭。旁边的 `#chapter-search`（`/` 聚焦）仍只过滤当前视图的卡片与本地目录。
 
 ## 3. 构建与预览

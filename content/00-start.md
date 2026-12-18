@@ -15,6 +15,19 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 - **按问题找答案**：每个模块视图都能搜索章节与问题，章节头的「本章回答」列出它解决的问题
 - **原理为主**：这是一份原理导向的架构说明书，只配少量上手说明（速查卡）与配置配方（配置手册），不写逐步操作教程
 
+## 阅读路径
+
+不知道从哪开始，可以按角色选一条线性路径；每一步都能点进对应章节或视图，章节底部还有「上一章 / 下一章」（快捷键 `[` / `]`）继续顺着读。
+
+| 路径 | 适合谁 | 建议顺序 | 约需 |
+| --- | --- | --- | --- |
+| 先上手再理解 | 第一次接触 OpenCode | [速查卡](#/cheatsheet) → [上下文总览](open:01-overview) → [互动演示](#/demo) → [请求解剖](open:02-request-assembly) | 20 分钟 |
+| 架构通读 | 想完整理解一次请求怎么走 | [请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry) | 90 分钟 |
+| 配置与权限管理员 | 要落地项目/团队配置 | [可配置项全景](open:config-01-overview) → [配置配方](open:config-02-examples) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [Agent 模型](open:agent-01-agent-model) → [Provider 与模型解析](open:model-01-providers-models-auth) → [安全与信任边界](open:security-01-trust-boundaries) | 70 分钟 |
+| 扩展开发者 | 要写插件、工具或 Provider | [插件扩展与 MCP](open:extend-02-plugins-mcp) → [扩展开发入门](open:extend-03-extension-guide) → [工具注册](open:tools-01-tool-registry) → [Provider 与模型解析](open:model-01-providers-models-auth) → [HTTP API 与 SDK](open:reference-04-http-api) | 55 分钟 |
+| 升级与维护 | 跟进版本或维护这份文档 | [版本节点总览](open:versions-01-overview) → [故障排查](open:reference-06-troubleshooting) → [文档维护指南](open:meta-01-maintenance) | 40 分钟 |
+| 安全与隐私评审 | 评估暴露面与数据边界 | [信任边界](open:security-01-trust-boundaries) → [数据落盘与隐私](open:security-02-data-privacy) → [Shell 与权限引擎](open:tools-02-shell-permissions) → [HTTP API 与事件流](open:server-01-http-api-events-sdk) → [环境变量与路径](open:reference-02-env-paths) | 45 分钟 |
+
 ## 模块之间怎么联系
 
 - **一次请求是主线**：上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去

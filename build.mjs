@@ -1185,6 +1185,17 @@ const UI = {
       (metaHref ? `，或阅读 <a href="${metaHref}">文档维护指南</a>` : "") +
       `。内容源在 <code>content/${moduleId}/</code>，运行 <code>node build.mjs</code> 重新生成。`,
     searchEmptyChapters: "没有匹配的章节，换个关键词试试。",
+    prevChapter: "上一章",
+    nextChapter: "下一章",
+    prevChapterTitle: "上一章（快捷键 [）",
+    nextChapterTitle: "下一章（快捷键 ]）",
+    chapterNavAria: "章节翻页",
+    questionsEyebrow: "Questions",
+    questionsTitle: "按问题找答案（全站）",
+    questionsDesc: (count) =>
+      `收录全部 ${count} 个章节问题，按模块分组，点击直达对应章节；也可以用全站搜索（Ctrl/⌘+K）直接搜正文关键词。`,
+    questionsSummary: (count) => `展开全部 ${count} 个问题`,
+    questionsCount: (count) => `${count} 个问题`,
   },
   en: {
     hubKicker: "Architecture Overview · Interactive docs",
@@ -1280,6 +1291,17 @@ const UI = {
       (metaHref ? `, or read the <a href="${metaHref}">Docs Maintenance guide</a>` : "") +
       `. Content sources live in <code>content/en/${moduleId}/</code> (Chinese in <code>content/${moduleId}/</code>); rebuild with <code>node build.mjs</code>.`,
     searchEmptyChapters: "No matching chapters. Try another keyword.",
+    prevChapter: "Previous chapter",
+    nextChapter: "Next chapter",
+    prevChapterTitle: "Previous chapter (shortcut [)",
+    nextChapterTitle: "Next chapter (shortcut ])",
+    chapterNavAria: "Chapter navigation",
+    questionsEyebrow: "Questions",
+    questionsTitle: "Find answers by question (site-wide)",
+    questionsDesc: (count) =>
+      `All ${count} chapter questions grouped by module, each linking straight to its chapter; you can also use global search (Ctrl/⌘+K) to search body keywords directly.`,
+    questionsSummary: (count) => `Expand all ${count} questions`,
+    questionsCount: (count) => `${count} questions`,
   },
 }
 
@@ -1575,6 +1597,7 @@ function buildPages() {
     const metaModule = modules.find((module) => module.kind === "meta") ?? null
     const techModules = modules.filter((module) => module.kind === "tech")
     const allChapters = content.allChapters
+    const chapterOrderIndex = new Map(allChapters.map((chapter, index) => [chapter.slug, index]))
 
     const moduleDto = (module) => ({
       id: module.id,
@@ -1635,6 +1658,60 @@ function buildPages() {
     )
     const moduleDataById = new Map(modulesData.map((item) => [item.id, item]))
 
+    const chapterNavHtml = (chapter) => {
+      const index = chapterOrderIndex.get(chapter.slug)
+      const prev = index > 0 ? allChapters[index - 1] : null
+      const next = index >= 0 && index < allChapters.length - 1 ? allChapters[index + 1] : null
+      const linkHtml = (target, direction) => {
+        if (!target) return `<span class="chapter-nav-spacer" aria-hidden="true"></span>`
+        const targetModule = moduleById.get(target.module)
+        const position = targetModule ? targetModule.chapters.findIndex((item) => item.slug === target.slug) + 1 : 0
+        const num = String(position).padStart(2, "0")
+        const label = direction === "prev" ? L.prevChapter : L.nextChapter
+        const title = direction === "prev" ? L.prevChapterTitle : L.nextChapterTitle
+        return (
+          `<a class="chapter-nav-link chapter-nav-${direction}" href="${routeModule(target.module, `ch-${target.slug}`)}" data-chapter-nav="${direction}" title="${escapeHtml(title)}">` +
+          `<span class="chapter-nav-label">${direction === "prev" ? "← " : ""}${escapeHtml(label)}${direction === "next" ? " →" : ""}</span>` +
+          `<span class="chapter-nav-title">${escapeHtml(target.title)}</span>` +
+          `<span class="chapter-nav-meta">${escapeHtml(targetModule?.num ?? "")} ${escapeHtml(targetModule?.title ?? "")} · ${num}</span>` +
+          `</a>`
+        )
+      }
+      return (
+        `<nav class="chapter-nav" aria-label="${escapeHtml(L.chapterNavAria)}">` +
+        linkHtml(prev, "prev") +
+        linkHtml(next, "next") +
+        `</nav>`
+      )
+    }
+
+    const questionGroups = modules
+      .map((module) => ({
+        module,
+        items: module.chapters.flatMap((chapter, position) =>
+          (chapter.meta.questions ?? []).map((question) => ({
+            question,
+            href: routeModule(module.id, `ch-${chapter.slug}`),
+            chapterTitle: chapter.title,
+            num: String(position + 1).padStart(2, "0"),
+          })),
+        ),
+      }))
+      .filter((group) => group.items.length > 0)
+    const totalQuestions = questionGroups.reduce((sum, group) => sum + group.items.length, 0)
+    const questionsHtml = questionGroups
+      .map(
+        (group) =>
+          `<div class="hq-group"><div class="hq-group-title"><span class="card-num">${escapeHtml(group.module.num)}</span>${escapeHtml(group.module.title)}<span class="hq-group-count">${escapeHtml(L.questionsCount(group.items.length))}</span></div>` +
+          `<ul class="hq-list">${group.items
+            .map(
+              (item) =>
+                `<li><a href="${item.href}"><span class="hq-num">${item.num}</span>${escapeHtml(item.question)}</a></li>`,
+            )
+            .join("")}</ul></div>`,
+      )
+      .join("\n")
+
     const filterChipsHtml = (chapters) => {
       const counts = new Map()
       for (const chapter of chapters) counts.set(chapter.levelKey, (counts.get(chapter.levelKey) ?? 0) + 1)
@@ -1683,6 +1760,7 @@ function buildPages() {
               .join("")}</ul></div>`
           : "") +
         `<div class="doc-sections">${sectionsHtml}</div>` +
+        chapterNavHtml(chapter) +
         `</article>`
       )
     }
@@ -1806,6 +1884,14 @@ function buildPages() {
       `    <div class="section-head"><div><div class="eyebrow">${escapeHtml(L.relationsEyebrow)}</div><h2 class="explorer-title">${escapeHtml(L.relationsTitle)}</h2>` +
       `<p class="explorer-desc">${escapeHtml(L.relationsDesc)}</p></div></div>\n` +
       `    <div class="relation-grid">\n${relationsHtml}\n    </div>\n` +
+      `  </section>\n` +
+      `  <section class="hub-questions" id="questions">\n` +
+      `    <div class="section-head"><div><div class="eyebrow">${escapeHtml(L.questionsEyebrow)}</div><h2 class="explorer-title">${escapeHtml(L.questionsTitle)}</h2>` +
+      `<p class="explorer-desc">${escapeHtml(L.questionsDesc(totalQuestions))}</p></div></div>\n` +
+      `    <details class="hq-details">\n` +
+      `      <summary>${escapeHtml(L.questionsSummary(totalQuestions))}</summary>\n` +
+      `      <div class="hq-grid">\n${questionsHtml}\n      </div>\n` +
+      `    </details>\n` +
       `  </section>\n` +
       `  ${demoCalloutHtml}\n` +
       footerHtml(
