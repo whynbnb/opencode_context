@@ -18,7 +18,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 | 03 | Agents & Skills | `#/m/agent` | Agent fields and built-in roles, config/Markdown loading and permission merging, slash-command templates, SKILL.md skills, subagent dispatch and reporting |
 | 04 | Tools & Permissions | `#/m/tools` | Tool registration/execution pipeline/model-policy snapshots, built-in tools, Code Mode, shell command parsing, permission rule layering, approvals and saved grants, external directories/secret protection, managed policies |
 | 05 | Models & Providers | `#/m/model` | Provider packages and built-in plugins, the models.dev catalog, model Refs/variants, credentials/OAuth/identity, @opencode/ai protocol adaptation, error classification and retry |
-| 06 | Config & Extensions | `#/m/extend` | Config discovery and layering, JSONC variable substitution, normalization and migration, hot reload, Flags, plugin sources and hook domains, built-in plugins, MCP lifecycle and connection pool, Formatter |
+| 06 | Config & Extensions | `#/m/extend` | 3 chapters: config discovery and layering, JSONC variable substitution, normalization and migration, hot reload, Flags, plugin sources and hook domains, built-in plugins, MCP lifecycle and connection pool, Formatter; extension development guide with a minimal runnable plugin, Effect equivalent, transform/hook callback reference, custom tool and Provider package examples, HTTP/`@opencode/client`/`@opencode/sdk` calls and debugging |
 | 07 | Configuration Handbook | `#/m/config` | 2 chapters: landscape of every configurable item (models/providers, agent identity and prompts, permissions and policies, compaction/media, tool environment, MCP/plugins, runtime switches) with defaults and an off-by-default list; copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, OpenAI-compatible gateways and model overrides, compaction tuning, MCP/plugins, company identities and Flags |
 | 08 | Server & Clients | `#/m/server` | Dependency layering, Effect HttpApi and OpenAPI/client generation, auth/pairing/service discovery, `/api/event` SSE, CLI/TUI/Desktop, remote machines, worktrees, automation |
 | 09 | Release Diffs | `#/m/versions` | 4 chapters: tag-node overview and per-module impact index, then `v2.6.0 → v2.6.1`, `v2.6.1 → v2.6.3`, `v2.6.3 → v2.6.4` — only differences and new features relevant to the architecture modules |
@@ -75,7 +75,7 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 │   ├── 00-demo.md        # interactive context demo view (layout: demo, with :::widget)
 │   ├── 00-cheatsheet.md  # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
 │   ├── context/          # 01-overview.md … 13-reference.md
-│   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each
+│   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 2 chapters each (extend has 3: + extension guide)
 │   ├── versions/         # release diffs by git tag: 01-overview … 04-v2-6-4
 │   ├── reference/        # glossary + env/paths + CLI + HTTP API/SDK + errors + troubleshooting (6 chapters)
 │   ├── security/         # trust boundaries + data/privacy (2 chapters)

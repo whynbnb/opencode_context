@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.11.0",
+  "docVersion": "4.12.0",
   "updated": "2026-12-18",
   "source": {
     "name": "opencode",
@@ -198,7 +198,7 @@
       "title": "配置与扩展",
       "eyebrow": "Module 06 · Config & Extensions",
       "tagline": "分层配置与热重载、Flags、插件钩子域与 MCP 连接生命周期。",
-      "description": "OpenCode 如何被配置和扩展：配置发现与覆盖顺序、JSONC 变量替换、归一化与迁移、热重载、实验性 Flags；插件来源与钩子域、内置插件；MCP local/remote、协议协商、共享连接池、状态机与工具/说明注入。",
+      "description": "OpenCode 如何被配置和扩展：配置发现与覆盖顺序、JSONC 变量替换、归一化与迁移、热重载、实验性 Flags；插件来源与钩子域、内置插件；MCP local/remote、协议协商、共享连接池、状态机与工具/说明注入；并附扩展开发入门：最小可运行插件、Effect 写法、钩子回调速查、自定义工具与 Provider 包示例、客户端/SDK 调用与调试。",
       "tags": [
         "配置",
         "Flags",
@@ -548,7 +548,7 @@
         "title": "Config & Extensions",
         "eyebrow": "Module 06 · Config & Extensions",
         "tagline": "Layered config and hot reload, flags, plugin hook domains and the MCP connection lifecycle.",
-        "description": "How OpenCode is configured and extended: config discovery and override order, JSONC variable substitution, normalization and migration, hot reload, experimental flags; plugin sources and hook domains, built-in plugins; MCP local/remote, protocol negotiation, shared connection pool, state machine and tool/instruction injection.",
+        "description": "How OpenCode is configured and extended: config discovery and override order, JSONC variable substitution, normalization and migration, hot reload, experimental flags; plugin sources and hook domains, built-in plugins; MCP local/remote, protocol negotiation, shared connection pool, state machine and tool/instruction injection; plus an extension development guide with a minimal runnable plugin, Effect equivalent, hook callback reference, custom tool and Provider examples, client/SDK calls and debugging.",
         "tags": [
           "Config",
           "Flags",

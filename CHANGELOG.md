@@ -4,6 +4,16 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.12.0] - 2026-12-18
+
+- **source**: opencode `v2.6.4` (`a448ad5c1c`)
+- **added**（扩展开发入门，`extend` 模块第 3 章，中英镜像）:
+  - `content/extend/03-extension-guide.md` 与英文镜像：最小可运行 Promise 插件（`.opencode/plugin/echo-tool.ts`，注册 `echo` 工具 + `session.context` 钩子 + 清理函数）、Effect 插件等价写法（`ctx.model.transform` 裁剪高成本模型 + `session.retry` 重试决策）、插件加载/配置/CLI 管理/热重载说明。
+  - 变换域与钩子回调速查表：transform 域（agent/tool/model/provider/command/skill/mcp/integration/reference/websearch/vcs/worktree）的 editor 常用方法；运行期钩子（`session.*`、`tool.execute.*`、`permission.evaluate`、`shell.create.before`、`aisdk.*`、`push.send`）的字段与可修改项；`ctx.storage` / `ctx.event` / `ctx.permission` / `ctx.session` 能力。
+  - 自定义工具完整示例（`word_count`，含 Schema、progress、metadata、options.permission / codemode）与 ToolContext / Result / 失败约定；自定义 Provider 两档示例（配置 OpenAI 兼容网关，及封装内置 `deepseek` 接入包的 `model(modelID, settings)` 模块）；CLI / curl / `@opencode/client`（含 SSE 订阅）/ 内嵌 `@opencode/sdk`（传入插件与持久数据库）调用示例。
+  - 调试与内嵌测试、常见陷阱（effect peerDependency 与私有子路径、插件 id 冲突、同步 transform 回调、工具可能被裁剪、工具输出截断与敏感信息、`--auto` 风险、插件无沙箱）。
+  - README 中英模块地图第 06 行改为 3 章并描述新章，目录树注明 extend 为 3 章；`doc.config.json` 更新 `extend` 描述；`docVersion` 升至 4.12.0（`docs/index.html` 重新生成）。
+
 ## [4.11.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)
