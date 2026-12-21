@@ -1020,6 +1020,163 @@
         }
       ],
       "labelEn": "Flags"
+    },
+    "runtimeflow.scenario": {
+      "label": "联动剧本 · 父 → 子代理 → 后台 Shell",
+      "targets": [
+        {
+          "chapter": "session-03-background-jobs",
+          "section": "Job 注册表与持久行",
+          "label": "Job 注册表与持久行",
+          "sectionEn": "1. Job registry and durable rows",
+          "labelEn": "Job registry and durable rows"
+        },
+        {
+          "chapter": "session-03-background-jobs",
+          "section": "通知、outbox 与 doorbell",
+          "label": "通知、outbox 与 doorbell",
+          "sectionEn": "3. Notifications, outbox and doorbell",
+          "labelEn": "Notifications, outbox and doorbell"
+        },
+        {
+          "chapter": "agent-03-subagents",
+          "section": "合成回报：状态、等待列表与投递",
+          "label": "合成回报与等待列表",
+          "sectionEn": "4. Synthetic reports: state, wait list and delivery",
+          "labelEn": "Synthetic reports and wait lists"
+        },
+        {
+          "chapter": "tools-03-shell-execution",
+          "section": "超时、后台化与等待语义",
+          "label": "超时、后台化与等待语义",
+          "sectionEn": "3. Timeout, backgrounding and waiting semantics",
+          "labelEn": "Timeout, backgrounding and waiting semantics"
+        }
+      ],
+      "labelEn": "Linked scenario · parent → subagent → shell"
+    },
+    "jobflow.lifecycle": {
+      "label": "Job 生命周期 · 通知、wait 与重启",
+      "targets": [
+        {
+          "chapter": "session-03-background-jobs",
+          "section": "start / block / background",
+          "label": "start / block / background",
+          "sectionEn": "2. start / block / background",
+          "labelEn": "start / block / background"
+        },
+        {
+          "chapter": "session-03-background-jobs",
+          "section": "通知、outbox 与 doorbell",
+          "label": "通知、outbox 与 doorbell",
+          "sectionEn": "3. Notifications, outbox and doorbell",
+          "labelEn": "Notifications, outbox and doorbell"
+        },
+        {
+          "chapter": "session-03-background-jobs",
+          "section": "重启恢复与取消",
+          "label": "重启恢复与取消",
+          "sectionEn": "4. Restart recovery and cancellation",
+          "labelEn": "Restart recovery and cancellation"
+        },
+        {
+          "chapter": "session-02-jobs-revert-retention",
+          "section": "Job：会话的后台工作",
+          "label": "Job：会话的后台工作",
+          "sectionEn": "1. Job: background work of a session",
+          "labelEn": "Job: background work of a session"
+        }
+      ],
+      "labelEn": "Job lifecycle · notice, wait and restart"
+    },
+    "shelllab.flow": {
+      "label": "Shell 执行沙盘 · 解析、权限、执行与输出",
+      "targets": [
+        {
+          "chapter": "tools-03-shell-execution",
+          "section": "Shell 工具与执行面",
+          "label": "Shell 工具与执行面",
+          "sectionEn": "1. The shell tool and its execution plane",
+          "labelEn": "Shell tool and execution plane"
+        },
+        {
+          "chapter": "tools-03-shell-execution",
+          "section": "从命令到权限请求",
+          "label": "从命令到权限请求",
+          "sectionEn": "2. From command to permission requests",
+          "labelEn": "From command to permission requests"
+        },
+        {
+          "chapter": "tools-03-shell-execution",
+          "section": "超时、后台化与等待语义",
+          "label": "超时、后台化与等待语义",
+          "sectionEn": "3. Timeout, backgrounding and waiting semantics",
+          "labelEn": "Timeout, backgrounding and waiting semantics"
+        },
+        {
+          "chapter": "tools-03-shell-execution",
+          "section": "输出捕获、截断与保留",
+          "label": "输出捕获、截断与保留",
+          "sectionEn": "4. Output capture, truncation and retention",
+          "labelEn": "Output capture, truncation and retention"
+        },
+        {
+          "chapter": "tools-02-shell-permissions",
+          "section": "Shell 命令如何变成权限请求",
+          "label": "Shell 命令与权限请求",
+          "sectionEn": "3. How Shell Commands Become Permission Requests",
+          "labelEn": "Shell commands and permission requests"
+        }
+      ],
+      "labelEn": "Shell lab · parse, permission, execute and output"
+    },
+    "subagentlab.reports": {
+      "label": "子代理编排台 · 隔离、回报、压缩与续聊",
+      "targets": [
+        {
+          "chapter": "agent-03-subagents",
+          "section": "派发协议：一次工具调用创建什么",
+          "label": "派发协议",
+          "sectionEn": "1. Dispatch contract: what one tool call creates",
+          "labelEn": "Dispatch contract"
+        },
+        {
+          "chapter": "agent-03-subagents",
+          "section": "隔离边界：继承与不继承",
+          "label": "隔离边界",
+          "sectionEn": "2. Isolation boundary: inherited and not inherited",
+          "labelEn": "Isolation boundary"
+        },
+        {
+          "chapter": "agent-03-subagents",
+          "section": "SubagentJob 与子代理周期",
+          "label": "SubagentJob 与子代理周期",
+          "sectionEn": "3. SubagentJob and the child cycle",
+          "labelEn": "SubagentJob and the child cycle"
+        },
+        {
+          "chapter": "agent-03-subagents",
+          "section": "合成回报：状态、等待列表与投递",
+          "label": "合成回报与投递",
+          "sectionEn": "4. Synthetic reports: state, wait list and delivery",
+          "labelEn": "Synthetic reports and delivery"
+        },
+        {
+          "chapter": "agent-03-subagents",
+          "section": "父会话压缩、续聊与取消",
+          "label": "压缩、续聊与取消",
+          "sectionEn": "5. Parent compaction, follow-ups and cancellation",
+          "labelEn": "Compaction, follow-ups and cancellation"
+        },
+        {
+          "chapter": "04-step-lifecycle",
+          "section": "子代理（Subagent）的上下文",
+          "label": "子代理的上下文",
+          "sectionEn": "5. Subagent Context",
+          "labelEn": "Subagent context"
+        }
+      ],
+      "labelEn": "Subagent bench · isolation, reports, compaction and follow-ups"
     }
   }
 }

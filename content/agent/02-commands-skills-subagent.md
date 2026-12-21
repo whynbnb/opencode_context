@@ -133,7 +133,7 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
 - **深度限制**：`SubagentDepth.reached` 从当前会话沿 `parentID` 向上走 `experimental.subagent_depth`（默认 2）代；到达上限时 `subagent` 工具的执行直接报错 `Subagent depth limit reached`，上下文装配时也会把该工具从快照隐藏（见 [请求解剖](open:02-request-assembly)）。
 - **模型解析**：`model` 参数（必须是聊天模型，`provider/model#variant` 格式）> 子代理 agent 配置的模型 > 父会话模型（OpenAI `persistent` 推理变体会降级为普通变体）；`resolveModelRef` 会校验模型存在且可用。
 - **权限**：派发前先对父会话执行 `permission.assert({ action: "subagent", resources: [agent.id], save: [agent.id] })`；执行路径拒绝 `mode === "primary"` 的 agent；`hidden` 或当前策略拒绝的 agent 不会出现在工具说明末尾的 `Available subagents` 清单里（执行处不单独校验 `hidden`）。
-- **结果回流**：`SubagentJob` 负责恢复任务与完成报告；`SubagentReport.prepare` 通过 `SessionBackground.outstanding` 检查子会话是否还有未完成的非持久后台工作，`Job.prepareSubagentReport` / `recordSubagentReport` 负责把后台 Job 标记为已报告并写入 `job` 表的 outbox 行；父会话侧的合成消息 `<background-result kind="subagent">`（有未完成工作时 `state="running"` 并附等待列表，否则给最终结果）由 `SubagentCompletion.deliver` 通过 `sessions.synthetic` 写入。`compaction_jobs` flag 开启时，父会话压缩出的 checkpoint 会附带 `<subagents>` 列表（运行中的直接子会话 + 最多 10 个最近空闲，总数上限 20），让压缩后的模型仍知道这些子代理的存在，之后可以继续用 `sessionID` 续聊。
+- **结果回流**：`SubagentJob` 负责恢复任务与完成报告；`SubagentReport.prepare` 通过 `SessionBackground.outstanding` 检查子会话是否还有未完成的非持久后台工作，`Job.prepareSubagentReport` / `recordSubagentReport` 负责把后台 Job 标记为已报告并写入 `job` 表的 outbox 行；父会话侧的合成消息 `<background-result kind="subagent">`（有未完成工作时 `state="running"` 并附等待列表，否则给最终结果）由 `SubagentCompletion.deliver` 通过 `sessions.synthetic` 写入。`compaction_jobs` flag 开启时，父会话压缩出的 checkpoint 会附带 `<subagents>` 列表（运行中的直接子会话 + 最多 10 个最近空闲，总数上限 20），让压缩后的模型仍知道这些子代理的存在，之后可以继续用 `sessionID` 续聊。完整的 SubagentJob 周期、held/recheck、`state="running"` 回报与取消语义见 [子代理：派发、后台协作与回报](open:agent-03-subagents)。
 :::
 
 ## 4. 三者如何协作

@@ -14,7 +14,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::detail Scope and source
 > Corresponding source: `packages/core/src/job.ts`, `packages/core/src/job/*`, `session/revert.ts`, `session/projector.ts` (Revert branch), `snapshot.ts`, `blob-store.ts`, `session/blob.ts`, `kv.ts`, `tool-output.ts`, `shell.ts`, `file-retention.ts`
 
-A session is more than message rows: long commands, subagents, and Code Mode scripts move into background `Job`s; undo relies on snapshots and the `revert` column; media and large tool output land in content-addressed Blob storage. This chapter walks through "how they are persisted and how they are reclaimed".
+A session is more than message rows: long commands, subagents, and Code Mode scripts move into background `Job`s; undo relies on snapshots and the `revert` column; media and large tool output land in content-addressed Blob storage. This chapter walks through "how they are persisted and how they are reclaimed"; for the full Job lifecycle, notifications and restart recovery see [Background Jobs: Job Lifecycle, Notifications and Recovery](open:session-03-background-jobs).
 :::
 
 ## 1. Job: background work of a session

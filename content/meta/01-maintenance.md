@@ -21,20 +21,21 @@ questions:
 ├── README.md / README.zh-CN.md  # 英文（默认）/ 中文 README
 ├── CHANGELOG.md              # 文档自身的变更记录
 ├── doc.config.json           # 站点元数据 + 模块清单（title / tagline / relations / kind / demo …）+ en 英文覆盖
-├── continue-links.json       # 演示 ↔ 上下文小节的多对多「继续看」映射（构建期解析校验）
+├── continue-links.json       # 演示/实验台/速查卡 ↔ 章节小节的多对多「继续看」映射（构建期解析校验）
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → 单页 docs/index.html）
 ├── site/
-│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、6 个互动组件、打印
-│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 6 个互动组件
+│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、11 个互动组件、打印
+│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 11 个互动组件
 ├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
+│   ├── 00-lab.md             # 运行时实验台：后台任务、子代理、Shell（layout: lab，含 :::widget 指令）
 │   ├── 00-cheatsheet.md      # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
 │   ├── context/              # 模块：上下文机制（01-overview … 13-reference）
-│   ├── session/              # 模块：会话与存储
-│   ├── agent/                # 模块：代理与技能
-│   ├── tools/                # 模块：工具与权限（工具注册、Shell 与权限引擎）
+│   ├── session/              # 模块：会话与存储（事件投影、Job 生命周期/通知/恢复、回退/Blob/KV/保留）
+│   ├── agent/                # 模块：代理与技能（Agent、Commands/Skills、子代理派发/周期/回报）
+│   ├── tools/                # 模块：工具与权限（工具注册、Shell 与权限引擎、Shell 执行/后台化/输出）
 │   ├── model/                # 模块：模型与 Provider
 │   ├── extend/               # 模块：配置与扩展
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
@@ -43,7 +44,7 @@ questions:
 │   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
 │   ├── security/             # 模块：安全与隐私（信任边界与访问控制、数据落盘与隐私）
 │   ├── meta/                 # 模块：文档维护（kind: meta，仅保留在仓库并参与校验，不渲染进公开文档）
-│   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
+│   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-lab.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）
 └── docs/
     └── index.html            # 单页应用：中文视图 + 英文 <template> + #doc-data 都在这一个 HTML 里
 ```
@@ -56,18 +57,19 @@ questions:
 | --- | --- | --- |
 | `#/hub`（或空 hash） | `hub` | 卡片式落地页 + 模块卡片网格 + 关系表 + 演示入口；搜索框过滤模块卡片 |
 | `#/demo` | `demo` | 上下文互动演示：4 句要点、6 个互动组件、按问题入口、context 章节卡片目录 |
+| `#/lab` | `lab` | 运行时实验台：4 个教学模拟组件（联动剧本、Job 生命周期、Shell 沙盘、子代理编排台），各自「继续看」直达细化章节小节 |
 | `#/cheatsheet` | `cheatsheet` | 独立速查卡（不混入模块章节）：三步上手 + 4 组 15 张主题卡片（`:::widget cheatsheet`），每张卡片底部用「继续看」直达详细章节小节；搜索框过滤主题卡片 |
 | `#/m/<module>` | `module` | 左侧粘性目录 + 章节直接展开（默认卡片摘要，`:::detail` 折叠由「详细」按钮展开）；带难度筛选与搜索 |
 | `#/split` | `split` | 同页左右并排阅读：左 `demo`、右 `module-context`，各自独立滚动 |
 
-- 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/cheatsheet/cheat-agents`、`#/hub/modules`；尾部多余的 `/` 会被忽略并规范化。
+- 路由后缀可带视图内锚点：`#/m/context/ch-05-instructions`、`#/m/context/h-d7218c57`、`#/demo/widget-pipeline`、`#/lab/widget-runtimeflow`、`#/cheatsheet/cheat-agents`、`#/hub/modules`；尾部多余的 `/` 会被忽略并规范化。
 - **旧式纯锚点兼容**：`#ch-…`、`#h-…`、`#widget-…`、`#chapters`、`#modules` 等不带 `/` 的 hash 会按"元素属于哪个 `.spa-view`"映射到对应视图与锚点，并 `replaceState` 成规范路由；未知模块（如 `#/m/nope`）回退到首页时也会把 URL 规范化成 `#/hub`。
 - **导航**：全局点击拦截 `a[href^="#"]` → `history.pushState` + `applyRoute()`；`popstate` / `hashchange` 处理浏览器前进后退与手动改 hash。同视图切换锚点平滑滚动（距离超过 2.5 个视口高度时改为即时定位），切换视图/深链一律即时定位；顶部导航高亮随路由更新（首页的 `#/hub/modules` 高亮「模块」）。
-- **视图状态**：`body[data-page]` 取 `hub` / `demo` / `module` / `split`，模块视图带 `body[data-module]`；只有当前视图的 `.spa-view` 不带 `hidden`。
-- **滚动位置记忆**：`sessionStorage["opencode-context-doc-scroll:<key>"]`，key 为 `hub`、`demo`、`module-<id>`（并排时是 `demo` 与 `module-context` 两个滚动容器）；离开视图前保存，回到无锚点的视图时恢复；并排的两栏刷新后各自恢复 `scrollTop`。此外，`pushState` 前会把当前滚动位置写入当前历史条目的 `history.state.scroll`，因此同一视图内跳转锚点后按浏览器后退能回到跳转前的阅读位置。
+- **视图状态**：`body[data-page]` 取 `hub` / `demo` / `lab` / `module` / `split`，模块视图带 `body[data-module]`；只有当前视图的 `.spa-view` 不带 `hidden`。
+- **滚动位置记忆**：`sessionStorage["opencode-context-doc-scroll:<key>"]`，key 为 `hub`、`demo`、`lab`、`module-<id>`（并排时是 `demo` 与 `module-context` 两个滚动容器）；离开视图前保存，回到无锚点的视图时恢复；并排的两栏刷新后各自恢复 `scrollTop`。此外，`pushState` 前会把当前滚动位置写入当前历史条目的 `history.state.scroll`，因此同一视图内跳转锚点后按浏览器后退能回到跳转前的阅读位置。
 - **中英文切换**：顶栏 `#lang-toggle` 在中文与 English 之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`。默认语言（中文）视图直接渲染在 DOM 中；`docs/index.html` 末尾用 `<template data-lang="en" data-view-key="…">` 内嵌英文视图，切换时 `swapViewsForLanguage()` 就地替换各 `.spa-view` 的 `innerHTML` 并重新初始化组件（不重新加载页面、不改 hash）；当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变。`<html lang>`、标题、导航、搜索占位、分栏条与控件 aria 文案随 `I18N[lang]` 更新；首屏若存了英文，head 内联脚本先隐藏 body（`.lang-pending`），切换完成即移除。
 - **并排阅读**：演示页 `#side-by-side-btn` 与上下文模块页的「并排阅读」链接都导航到 `#/split`；`body[data-page="split"]` 时 `.spa-main` 变成两列 grid，两个 `.spa-view` 成为独立滚动容器；在并排中点左侧「继续看」只在右栏定位，点右栏「演示里提到」只在左栏定位，不改变路由；`#exit-split-btn` 回到 `#/demo`。窄屏（≤820px）自动改为上下两行。
-- 顶部固定栏（品牌、导航高亮、全站搜索按钮 `Ctrl/⌘+K`、当前视图过滤框 `/`、主题切换、快捷键帮助 `?`、打印）、阅读进度条、回到顶部、代码块复制、小节标题右侧的「复制本节链接」按钮（`.anchor-copy`，由 `site/app.js` 读取相邻 `a.anchor` 的规范路由拼成绝对 URL）、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式下当前视图过滤框禁用、进度条/回到顶部/难度筛选隐藏。
+- 顶部固定栏（品牌、导航高亮、全站搜索按钮 `Ctrl/⌘+K`、当前视图过滤框 `/`、主题切换、快捷键帮助 `?`、打印）、阅读进度条、回到顶部、代码块复制、小节标题右侧的「复制本节链接」按钮（`.anchor-copy`，由 `site/app.js` 读取相邻 `a.anchor` 的规范路由拼成绝对 URL）、打印前自动展开 `<details>`（演示组件内部仍可能有折叠细节）；并排模式与 `#/lab` 视图下当前视图过滤框禁用、失焦（实验台没有可筛选卡片），进度条/回到顶部/难度筛选在并排模式隐藏。
 - **快捷键与帮助面板**：`?` 打开 `#shortcut-help` 面板（`Esc` 或点击遮罩关闭）；`t` 切换主题；全局快捷键处理会跳过输入框聚焦与浮层打开状态。
 - **问题索引、阅读路径与翻章**：首页 `#questions` 由构建期按模块分组生成所有章节的 `questions`（`<details>` 折叠，链接直达章节卡片）；`00-start.md` 手写角色化「阅读路径」表；构建期为每章在 `/doc-sections` 之后追加 `.chapter-nav`（全站章节顺序的上一章/下一章，带 `data-chapter-nav`）；`site/app.js` 的键盘监听在模块视图按 `[` / `]` 跳转上一章/下一章（输入框聚焦或搜索浮层打开时忽略）。
 - **全站搜索**：#global-search-open 按钮或 Ctrl/⌘+K 打开 `#global-search` 浮层，在 `site/app.js` 里直接从当前语言的已渲染 `.spa-view[data-view="module"]` DOM 构建索引（每章一条概览 + 每个 `.doc-section` 一条，记录模块、章节、小节标题、锚点与 `.section-body` 文本），不额外写入 `docs/index.html`；语言切换时清空 `gsIndexCache` 并按新 DOM 重建。查询按空格拆词做 AND 匹配，按标题命中权重排序，取前 40 条渲染带 `<mark>` 的片段；`↑/↓` 选择、`Enter` 调用 `navigateHref()` 在当前页面跳到 `#/m/<module>/<anchor>`、`Esc` 关闭。旁边的 `#chapter-search`（`/` 聚焦）仍只过滤当前视图的卡片与本地目录。
@@ -84,12 +86,12 @@ node build.mjs --check
 
 生成器会校验并在失败时报出 `文件:行号`：
 
-- 根目录只允许 `00-start.md`（`layout: landing`，恰有一个）、`00-demo.md`（`layout: demo`，恰有一个）与 `00-cheatsheet.md`（`layout: cheatsheet`，恰有一个）；其他内容必须放在 `doc.config.json` 的 `modules[].id` 对应目录中；
+- 根目录只允许 `00-start.md`（`layout: landing`，恰有一个）、`00-demo.md`（`layout: demo`，恰有一个）、`00-lab.md`（`layout: lab`，恰有一个）与 `00-cheatsheet.md`（`layout: cheatsheet`，恰有一个）；其他内容必须放在 `doc.config.json` 的 `modules[].id` 对应目录中；
 - 每个模块目录至少一章，文件匹配 `NN-name.md` 且编号从 `01` 连续；章节 slug 全局唯一（`context` 模块保留 `<NN-name>` 旧 slug 以兼容既有锚点，其余模块为 `<module>-<NN-name>`）；
-- 全部视图（hub、cheatsheet、demo、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
+- 全部视图（hub、cheatsheet、demo、lab、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `"demo": true`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
-- `:::widget <name>` 只能出现在 `layout: demo` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；
+- `:::widget <name>` 只能出现在 `layout: demo`、`layout: lab` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；`LAB_WIDGETS`（`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`）决定「继续看」反链指向 `#/lab/widget-…`；
 - `:::timeline` 只能出现在模块章节中，每项一行 `- 日期 | 阶段 | 标题 | 说明`，以单独一行 `:::` 结束，用于渲染 `.milestone-timeline` 时间线；
 - `:::card [标题]` 与 `:::detail [标题]` 仅用于模块章节与首页 landing，不可嵌套；`:::card` 内只允许段落与列表（不允许标题、代码块、表格、引用块、分隔线），`:::detail` 内允许段落/列表/表格/代码块/引用块及 `###` 以下标题（不允许 `##` 与 `:::timeline`）；每个块必须以单独一行 `:::` 结束且非空；中英文同章的 `card` / `detail` 指令序列必须完全一致；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
@@ -154,8 +156,9 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 
 - `content/00-start.md`：`layout: landing`，`tagline` 进首页 hero；正文渲染在模块卡片之前；生成器随后自动追加模块网格、关系表与演示入口；
 - `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录；
+- `content/00-lab.md`：`layout: lab`，`title` / `tagline` 进实验台 hero；用 `:::widget <name>` 嵌入 `runtimeflow`、`jobflow`、`shelllab`、`subagentlab`（教学模拟，不执行真实命令），组件中调用 `continueHtml("<widget>.<name>")` 附「继续看」，不需要自动追加章节目录；
 - `content/00-cheatsheet.md`：`layout: cheatsheet`，`title` / `tagline` 进速查卡 hero；正文是手写的三步上手与使用说明，`:::widget cheatsheet` 渲染 `I18N[lang].cheatsheet` 里的 4 组 15 张主题卡片（每张卡片以 `continueHtml("cheatsheet.<topic>")` 附「继续看」）；速查卡是独立视图，不进模块地图、不进 `doc.config.json` 的 `modules`；
-- 英文对应文件为 `content/en/00-start.md`、`content/en/00-demo.md` 与 `content/en/00-cheatsheet.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
+- 英文对应文件为 `content/en/00-start.md`、`content/en/00-demo.md`、`content/en/00-lab.md` 与 `content/en/00-cheatsheet.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
 
 ### 4.5 链接、深链与 `open:` 语法
 
@@ -173,18 +176,18 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 ### 4.6 「继续看」与反向链接（`continue-links.json`）
 
 - 演示组件与速查卡里的「继续看」集中登记在 `continue-links.json`，来源 id 为 `<widget>.<name>`，目标为章节 slug + 可选小节片段；构建器解析成 `#/m/<module>/<anchor>`，写入 `#doc-data.continueLinks`；
-- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（`data-kind="demo"` 为「演示里提到」，链接到 `#/demo/widget-<widget>`；`data-kind="cheatsheet"` 为「速查卡提到」，链接到 `#/cheatsheet/cheat-<name>`）；
+- 多对多：一个来源可指向多处，多个来源可指向同一处；被命中的小节末尾自动追加 `.continue-from`（`data-kind="demo"` 为「演示里提到」，链接到 `#/demo/widget-<widget>`；`data-kind="lab"` 为「运行时演示里」，链接到 `#/lab/widget-<widget>`；`data-kind="cheatsheet"` 为「速查卡提到」，链接到 `#/cheatsheet/cheat-<name>`）；
 - 新增演示细节时：在 `continue-links.json` 增加来源/目标，组件里调用 `continueHtml("<widget>.<name>")`；
 - **英文映射**：每个来源带 `labelEn`，每个目标在中文 `section` 旁写 `sectionEn`（在英文标题中按包含匹配）并带 `labelEn`；英文构建缺少这些字段会直接失败；
 - 校验：未知章节/小节、空 `targets`、重复目标、非法来源 id 均导致构建失败。
 
 ### 4.7 Markdown 子集
 
-支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget`、`:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）、`:::card` 与 `:::detail`（卡片摘要 + 可折叠详细；仅模块章节与 landing，不可嵌套）。**不支持原始 HTML**（会被转义）。
+支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget`（demo / lab / cheatsheet 布局）、`:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）、`:::card` 与 `:::detail`（卡片摘要 + 可折叠详细；仅模块章节与 landing，不可嵌套）。**不支持原始 HTML**（会被转义）。
 
 ## 5. 交互组件约定
 
-七个组件位于 `site/app.js`（六个在演示视图，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
+十一个组件位于 `site/app.js`（六个在上下文演示视图，四个在运行时实验台 `#/lab`，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
 
 | 组件 | 容器 | 初始化 | 说明 |
 | --- | --- | --- | --- |
@@ -194,12 +197,16 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 | 前缀与撤销 | `[data-widget="prefix"]` | `initPrefix()` | 「前缀机制」与「Undo / Redo 的影响」两个标签页 |
 | 子代理 | `[data-widget="subagent"]` | `initSubagent()` | 父子两栏：派生子会话、子代理独立 Step、空闲回报、父会话压缩保留 `<subagents>` |
 | 按问题进入 | `[data-widget="scenarios"]` | `initScenarios()` | 从 `#doc-data.chapters` 里 **module === "context"** 的章节 `questions` 生成链接，默认显示前 6 个 |
+| 联动剧本 | `[data-widget="runtimeflow"]` | `initRuntimeFlow()` | 运行时实验台：6 步联动父会话 → 子代理 → 子会话后台 Shell → 两次回报与两次唤醒；分栏状态机 + 步骤轨 + 「继续看」 |
+| Job 生命周期 | `[data-widget="jobflow"]` | `initJobFlow()` | 运行时实验台：后台命令的面板（start → 运行 → 结算 → 通知/唤醒）、`wait()` 分支、服务重启恢复与 job 行生命周期；教学模拟不执行命令 |
+| Shell 沙盘 | `[data-widget="shelllab"]` | `initShellLab()` | 运行时实验台：6 条预设命令，解析 → 逐个权限决策（once/always/reject）→ 非交互执行 → 输出截断/转后台；展示环境默认值、输出文件与保留 |
+| 子代理编排台 | `[data-widget="subagentlab"]` | `initSubagentLab()` | 运行时实验台：派生子代理、子会话后台 Shell、`subagent_join` 开关、running/completed 报告、父会话压缩 `<subagents>` 块与同 sessionID 续聊 |
 | 速查卡 | `[data-widget="cheatsheet"]` | `initCheatsheet()` | 只存在于速查卡视图；从 `I18N[lang].cheatsheet.groups` 渲染分组主题卡片（支持行内反引号代码），每张卡片用 `continueHtml("cheatsheet.<id>")` 附「继续看」；卡片带 `data-card` / `data-search`，搜索框可过滤主题 |
 
 新增组件步骤：
 
 1. `build.mjs` 的 `WIDGETS` 加入组件名；
-2. `content/00-demo.md` 合适位置写 `:::widget <name>`；
+2. `content/00-demo.md` 或 `content/00-lab.md`（及英文镜像）合适位置写 `:::widget <name>`；新增布局需先扩展 `build.mjs` 的 `layout`/`WIDGETS`/路径约定；
 3. `site/app.js` 添加 `init<Name>()`（文案从 `I18N[lang].<name>` 读取，中文与英文两份都要补齐）并加入 `initWidgets()`，语言切换时会自动重新初始化；
 4. `site/style.css` 添加样式（复用 CSS 变量，兼容深浅主题与移动端）；
 5. 不引入外部依赖或网络请求，保证 `file://` 离线可打开；
@@ -209,7 +216,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 页面级逻辑（`site/app.js` 顶部，所有视图共用）：
 
 - 单页路由 `parseRoute(hash)` → `applyRoute(route)`：切换 `.spa-view` 的 `hidden`、`body[data-page]` 与顶部导航高亮，更新搜索框占位符（并排时禁用）；
-- 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；速查卡按卡片 `data-search` 过滤主题卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
+- 搜索与筛选**只作用于当前视图**：首页按 `docData.modules[].searchText` 过滤模块卡片；速查卡按卡片 `data-search` 过滤主题卡片；演示视图过滤 context 章节卡片；模块视图过滤章节文章与目录项；实验台 `#/lab` 禁用当前视图过滤框（仍可用全站搜索）；切换视图时重置筛选；`/` 聚焦搜索，回车打开/定位第一个结果；
 - 深链：`revealId()` 处理视图内任意元素 id；切换视图/深链即时定位，同视图锚点平滑滚动（超长距离即时）；
 - 滚动位置记忆：离开视图前保存 `window.scrollY`（并排时为各 `.spa-view` 的 `scrollTop`）；进入无锚点视图时恢复并做一次 rAF 二次校正；
 - 并排：`#side-by-side-btn` / `#split-from-context` 导航到 `#/split`；`#exit-split-btn` 回到 `#/demo`；并排中的左侧/右侧锚点点击由 `revealInSplitPane()` 在对应栏内定位，不切换视图；
@@ -246,7 +253,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 | 版本差异 | tag 列表与区间（`git tag --sort=creatordate`、`git rev-list --count <old>..<new>`、`git diff --stat <old> <new> -- …`）；只把与架构模块相关的差异写入 `content/versions/NN-*.md`，并在 `01-overview.md` 维护节点总览与按模块影响索引 |
 | 安全与隐私 | `server/src/{auth,middleware/authorization,cors,remote-access}.ts`、`cli/src/services/{service-config,remote-tunnel}.ts`、`core/src/{credential,env-secret,managed-policy,permission}.ts`、`machine/{identity,join,link}.ts`、`util/src/observability/otlp.ts`；数据落盘/保留见 `tool-output.ts`、`blob-store.ts`、`snapshot.ts`、`observability/logging.ts` |
 | 参考手册 | `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts` 路径；`core/src/config/discovery.ts` 与 `cli/src/env.ts` 环境变量；`cli/src/commands/commands.ts` 命令；`protocol/src/api.ts` 与 `openapi.json` 计数；`protocol/src/errors.ts` 与 `ai/src/schema/errors.ts` 错误分类 |
-| 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑（含独立的 `initCheatsheet()` 速查卡视图）与 `site/style.css`；`content/00-cheatsheet.md` 与英文镜像 |
+| 文档维护 | `build.mjs` 校验与模板；`doc.config.json`；`continue-links.json`；`site/app.js` 页面逻辑（含 `#/lab` 的 4 个实验台组件与独立的 `initCheatsheet()` 速查卡视图）与 `site/style.css`；`content/00-lab.md`、`content/00-cheatsheet.md` 与英文镜像 |
 
 ## 9. 写作约定（由浅入深）
 

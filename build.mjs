@@ -8,8 +8,9 @@
  * The whole site is one HTML document (a hash-routed single-page app). Module
  * chapters live in content/<module>/NN-name.md and are written into
  * docs/index.html as always-expanded `.spa-view` sections; content/00-start.md
- * is the hub landing (`layout: landing`) and content/00-demo.md is the
- * interactive demo view (`layout: demo`, with `:::widget <name>` placeholders).
+ * is the hub landing (`layout: landing`), content/00-demo.md is the
+ * context demo view (`layout: demo`) and content/00-lab.md is the runtime lab
+ * (`layout: lab`); both demos use `:::widget <name>` placeholders.
  * Markdown subset: headings, paragraphs, lists, tables, blockquotes, fenced
  * code, rules, inline formatting and `open:<slug>|<heading>` links.
  */
@@ -29,10 +30,12 @@ const DOCS_DIR = path.join(ROOT, "docs")
 const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
-const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet"])
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet", "runtimeflow", "jobflow", "shelllab", "subagentlab"])
+const LAB_WIDGETS = new Set(["runtimeflow", "jobflow", "shelllab", "subagentlab"])
 const routeHub = (anchor = "") => `#/hub${anchor ? `/${anchor}` : ""}`
 const routeDemo = (anchor = "") => `#/demo${anchor ? `/${anchor}` : ""}`
 const routeCheatsheet = (anchor = "") => `#/cheatsheet${anchor ? `/${anchor}` : ""}`
+const routeLab = (anchor = "") => `#/lab${anchor ? `/${anchor}` : ""}`
 const routeModule = (moduleId, anchor = "") => `#/m/${moduleId}${anchor ? `/${anchor}` : ""}`
 const ROUTE_SPLIT = "#/split"
 
@@ -659,6 +662,7 @@ function parseChapter(file, raw, options = {}) {
   const landing = options.landing === true
   const demo = options.demo === true
   const cheatsheet = options.cheatsheet === true
+  const lab = options.lab === true
   const chapterSlug = options.slug ?? path.basename(file, ".md")
   const locale = options.locale === "en" ? "en" : "zh"
   const idSequence = Array.isArray(options.idSequence) ? options.idSequence : null
@@ -753,8 +757,8 @@ function parseChapter(file, raw, options = {}) {
     const widget = WIDGET_RE.exec(line)
     if (widget) {
       flushParagraph()
-      if (!demo && !cheatsheet)
-        throw new BuildError(file, lineNumber, ":::widget is only supported in the demo and cheatsheet layouts")
+      if (!demo && !cheatsheet && !lab)
+        throw new BuildError(file, lineNumber, ":::widget is only supported in the demo, lab and cheatsheet layouts")
       if (containerStack.length)
         throw new BuildError(file, lineNumber, ":::widget cannot be nested inside :::card or :::detail")
       const name = widget[1]
@@ -770,7 +774,7 @@ function parseChapter(file, raw, options = {}) {
     // timeline directive (chapter bodies)
     if (TIMELINE_RE.test(line)) {
       flushParagraph()
-      if (demo || cheatsheet || landing)
+      if (demo || cheatsheet || landing || lab)
         throw new BuildError(file, lineNumber, ":::timeline is only supported in module chapters")
       if (containerStack.length)
         throw new BuildError(file, lineNumber, ":::timeline cannot be nested inside :::card or :::detail")
@@ -823,7 +827,7 @@ function parseChapter(file, raw, options = {}) {
     const detailOpen = DETAIL_RE.exec(trimmedLine)
     if (cardOpen || detailOpen) {
       flushParagraph()
-      if (demo || cheatsheet)
+      if (demo || cheatsheet || lab)
         throw new BuildError(file, lineNumber, ":::card and :::detail are only supported in module chapters and the hub landing")
       if (containerStack.length)
         throw new BuildError(file, lineNumber, ":::card and :::detail cannot be nested")
@@ -911,7 +915,7 @@ function parseChapter(file, raw, options = {}) {
         if (container.kind === "card")
           throw new BuildError(file, lineNumber, "headings are not allowed inside :::card (cards are summary bullets only)")
       }
-      if (rawLevel === 2 && !landing && !demo && !cheatsheet) {
+      if (rawLevel === 2 && !landing && !demo && !cheatsheet && !lab) {
         flushParagraph()
         flushCards()
         const id = headingId(text, rawLevel, true)
@@ -930,9 +934,11 @@ function parseChapter(file, raw, options = {}) {
           ? routeDemo(id)
           : options.cheatsheet
             ? routeCheatsheet(id)
-            : options.landing
-              ? routeHub(id)
-              : `#${id}`
+            : options.lab
+              ? routeLab(id)
+              : options.landing
+                ? routeHub(id)
+                : `#${id}`
       append(
         `<h${level} id="${id}">${inline(text)}` +
           `<a class="anchor" href="${anchorHref}" aria-hidden="true" tabindex="-1">#</a></h${level}>\n`,
@@ -1145,9 +1151,10 @@ function parseChapter(file, raw, options = {}) {
     toc,
     landing,
     demo,
+    lab,
     leadHtml: leadHtml.trim(),
     sections,
-    html: landing || demo || cheatsheet ? leadHtml : undefined,
+    html: landing || demo || cheatsheet || lab ? leadHtml : undefined,
   }
 }
 
@@ -1266,7 +1273,9 @@ function loadContinueLinks(chapters, locale = "zh") {
           href:
             widget === "cheatsheet"
               ? routeCheatsheet(`cheat-${sourceId.slice("cheatsheet.".length)}`)
-              : routeDemo(`widget-${widget}`),
+              : LAB_WIDGETS.has(widget)
+                ? routeLab(`widget-${widget}`)
+                : routeDemo(`widget-${widget}`),
         })
         refsByAnchor.set(anchor, refs)
       }
@@ -1284,6 +1293,10 @@ function applyContinueBacklinks(chapters, refsByAnchor, locale = "zh") {
       label: locale === "en" ? "Demonstrated in" : "演示里提到",
       title: (label) => (locale === "en" ? `Back to the demo: ${label}` : `回到演示页：${label}`),
     },
+    lab: {
+      label: locale === "en" ? "In the runtime lab" : "运行时演示里",
+      title: (label) => (locale === "en" ? `Back to the runtime lab: ${label}` : `回到运行时演示：${label}`),
+    },
     cheatsheet: {
       label: locale === "en" ? "In the cheatsheet" : "速查卡提到",
       title: (label) => (locale === "en" ? `Back to the cheatsheet: ${label}` : `回到速查卡：${label}`),
@@ -1298,8 +1311,14 @@ function applyContinueBacklinks(chapters, refsByAnchor, locale = "zh") {
       }
       if (matched.size === 0) continue
       const refs = Array.from(matched.values())
-      for (const kind of ["demo", "cheatsheet"]) {
-        const group = refs.filter((ref) => (kind === "cheatsheet" ? ref.widget === "cheatsheet" : ref.widget !== "cheatsheet"))
+      for (const kind of ["demo", "lab", "cheatsheet"]) {
+        const group = refs.filter((ref) =>
+          kind === "cheatsheet"
+            ? ref.widget === "cheatsheet"
+            : kind === "lab"
+              ? LAB_WIDGETS.has(ref.widget)
+              : ref.widget !== "cheatsheet" && !LAB_WIDGETS.has(ref.widget),
+        )
         if (group.length === 0) continue
         const links = group
           .map(
@@ -1320,6 +1339,26 @@ const UI = {
     hubKicker: "Architecture Overview · 交互式文档",
     browseModules: "浏览模块",
     openDemo: "打开上下文演示",
+    openLab: "运行时演示",
+    labCalloutTitle: "动手看后台任务、子代理与 Shell",
+    labCalloutText:
+      "三个经常一起出现的运行时机制，放在一个独立的可视化演示视图里：既能单步控制任务生命周期，也能看它们如何互相唤醒。",
+    openLabBtn: "打开运行时演示",
+    labCalloutChapter: "看后台任务章节",
+    labCalloutList: [
+      ["联动剧本", "父会话 → 子代理 → 子会话后台 Shell → 两次回报"],
+      ["Job 生命周期", "block / background / 通知 / doorbell / 重启恢复 / wait 竞争"],
+      ["Shell 沙盘", "解析 → 权限 → 非交互执行 → 截断落盘或转后台"],
+      ["子代理编排台", "独立上下文、outstanding 等待列表、压缩后的 <subagents> 列表"],
+    ],
+    labKicker: "后台任务 · 子代理 · Shell · 运行时演示",
+    labFallbackTitle: "运行时实验台：后台任务、子代理与 Shell",
+    labBtnFlow: "从联动剧本开始",
+    labBtnJob: "打开 Job 生命周期",
+    labBtnShell: "打开 Shell 沙盘",
+    labBadgeText: (updated) => `4 个可视化沙盘 · 独立于章节 · 更新于 ${updated}`,
+    labFooter: (hubHref) =>
+      `这是独立的运行时演示视图；返回 <a href="${hubHref}">模块首页</a>。后台任务、子代理与 Shell 的细化章节分别在会话与存储、代理与技能、工具与权限模块；所有视图都在同一个 HTML 内按需切换。`,
     badgeDocTitle: "文档版本",
     docBadge: (version) => `文档 v${version}`,
     badgeSrcTitle: "对照源码版本与提交",
@@ -1351,7 +1390,7 @@ const UI = {
       ["按问题找答案", "从问题直达上下文章节"],
     ],
     hubFooter: () =>
-      `这份文档是单页面应用：首页、模块视图与互动演示都在这一个 HTML 里按需切换，不打开新文档；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成。`,
+      `这份文档是单页面应用：首页、模块视图、上下文演示与运行时演示都在这一个 HTML 里按需切换，不打开新文档；内容源在 <code>content/</code>，运行 <code>node build.mjs</code> 重新生成。`,
     generatedNote: (version, commit) => `基于 OpenCode ${version} (${commit}) 源码整理 · 仅覆盖 2.0+ 架构`,
     footerVersion: (version, updated) => `文档版本 v${version} · 最后更新 ${updated}`,
     approxMinutes: (minutes) => `约 ${minutes} 分钟`,
@@ -1437,6 +1476,26 @@ const UI = {
     hubKicker: "Architecture Overview · Interactive docs",
     browseModules: "Browse modules",
     openDemo: "Open context demo",
+    openLab: "Runtime lab",
+    labCalloutTitle: "Try background jobs, subagents and shell hands-on",
+    labCalloutText:
+      "Three runtime mechanisms that frequently interact, in a dedicated visual lab view: step through one job's lifecycle or watch them wake each other up.",
+    openLabBtn: "Open runtime lab",
+    labCalloutChapter: "Read the Job chapter",
+    labCalloutList: [
+      ["Linked scenario", "Parent → subagent → child background shell → two reports"],
+      ["Job lifecycle", "block / background / notification / doorbell / restart recovery / wait race"],
+      ["Shell lab", "Parse → permission → non-interactive run → truncate/save or background"],
+      ["Subagent bench", "Fresh context, outstanding wait list, post-compaction <subagents> list"],
+    ],
+    labKicker: "Background jobs · Subagents · Shell · Runtime lab",
+    labFallbackTitle: "Runtime Lab: Background Jobs, Subagents and Shell",
+    labBtnFlow: "Start with the linked scenario",
+    labBtnJob: "Open the Job lifecycle",
+    labBtnShell: "Open the shell lab",
+    labBadgeText: (updated) => `4 visual labs · independent of chapters · Updated ${updated}`,
+    labFooter: (hubHref) =>
+      `This is the standalone runtime lab view; back to <a href="${hubHref}">Modules home</a>. Deep-dive chapters for background jobs, subagents and shell live under Sessions & Storage, Agents & Skills and Tools & Permissions respectively; every view switches on demand inside the same HTML file.`,
     badgeDocTitle: "Docs version",
     docBadge: (version) => `Docs v${version}`,
     badgeSrcTitle: "Source version and commit",
@@ -1470,7 +1529,7 @@ const UI = {
       ["Find answers by question", "Jump from a question straight to a context chapter"],
     ],
     hubFooter: () =>
-      `These docs are a single-page app: the hub, module views and interactive demo all switch on demand inside this one HTML file without opening new documents; content sources are in <code>content/</code> (English in <code>content/en/</code>), rebuild with <code>node build.mjs</code>.`,
+      `These docs are a single-page app: the hub, module views, context demo and runtime lab all switch on demand inside this one HTML file without opening new documents; content sources are in <code>content/</code> (English in <code>content/en/</code>), rebuild with <code>node build.mjs</code>.`,
     generatedNote: (version, commit) => `Based on the OpenCode ${version} (${commit}) source · covers the 2.0+ architecture only`,
     footerVersion: (version, updated) => `Docs version v${version} · Last updated ${updated}`,
     approxMinutes: (minutes) => `~${minutes} min`,
@@ -1661,18 +1720,18 @@ function buildPages() {
     return files
   }
 
-  // Root markdown (Chinese source): a hub landing (00-start.md), a demo landing (00-demo.md) and a cheatsheet (00-cheatsheet.md).
+  // Root markdown (Chinese source): a hub landing (00-start.md), a context demo (00-demo.md), a runtime lab (00-lab.md) and a cheatsheet (00-cheatsheet.md).
   const zhRootEntries = fs.readdirSync(CONTENT_DIR, { withFileTypes: true })
   const zhRootMarkdown = zhRootEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .map((entry) => entry.name)
     .sort()
   for (const name of zhRootMarkdown) {
-    if (name !== "00-start.md" && name !== "00-demo.md" && name !== "00-cheatsheet.md")
+    if (name !== "00-start.md" && name !== "00-demo.md" && name !== "00-lab.md" && name !== "00-cheatsheet.md")
       throw new BuildError(
         `content/${name}`,
         0,
-        "root markdown is limited to 00-start.md, 00-demo.md and 00-cheatsheet.md; move chapters into a module folder",
+        "root markdown is limited to 00-start.md, 00-demo.md, 00-lab.md and 00-cheatsheet.md; move chapters into a module folder",
       )
   }
   for (const entry of zhRootEntries) {
@@ -1681,6 +1740,7 @@ function buildPages() {
   }
   if (!zhRootMarkdown.includes("00-start.md")) throw new BuildError("content/00-start.md", 0, "missing hub landing")
   if (!zhRootMarkdown.includes("00-demo.md")) throw new BuildError("content/00-demo.md", 0, "missing demo landing")
+  if (!zhRootMarkdown.includes("00-lab.md")) throw new BuildError("content/00-lab.md", 0, "missing runtime lab page")
   if (!zhRootMarkdown.includes("00-cheatsheet.md"))
     throw new BuildError("content/00-cheatsheet.md", 0, "missing cheatsheet page")
 
@@ -1699,15 +1759,16 @@ function buildPages() {
       entry.name.endsWith(".md") &&
       entry.name !== "00-start.md" &&
       entry.name !== "00-demo.md" &&
+      entry.name !== "00-lab.md" &&
       entry.name !== "00-cheatsheet.md"
     )
       throw new BuildError(
         `content/en/${entry.name}`,
         0,
-        "English root markdown is limited to 00-start.md, 00-demo.md and 00-cheatsheet.md",
+        "English root markdown is limited to 00-start.md, 00-demo.md, 00-lab.md and 00-cheatsheet.md",
       )
   }
-  for (const name of ["00-start.md", "00-demo.md", "00-cheatsheet.md"]) {
+  for (const name of ["00-start.md", "00-demo.md", "00-lab.md", "00-cheatsheet.md"]) {
     if (!fs.existsSync(path.join(enRootDir, name)))
       throw new BuildError(`content/en/${name}`, 0, "missing English translation")
   }
@@ -1815,6 +1876,7 @@ function buildPages() {
     }
     const landingParsed = readRoot("00-start.md", "__landing__", { landing: true }, "landing")
     const demoParsed = readRoot("00-demo.md", "__demo__", { demo: true }, "demo")
+    const labParsed = readRoot("00-lab.md", "__lab__", { lab: true }, "lab")
     const cheatsheetParsed = readRoot("00-cheatsheet.md", "__cheatsheet__", { cheatsheet: true }, "cheatsheet")
 
     // Final pass: parse chapters again with module-aware `open:` links resolved.
@@ -1853,6 +1915,8 @@ function buildPages() {
       landingMeta: landingParsed.meta,
       demo: demoParsed.chapter,
       demoMeta: demoParsed.meta,
+      lab: labParsed.chapter,
+      labMeta: labParsed.meta,
       cheatsheet: cheatsheetParsed.chapter,
       cheatsheetMeta: cheatsheetParsed.meta,
       allChapters,
@@ -1871,7 +1935,7 @@ function buildPages() {
 
   const renderLocale = (content, locale, meta) => {
     const L = UI[locale]
-    const { landing, landingMeta, demo, demoMeta, cheatsheet, cheatsheetMeta, continueRegistry } = content
+    const { landing, landingMeta, demo, demoMeta, lab, labMeta, cheatsheet, cheatsheetMeta, continueRegistry } = content
     // The `meta` module (maintenance guide) is validated in the build but kept
     // out of the published docs: no nav tab, hub card, view, route or search entry.
     const modules = content.modules.filter((module) => module.kind !== "meta")
@@ -2140,6 +2204,15 @@ function buildPages() {
         L.demoList.map(([title, note]) => `<li><strong>${escapeHtml(title)}</strong><span>${escapeHtml(note)}</span></li>`).join("") +
         `</ul>\n</section>`
       : ""
+    const labCalloutHtml =
+      `<section class="hub-demo hub-lab" id="runtime-lab">\n` +
+      `<div class="hub-demo-copy"><div class="eyebrow">Runtime lab</div><h2>${escapeHtml(L.labCalloutTitle)}</h2>` +
+      `<p>${escapeHtml(L.labCalloutText)}</p>` +
+      `<div class="hero-actions"><a class="btn btn-primary" href="${routeLab()}" id="open-lab-btn">${escapeHtml(L.openLabBtn)} <span aria-hidden="true">→</span></a>` +
+      `<a class="btn btn-ghost" href="${routeModule("session", "ch-session-03-background-jobs")}">${escapeHtml(L.labCalloutChapter)}</a></div></div>\n` +
+      `<ul class="hub-demo-list">` +
+      L.labCalloutList.map(([title, note]) => `<li><strong>${escapeHtml(title)}</strong><span>${escapeHtml(note)}</span></li>`).join("") +
+      `</ul>\n</section>`
 
     const hubInner =
       `<div class="page hub-page" id="view-hub">\n` +
@@ -2150,6 +2223,7 @@ function buildPages() {
       `    <div class="hero-actions">\n` +
       `      <a class="btn btn-primary" href="${routeHub("modules")}">${escapeHtml(L.browseModules)}</a>\n` +
       (demoModule ? `      <a class="btn" href="${routeDemo()}">${escapeHtml(L.openDemo)}</a>\n` : "") +
+      `      <a class="btn" href="${routeLab()}">${escapeHtml(L.openLab)}</a>\n` +
       `    </div>\n` +
       `    <div class="hero-meta">\n` +
       `      <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
@@ -2178,6 +2252,7 @@ function buildPages() {
       `    </details>\n` +
       `  </section>\n` +
       `  ${demoCalloutHtml}\n` +
+      `  ${labCalloutHtml}\n` +
       footerHtml(L.hubFooter()) +
       `</div>\n`
 
@@ -2220,6 +2295,31 @@ function buildPages() {
       `  <section class="landing" id="landing">\n${demo.html}\n  </section>\n` +
       `${demoExplorerHtml}\n` +
       footerHtml(L.demoFooter(routeHub(), demoModule ? routeModule(demoModule.id) : routeHub())) +
+      `</div>\n`
+
+    // ── runtime lab view ──────────────────────────────────────────────────
+    const labTitle = escapeHtml(lab.title || labMeta.title || L.labFallbackTitle)
+    const labTagline = escapeHtml(labMeta.tagline ?? "")
+    const labInner =
+      `<div class="page lab-page" id="view-lab">\n` +
+      `  <header class="hero">\n` +
+      `    <div class="hero-kicker">OpenCode ${escapeHtml(sourceVersion)} · ${escapeHtml(L.labKicker)}</div>\n` +
+      `    <h1>${labTitle}</h1>\n` +
+      `    <p class="hero-desc">${labTagline}</p>\n` +
+      `    <div class="hero-actions">\n` +
+      `      <a class="btn btn-primary" href="${routeLab("widget-runtimeflow")}">${escapeHtml(L.labBtnFlow)}</a>\n` +
+      `      <a class="btn" href="${routeLab("widget-jobflow")}">${escapeHtml(L.labBtnJob)}</a>\n` +
+      `      <a class="btn" href="${routeLab("widget-shelllab")}">${escapeHtml(L.labBtnShell)}</a>\n` +
+      `      <a class="btn btn-ghost" href="${routeHub("modules")}">${escapeHtml(L.cheatsheetBtnModules)}</a>\n` +
+      `    </div>\n` +
+      `    <div class="hero-meta">\n` +
+      `      <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
+      `      <span class="badge badge-src" title="${escapeHtml(L.badgeSrcTitle)}">OpenCode v${escapeHtml(sourceVersion)} · ${escapeHtml(commitShort)}</span>\n` +
+      `      <span class="badge" title="${escapeHtml(L.badgeChaptersTitle)}">${escapeHtml(L.labBadgeText(updated))}</span>\n` +
+      `    </div>\n` +
+      `  </header>\n` +
+      `  <section class="landing lab-landing" id="lab-landing">\n${lab.html}\n  </section>\n` +
+      footerHtml(L.labFooter(routeHub())) +
       `</div>\n`
 
     // ── cheatsheet view ───────────────────────────────────────────────────
@@ -2322,7 +2422,7 @@ function buildPages() {
       )
     }
 
-    const views = { hub: hubInner, demo: demoInner, cheatsheet: cheatsheetInner }
+    const views = { hub: hubInner, demo: demoInner, lab: labInner, cheatsheet: cheatsheetInner }
     for (const module of modules) views[`module-${module.id}`] = renderModuleView(module)
 
     return {
@@ -2359,12 +2459,14 @@ function buildPages() {
       return `<section class="spa-view" data-view="hub" data-scroll="hub">\n${primary.views.hub}</section>\n`
     if (key === "demo")
       return `<section class="spa-view" data-view="demo" data-scroll="demo" hidden>\n${primary.views.demo}</section>\n`
+    if (key === "lab")
+      return `<section class="spa-view" data-view="lab" data-scroll="lab" hidden>\n${primary.views.lab}</section>\n`
     if (key === "cheatsheet")
       return `<section class="spa-view" data-view="cheatsheet" data-scroll="cheatsheet" hidden>\n${primary.views.cheatsheet}</section>\n`
     const moduleId = key.slice("module-".length)
     return `<section class="spa-view" data-view="module" data-module="${moduleId}" data-scroll="module-${moduleId}" hidden>\n${primary.views[key]}</section>\n`
   }
-  const viewKeys = ["hub", "cheatsheet", "demo", ...moduleIdsInOrder.map((id) => `module-${id}`)]
+  const viewKeys = ["hub", "cheatsheet", "demo", "lab", ...moduleIdsInOrder.map((id) => `module-${id}`)]
   const mainSections = viewKeys.map((key) => renderViewSection(key)).join("\n")
 
   const templateHtml = LOCALES.filter((locale) => locale !== defaultLocale)
@@ -2397,6 +2499,7 @@ function buildPages() {
     `<a href="${routeHub("modules")}" data-nav="modules" data-i18n="nav.modules">模块</a>`,
     `<a href="${routeCheatsheet()}" data-nav="cheatsheet" data-i18n="nav.cheatsheet">速查卡</a>`,
     demoModules.length ? `<a href="${routeDemo()}" data-nav="demo" data-i18n="nav.demo">上下文演示</a>` : "",
+    `<a href="${routeLab()}" data-nav="lab" data-i18n="nav.lab">运行时演示</a>`,
   ]
     .filter(Boolean)
     .join("\n    ")

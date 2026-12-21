@@ -4,6 +4,23 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.18.0] - 2026-12-21
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（细化后台任务 / 子代理 / Shell 内容，并新增单页内的「运行时实验台」可视化视图 `#/lab`）:
+  - **新增运行时实验台视图**：新增 `content/00-lab.md` / `content/en/00-lab.md`（`layout: lab`）与 `#/lab` 路由、顶栏入口与首页入口；`build.mjs` 支持 `layout: lab`、`LAB_WIDGETS`、`routeLab()` 与 `data-kind="lab"` 反链；`site/app.js` 新增 4 个互动组件并在中英文切换、位置记忆与深链中接入 `lab` 视图：
+    - `runtimeflow`（全景联动剧本）：6 步联动父会话 → 子代理 → 子会话后台 Shell → `state="running"` 报告与等待列表 → Shell 完成唤醒子会话 → `state="completed"` 最终报告；三栏实时状态（父/子/job 表）+ 步骤轨 + 逐步解说。
+    - `jobflow`（Job 生命周期显微镜）：教学模拟后台 Shell 从 `jobs.start()` 落表到运行、结算、合成通知与 doorbell 唤醒；支持 `wait()` 分支（内联返回并跳过通知）与「模拟服务重启」恢复说明（reattach / rehydrate、原 notificationID 保留）；展示 `job` 表字段、recovery JSON 与行删除时机。
+    - `shelllab`（Shell 执行沙盘）：6 条预设命令（只读检查、多子命令逐个审批、长命令转后台、项目外目录、无法解析命令、大量输出），逐步呈现 `ShellPermissions` 请求、`once / always / reject` 决策与保存规则、非交互环境、超时转后台 / `background: true`、首尾截断与 `sh_*.out` 7 天保留；`opaque` 请求不提供 always 并提示 `UnverifiableError` 分支。
+    - `subagentlab`（子代理编排台）：派生、子会话后台 Shell、`subagent_join` 开关、running/held/completed 状态、带等待列表的合成消息、父会话压缩 `<subagents>` 块、同 `sessionID` 续聊与完整事件日志。
+    - `continue-links.json` 新增 `runtimeflow.scenario`、`jobflow.lifecycle`、`shelllab.flow`、`subagentlab.reports`，对应小节末尾自动出现「运行时演示里」反链；`site/style.css` 新增实验台组件样式（浅/深色主题、移动端单列/两列适配）。
+  - **新增细化章节（卡片优先 + 可折叠详细，中英镜像）**：
+    - `content/session/03-background-jobs.md` / `content/en/session/03-background-jobs.md`：Job 内存注册表与 `job` 表（`notification_id` 主键、`Info` vs `Active`、`COMPLETED_LIMIT=25`、`RecoverySchema` 六类）、`start` 先持久化后 fork、`block` / `background` / `backgroundAll` / `wait` / `collect` / `deliver`、Shell 通知 / 子代理 outbox / `completeBackground` 与 doorbell、重启恢复（`pendingBackground` / `runningBackground` / `unacknowledgedBackground`、Shell handoff + `reattach`、子代理 `rehydrate` held）、caller / quiet / teardown 三种取消、Shell / 子代理 / PTY 边界。
+    - `content/agent/03-subagents.md` / `content/en/agent/03-subagents.md`：`subagent` 工具契约与派发序列（深度、primary 拒绝、权限、新建/续聊、模型优先级与 persistent 降级）、继承/不继承矩阵（独立上下文、缓存亲和、跳过空闲压缩）、`SubagentJob` 与 `SubagentReport` 周期（held/recheck、blocking 顺序、持久 Shell 跳过）、合成回报 `state="running"` / 等待列表 / 投递与 `completeBackground`、压缩后的 `<subagents>` 列表、同 `sessionID` 续聊与取消子树。
+    - `content/tools/03-shell-execution.md` / `content/en/tools/03-shell-execution.md`：Shell 工具非交互 pipe 执行面、工作目录/兼容 Shell/环境注入、`NON_INTERACTIVE_ENV`、`ShellPermissions.requests` 的解析与 `UnverifiableError` / opaque 分支、默认 2 分钟前台超时转后台与 `background: true` 显式超时停止、持久 Shell / Code Mode / 自动化差异、输出捕获文件与 7 天保留 / `EXITED_LIMIT=25`、`Shell.result` 首尾截断与 `env_secrets` 脱敏、常量表与跨模块边界。
+  - **现有内容与配置同步**：`session/02`、`agent/02`、`tools/02`、`context/04` 增加通向新章节的跨模块链接；`doc.config.json` 更新 `docVersion: 4.18.0`、`updated: 2026-12-21`、站点描述与 session/agent/tools 模块文案、标签及关系说明（修正 `wake_on_restart` 旧表述）；`00-start` 中英、`README.md` / `README.zh-CN.md`、`content/meta` 中英维护指南同步 `#/lab` 路由、根文件、11 个组件与 51 章结构。
+  - 公开文档更新为 11 个模块、51 章、约 414 分钟；`docs/index.html` 重新生成约 5238 KiB。
+
 ## [4.17.0] - 2026-12-21
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

@@ -458,7 +458,7 @@ subagent({ agent, description, prompt, model?, sessionID? }):
 
 - 父会话收到一条 `type: "synthetic"` 消息，`toLLMMessages` 渲染为 `user` 消息；**只含结果文本与仍在运行的后台项列表**，不含子会话历史、工具调用或推理。`context-usage` 把 `metadata.source = "subagent"` 归入 `agents` 桶。
 - 若子代理还有未完成的后台工作，`state` 保持 `running` 并附 `Background work still running:` 列表，等真正空闲后再报一次；`subagent_join` flag 会关闭这种等待列表与 `running` 状态。
-- 父会话可用同一个 `sessionID` 再次调用 `subagent` 续聊（对正在运行的子会话会加入其当前运行）。
+- 父会话可用同一个 `sessionID` 再次调用 `subagent` 续聊（对正在运行的子会话会加入其当前运行）。完整的 SubagentJob 周期、held/recheck 与回报投递见 [子代理：派发、后台协作与回报](open:agent-03-subagents)。
 
 ### 5.3 父会话压缩后的 `<subagents>` 列表
 

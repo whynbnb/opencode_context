@@ -25,16 +25,17 @@ questions:
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # zero-dependency generator (Markdown → single-page docs/index.html)
 ├── site/
-│   ├── style.css             # light/dark themes, single-page views, side-by-side split, 6 interactive widgets, print
-│   └── app.js                # single-page routing (hash → view) / scroll memory / search filter / deep links / zh-en switch + 6 interactive widgets
+│   ├── style.css             # light/dark themes, single-page views, side-by-side split, 11 interactive widgets, print
+│   └── app.js                # single-page routing (hash → view) / scroll memory / search filter / deep links / zh-en switch + 11 interactive widgets
 ├── content/                  # Chinese source (default language)
 │   ├── 00-start.md           # module hub (layout: landing)
 │   ├── 00-demo.md            # interactive context-mechanism demo view (layout: demo, contains :::widget directives)
+│   ├── 00-lab.md             # runtime lab: background jobs, subagents, shell (layout: lab, contains :::widget directives)
 │   ├── 00-cheatsheet.md      # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
 │   ├── context/              # module: context mechanism (01-overview ... 13-reference)
-│   ├── session/              # module: session and storage
-│   ├── agent/                # module: agents and skills
-│   ├── tools/                # module: tools and permissions (tool registry, shell and permission engine)
+│   ├── session/              # module: session and storage (event projection, Job lifecycle/notices/recovery, revert/Blob/KV/retention)
+│   ├── agent/                # module: agents and skills (Agent, Commands/Skills, subagent dispatch/cycle/reports)
+│   ├── tools/                # module: tools and permissions (tool registry, shell and permission engine, shell execution/backgrounding/output)
 │   ├── model/                # module: models and providers
 │   ├── extend/               # module: config and extensions
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
@@ -43,7 +44,7 @@ questions:
 │   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting)
 │   ├── security/             # module: security & privacy (trust boundaries and access control, data at rest and privacy)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, repo-only and validated, never rendered into the published docs)
-│   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
+│   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-lab.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)
 └── docs/
     └── index.html            # single-page app: Chinese views + English <template> blocks + #doc-data all live in this one HTML file
 ```
@@ -56,18 +57,19 @@ The whole site is a single HTML document; all views are statically rendered insi
 | --- | --- | --- |
 | `#/hub` (or empty hash) | `hub` | Card-based landing + module card grid + relations table + demo entry; the search box filters module cards |
 | `#/demo` | `demo` | Interactive context demo: 4 key points, 6 interactive widgets, entry by question, context chapter card directory |
+| `#/lab` | `lab` | Runtime lab: 4 teaching-simulation widgets (linked scenario, Job lifecycle, shell lab, subagent bench), each with "Continue reading" chips to deep-dive sections |
 | `#/cheatsheet` | `cheatsheet` | Standalone cheatsheet (kept out of module chapters): three-step quick start + 4 groups / 15 topic cards (`:::widget cheatsheet`), each ending with “Continue reading” chips that jump to detailed chapter sections; the search box filters topic cards |
 | `#/m/<module>` | `module` | Sticky left table of contents + chapters expanded directly (card summaries by default, `:::detail` blocks behind the "Details" button); with difficulty filter and search |
 | `#/split` | `split` | Side-by-side reading in the same page: `demo` on the left, `module-context` on the right, each scrolling independently |
 
-- Route suffixes may include an in-view anchor: `#/m/context/ch-05-instructions`, `#/m/context/h-d7218c57`, `#/demo/widget-pipeline`, `#/cheatsheet/cheat-agents`, `#/hub/modules`; trailing extra `/` characters are ignored and normalized.
+- Route suffixes may include an in-view anchor: `#/m/context/ch-05-instructions`, `#/m/context/h-d7218c57`, `#/demo/widget-pipeline`, `#/lab/widget-runtimeflow`, `#/cheatsheet/cheat-agents`, `#/hub/modules`; trailing extra `/` characters are ignored and normalized.
 - **Legacy plain-anchor compatibility**: hashes without `/` such as `#ch-…`, `#h-…`, `#widget-…`, `#chapters`, `#modules` are mapped to the corresponding view and anchor based on "which `.spa-view` the element belongs to", and rewritten to the canonical route via `replaceState`; when an unknown module (e.g. `#/m/nope`) falls back to the hub, the URL is also normalized to `#/hub`.
 - **Navigation**: global click interception of `a[href^="#"]` → `history.pushState` + `applyRoute()`; `popstate` / `hashchange` handle browser forward/back and manual hash edits. Anchor changes within the same view scroll smoothly (switching to instant positioning when the distance exceeds 2.5 viewport heights), while view switches and deep links always jump instantly; the top navigation highlight updates with the route (on the hub, `#/hub/modules` highlights "Modules").
-- **View state**: `body[data-page]` takes `hub` / `demo` / `module` / `split`, and the module view also sets `body[data-module]`; only the current view's `.spa-view` lacks `hidden`.
-- **Scroll position memory**: `sessionStorage["opencode-context-doc-scroll:<key>"]`, where the key is `hub`, `demo`, or `module-<id>` (in side-by-side mode the two scroll containers are `demo` and `module-context`); saved before leaving a view, restored when returning to a view without an anchor; after a refresh, both side-by-side columns each restore their own `scrollTop`. In addition, before `pushState`, the current scroll position is written to `history.state.scroll` of the current history entry, so after jumping to an anchor within the same view, pressing browser Back returns to the reading position before the jump.
+- **View state**: `body[data-page]` takes `hub` / `demo` / `lab` / `module` / `split`, and the module view also sets `body[data-module]`; only the current view's `.spa-view` lacks `hidden`.
+- **Scroll position memory**: `sessionStorage["opencode-context-doc-scroll:<key>"]`, where the key is `hub`, `demo`, `lab`, or `module-<id>` (in side-by-side mode the two scroll containers are `demo` and `module-context`); saved before leaving a view, restored when returning to a view without an anchor; after a refresh, both side-by-side columns each restore their own `scrollTop`. In addition, before `pushState`, the current scroll position is written to `history.state.scroll` of the current history entry, so after jumping to an anchor within the same view, pressing browser Back returns to the reading position before the jump.
 - **Chinese / English switching**: `#lang-toggle` in the top bar switches between 中文 and English and stores the choice in `localStorage["opencode-context-doc-lang"]`. The default language (Chinese) views are rendered directly into the DOM; the end of `docs/index.html` embeds the English views as `<template data-lang="en" data-view-key="…">`. On switch, `swapViewsForLanguage()` replaces each `.spa-view`'s `innerHTML` in place and re-initializes the widgets (no page reload, no hash change); the current anchor and scroll position (each pane's `scrollTop` in side-by-side mode) are preserved. `<html lang>`, title, navigation, search placeholders, split bar and control aria labels follow `I18N[lang]`; if English is stored, an inline head script hides the body first (`.lang-pending`) and the class is removed once the swap completes.
 - **Side-by-side reading**: both the `#side-by-side-btn` on the demo page and the "Side-by-side reading" link on the context module page navigate to `#/split`; when `body[data-page="split"]`, `.spa-main` becomes a two-column grid and the two `.spa-view` elements become independent scroll containers; in side-by-side mode, clicking "Continue reading" on the left side jumps only within the right column, and clicking "Mentioned in demo" in the right column jumps only within the left column, without changing the route; `#exit-split-btn` returns to `#/demo`. On narrow screens (≤820px) it automatically switches to two stacked rows.
-- Top fixed bar (brand, navigation highlight, global search button `Ctrl/⌘+K`, current-view filter box `/`, theme toggle, shortcut help `?`, print), reading progress bar, back-to-top, code block copy, a “copy section link” button on the right of each section heading (`.anchor-copy`; `site/app.js` builds the absolute URL from the adjacent `a.anchor` canonical route), and automatic expansion of `<details>` before printing (collapsible details may still exist inside demo widgets); in side-by-side mode the current-view filter box is disabled and the progress bar / back-to-top / difficulty filter are hidden.
+- Top fixed bar (brand, navigation highlight, global search button `Ctrl/⌘+K`, current-view filter box `/`, theme toggle, shortcut help `?`, print), reading progress bar, back-to-top, code block copy, a “copy section link” button on the right of each section heading (`.anchor-copy`; `site/app.js` builds the absolute URL from the adjacent `a.anchor` canonical route), and automatic expansion of `<details>` before printing (collapsible details may still exist inside demo widgets); in side-by-side mode and on `#/lab` the current-view filter box is disabled and blurred (the lab has no filterable cards); in side-by-side mode the progress bar / back-to-top / difficulty filter are hidden.
 - **Shortcuts and help panel**: `?` opens the `#shortcut-help` panel (`Esc` or clicking the backdrop closes it); `t` toggles the theme; global shortcut handling skips focused inputs and open overlays.
 - **Question index, reading paths and chapter paging**: the hub `#questions` section is generated at build time from every chapter's `questions`, grouped by module inside a `<details>` with links straight to the chapter cards; `00-start.md` holds the hand-written role-based “Reading Paths” table; the build appends `.chapter-nav` after `.doc-sections` in every chapter (previous/next in the global chapter order, with `data-chapter-nav`); `site/app.js` listens for `[` / `]` in the module view to jump to the previous/next chapter (ignored while typing or when the search overlay is open).
 - **Global search**: `#global-search-open` or Ctrl/⌘+K opens the `#global-search` overlay; `site/app.js` builds the index directly from the rendered `.spa-view[data-view="module"]` DOM of the current language (one overview entry per chapter plus one entry per `.doc-section`, recording module, chapter, section title, anchor and `.section-body` text), so nothing extra is written into `docs/index.html`; switching language clears `gsIndexCache` and rebuilds from the new DOM. Queries split on whitespace into AND terms, rank by title-match weight, take the top 40 and render snippets with `<mark>`; `↑/↓` selects, `Enter` calls `navigateHref()` to jump to `#/m/<module>/<anchor>` inside this page, and `Esc` closes. The adjacent `#chapter-search` (`/` focus) still filters only the active view's cards and local TOC.
@@ -84,12 +86,12 @@ node build.mjs --check
 
 The generator validates the following and reports `file:line` on failure:
 
-- The root directory only allows `00-start.md` (`layout: landing`, exactly one), `00-demo.md` (`layout: demo`, exactly one) and `00-cheatsheet.md` (`layout: cheatsheet`, exactly one); all other content must live in the directory corresponding to a `modules[].id` in `doc.config.json`;
+- The root directory only allows `00-start.md` (`layout: landing`, exactly one), `00-demo.md` (`layout: demo`, exactly one), `00-lab.md` (`layout: lab`, exactly one) and `00-cheatsheet.md` (`layout: cheatsheet`, exactly one); all other content must live in the directory corresponding to a `modules[].id` in `doc.config.json`;
 - Each module directory has at least one chapter, files match `NN-name.md` with numbering consecutive starting from `01`; chapter slugs are globally unique (the `context` module keeps legacy `<NN-name>` slugs for compatibility with existing anchors; other modules use `<module>-<NN-name>`);
-- All views (hub, cheatsheet, demo, each module) together with `#doc-data` are written into `docs/index.html`; this is the only build artifact file;
+- All views (hub, cheatsheet, demo, lab, each module) together with `#doc-data` are written into `docs/index.html`; this is the only build artifact file;
 - Module `id`s in `doc.config.json` are unique and valid, modules referenced by `relations` exist, and at most one module declares `"demo": true`;
 - Each file starts with `# Level-1 heading`; front matter syntax is valid; fenced code blocks are paired; table column counts match;
-- `:::widget <name>` may only appear in files with `layout: demo` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`;
+- `:::widget <name>` may only appear in files with `layout: demo`, `layout: lab` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`; `LAB_WIDGETS` (`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`) decides which continue-backlinks point to `#/lab/widget-…`;
 - `:::timeline` may only appear in module chapters; each entry is one line `- date | era | title | description`, closed by a standalone `:::` line, and renders a `.milestone-timeline` timeline;
 - `:::card [title]` and `:::detail [title]` are only allowed in module chapters and the hub landing, and cannot be nested; `:::card` accepts only paragraphs and lists (no headings, fenced code, tables, blockquotes or horizontal rules), while `:::detail` accepts paragraphs/lists/tables/code/blockquotes and headings below `###` (no `##` or `:::timeline`); every block must be non-empty and closed by a standalone `:::`; the `card` / `detail` directive sequence must match exactly between the Chinese and English versions of a chapter;
 - Other `:::` directives produce an error; chapter and section titles targeted by `open:` links must exist;
@@ -154,8 +156,9 @@ source: OpenCode v2.6.7 (adc7011828)   # required for technical modules; update 
 
 - `content/00-start.md`: `layout: landing`, `tagline` goes into the hub hero; the body renders before the module cards; the generator then automatically appends the module grid, relations table, and demo entry;
 - `content/00-demo.md`: `layout: demo`, `title` / `tagline` go into the demo view hero; embed interactive widgets with a standalone line `:::widget <name>` (whitelist: `pipeline`, `budget`, `compaction`, `prefix`, `subagent`, `scenarios`); the generator then automatically appends the context chapter card directory;
+- `content/00-lab.md`: `layout: lab`, `title` / `tagline` go into the lab hero; embed `runtimeflow`, `jobflow`, `shelllab`, `subagentlab` with standalone `:::widget <name>` lines (teaching simulations, no real commands); widgets call `continueHtml("<widget>.<name>")` for “Continue reading” and no chapter directory is appended automatically;
 - `content/00-cheatsheet.md`: `layout: cheatsheet`, `title` / `tagline` go into the cheatsheet hero; the body holds the hand-written three-step quick start and usage notes, and `:::widget cheatsheet` renders the 4 groups / 15 topic cards from `I18N[lang].cheatsheet` (each card uses `continueHtml("cheatsheet.<topic>")` for “Continue reading”); the cheatsheet is a standalone view and is not listed in the module map or in `doc.config.json` `modules`;
-- The English counterparts are `content/en/00-start.md`, `content/en/00-demo.md` and `content/en/00-cheatsheet.md`; heading levels and `:::widget` positions must match the Chinese files.
+- The English counterparts are `content/en/00-start.md`, `content/en/00-demo.md`, `content/en/00-lab.md` and `content/en/00-cheatsheet.md`; heading levels and `:::widget` positions must match the Chinese files.
 
 ### 4.5 Links, Deep Links, and `open:` Syntax
 
@@ -173,18 +176,18 @@ source: OpenCode v2.6.7 (adc7011828)   # required for technical modules; update 
 ### 4.6 "Continue reading" and Backlinks (`continue-links.json`)
 
 - "Continue reading" entries inside demo widgets and the cheatsheet are centrally registered in `continue-links.json`, with source id `<widget>.<name>` and target being a chapter slug + optional section fragment; the builder resolves them to `#/m/<module>/<anchor>` and writes them into `#doc-data.continueLinks`;
-- Many-to-many: one source may point to multiple places, and multiple sources may point to the same place; at the end of each targeted section, `.continue-from` is automatically appended (`data-kind="demo"` reads "Mentioned in demo" and links to `#/demo/widget-<widget>`; `data-kind="cheatsheet"` reads "In the cheatsheet" and links to `#/cheatsheet/cheat-<name>`);
+- Many-to-many: one source may point to multiple places, and multiple sources may point to the same place; at the end of each targeted section, `.continue-from` is automatically appended (`data-kind="demo"` reads "Mentioned in demo" and links to `#/demo/widget-<widget>`; `data-kind="lab"` reads "In the runtime lab" and links to `#/lab/widget-<widget>`; `data-kind="cheatsheet"` reads "In the cheatsheet" and links to `#/cheatsheet/cheat-<name>`);
 - When adding a new demo detail: add the source/target in `continue-links.json`, and call `continueHtml("<widget>.<name>")` in the widget;
 - **English mappings**: each source carries `labelEn`, and each target carries `sectionEn` and `labelEn` alongside the Chinese `section` / `label`; the English build matches `sectionEn` against English headings by substring, so it does not depend on Chinese fragments; missing English fields fail the build;
 - Validation: unknown chapters/sections, empty `targets`, duplicate targets, and invalid source ids all cause the build to fail.
 
 ### 4.7 Markdown Subset
 
-Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget`, `:::timeline` (`- date | era | title | description`, module chapters only), and `:::card` / `:::detail` (summary cards + collapsible details; module chapters and the hub landing only, no nesting). **Raw HTML is not supported** (it is escaped).
+Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget` (demo / lab / cheatsheet layouts), `:::timeline` (`- date | era | title | description`, module chapters only), and `:::card` / `:::detail` (summary cards + collapsible details; module chapters and the hub landing only, no nesting). **Raw HTML is not supported** (it is escaped).
 
 ## 5. Interactive Widget Conventions
 
-The seven widgets live in `site/app.js` (six in the demo view, `cheatsheet` in the standalone cheatsheet view; all use `[data-widget]` containers):
+The eleven widgets live in `site/app.js` (six in the context demo view, four in the runtime lab `#/lab`, `cheatsheet` in the standalone cheatsheet view; all use `[data-widget]` containers):
 
 | Widget | Container | Initialization | Description |
 | --- | --- | --- | --- |
@@ -194,12 +197,16 @@ The seven widgets live in `site/app.js` (six in the demo view, `cheatsheet` in t
 | Prefix and undo | `[data-widget="prefix"]` | `initPrefix()` | Two tabs: "Prefix mechanism" and "Impact of Undo / Redo" |
 | Subagent | `[data-widget="subagent"]` | `initSubagent()` | Parent/child two columns: spawning a child session, subagent independent Step, idle reporting, parent session compaction retaining `<subagents>` |
 | Enter by question | `[data-widget="scenarios"]` | `initScenarios()` | Generates links from `questions` of chapters in `#doc-data.chapters` where **module === "context"**, showing the first 6 by default |
+| Linked scenario | `[data-widget="runtimeflow"]` | `initRuntimeFlow()` | Runtime lab: a 6-step chain from parent → subagent → child background shell → two reports and two wake-ups; split-pane state machine + step rail + “Continue reading” |
+| Job lifecycle | `[data-widget="jobflow"]` | `initJobFlow()` | Runtime lab: background command panels (start → run → settle → notice/wake), the `wait()` branch, server restart recovery and job row lifecycle; teaching simulation, no commands run |
+| Shell lab | `[data-widget="shelllab"]` | `initShellLab()` | Runtime lab: 6 preset commands walking parse → per-request permission decisions (once/always/reject) → non-interactive execution → truncation/backgrounding; shows env defaults, output file and retention |
+| Subagent bench | `[data-widget="subagentlab"]` | `initSubagentLab()` | Runtime lab: spawn a subagent, child background shell, `subagent_join` toggle, running/completed reports, parent compaction `<subagents>` block and same-session follow-ups |
 | Cheatsheet | `[data-widget="cheatsheet"]` | `initCheatsheet()` | Exists only in the cheatsheet view; renders grouped topic cards from `I18N[lang].cheatsheet.groups` (inline backtick code supported), each ending with `continueHtml("cheatsheet.<id>")`; cards carry `data-card` / `data-search` so the search box filters topics |
 
 Steps for adding a widget:
 
 1. Add the widget name to `WIDGETS` in `build.mjs`;
-2. Write `:::widget <name>` at the appropriate place in `content/00-demo.md`;
+2. Write `:::widget <name>` at the appropriate place in `content/00-demo.md` or `content/00-lab.md` (and the English mirror); a new layout first needs `layout`/`WIDGETS`/path conventions in `build.mjs`;
 3. Add `init<Name>()` in `site/app.js` (read copy from `I18N[lang].<name>` — fill in both Chinese and English) and include it in `initWidgets()`, which re-initializes widgets on language switch;
 4. Add styles to `site/style.css` (reuse CSS variables, compatible with light/dark themes and mobile);
 5. Do not introduce external dependencies or network requests; ensure it opens offline via `file://`;
@@ -208,8 +215,8 @@ Steps for adding a widget:
 
 Page-level logic (top of `site/app.js`, shared by all views):
 
-- Single-page routing `parseRoute(hash)` → `applyRoute(route)`: toggles `hidden` on `.spa-view`, `body[data-page]`, and the top navigation highlight, and updates the search box placeholder (disabled in side-by-side mode);
-- Search and filtering **only apply to the current view**: the hub filters module cards by `docData.modules[].searchText`; the cheatsheet filters topic cards by each card's `data-search`; the demo view filters context chapter cards; the module view filters chapter articles and TOC items; switching views resets filters; `/` focuses the search box, and Enter opens/locates the first result;
+- Single-page routing `parseRoute(hash)` → `applyRoute(route)`: toggles `hidden` on `.spa-view`, `body[data-page]`, and the top navigation highlight, and updates the search box placeholder (disabled in side-by-side mode and on the runtime lab);
+- Search and filtering **only apply to the current view**: the hub filters module cards by `docData.modules[].searchText`; the cheatsheet filters topic cards by each card's `data-search`; the demo view filters context chapter cards; the module view filters chapter articles and TOC items; the runtime lab `#/lab` disables the current-view filter box (global search still works); switching views resets filters; `/` focuses the search box, and Enter opens/locates the first result;
 - Deep links: `revealId()` handles any element id within a view; view switches/deep links position instantly, while same-view anchors scroll smoothly (instant for long distances);
 - Scroll position memory: save `window.scrollY` before leaving a view (in side-by-side mode, each `.spa-view`'s `scrollTop`); when entering a view without an anchor, restore it and perform one rAF secondary correction;
 - Side-by-side: `#side-by-side-btn` / `#split-from-context` navigate to `#/split`; `#exit-split-btn` returns to `#/demo`; left/right anchor clicks in side-by-side mode are positioned within the corresponding pane by `revealInSplitPane()` without switching views;
@@ -246,7 +253,7 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Release diffs | Tag list and ranges (`git tag --sort=creatordate`, `git rev-list --count <old>..<new>`, `git diff --stat <old> <new> -- …`); record only architecture-relevant differences in `content/versions/NN-*.md`, maintaining the node overview and per-module impact index in `01-overview.md` |
 | Security & privacy | `server/src/{auth,middleware/authorization,cors,remote-access}.ts`, `cli/src/services/{service-config,remote-tunnel}.ts`, `core/src/{credential,env-secret,managed-policy,permission}.ts`, `machine/{identity,join,link}.ts`, `util/src/observability/otlp.ts`; data at rest/retention in `tool-output.ts`, `blob-store.ts`, `snapshot.ts`, `observability/logging.ts` |
 | Reference | Paths in `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts`; env vars in `core/src/config/discovery.ts` and `cli/src/env.ts`; commands in `cli/src/commands/commands.ts`; API counts in `protocol/src/api.ts` and `openapi.json`; error classification in `protocol/src/errors.ts` and `ai/src/schema/errors.ts` |
-| Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic (including the standalone `initCheatsheet()` view) and `site/style.css`; `content/00-cheatsheet.md` and its English mirror |
+| Documentation maintenance | `build.mjs` validation and templates; `doc.config.json`; `continue-links.json`; `site/app.js` page logic (including the 4 runtime-lab widgets under `#/lab` and the standalone `initCheatsheet()` view) and `site/style.css`; `content/00-lab.md`, `content/00-cheatsheet.md` and their English mirrors |
 
 ## 9. Writing Conventions (From Shallow to Deep)
 

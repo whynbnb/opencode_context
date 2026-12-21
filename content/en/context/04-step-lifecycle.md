@@ -397,7 +397,7 @@ Wake ─▶ drain ─▶ [settle stale] ─▶ advanceToStep ─┬─ Control(c
 :::card Reporting results
 - When the subagent goes idle, its last assistant text becomes a synthetic message to the parent.
 - The synthetic message contains only result text and still-running background items, no history or tool calls.
-- The parent can call `subagent` again with the same `sessionID` to continue.
+- The parent can call `subagent` again with the same `sessionID` to continue. For the full SubagentJob cycle, held/recheck and report delivery see [Subagents: Dispatch, Background Collaboration and Reports](open:agent-03-subagents).
 :::
 
 :::card Subagent list after compaction

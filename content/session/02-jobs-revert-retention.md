@@ -14,7 +14,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::detail 范围与源码依据
 > 对应源码：`packages/core/src/job.ts`、`packages/core/src/job/*`、`session/revert.ts`、`session/projector.ts`（Revert 分支）、`snapshot.ts`、`blob-store.ts`、`session/blob.ts`、`kv.ts`、`tool-output.ts`、`shell.ts`、`file-retention.ts`
 
-会话不只有消息行：长命令、子代理和 Code Mode 脚本会转入后台 `Job`；撤销依赖快照与 `revert` 列；媒体与工具大输出落在内容寻址的 Blob 存储里。本章按"它们怎么落库、怎么回收"来梳理。
+会话不只有消息行：长命令、子代理和 Code Mode 脚本会转入后台 `Job`；撤销依赖快照与 `revert` 列；媒体与工具大输出落在内容寻址的 Blob 存储里。本章按"它们怎么落库、怎么回收"来梳理；Job 的完整生命周期、通知与重启恢复见 [后台任务：Job 生命周期、通知与恢复](open:session-03-background-jobs)。
 :::
 
 ## 1. Job：会话的后台工作

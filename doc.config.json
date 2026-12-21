@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.17.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
+  "docVersion": "4.18.0",
   "updated": "2026-12-21",
   "source": {
     "name": "opencode",
@@ -61,11 +61,12 @@
       "id": "session",
       "title": "会话与存储",
       "eyebrow": "Module 02 · Session & Storage",
-      "tagline": "事件溯源、事务内投影、回退快照、后台任务与数据保留。",
-      "description": "会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 后台任务、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV。",
+      "tagline": "事件溯源、事务内投影、回退快照、Job 后台任务、通知恢复与数据保留。",
+      "description": "会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 注册表与持久行、block / background / wait、合成通知与 doorbell、重启恢复与取消、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV。",
       "tags": [
         "事件溯源",
         "SQLite",
+        "Job",
         "回退",
         "Blob"
       ],
@@ -80,7 +81,7 @@
         },
         {
           "module": "server",
-          "note": "服务重启凭 job 表与 wake_on_restart 恢复；自动化按会话 ID 投递 prompt"
+          "note": "服务重启凭 job 表与 recovery 描述恢复（Shell reattach、子代理 rehydrate）；合成通知经 doorbell 唤醒会话"
         },
         {
           "module": "extend",
@@ -93,12 +94,13 @@
       "title": "代理与技能",
       "eyebrow": "Module 03 · Agents & Skills",
       "tagline": "Agent 字段与加载、斜杠命令模板、SKILL.md 技能与子代理编排。",
-      "description": "会话的行为由 Agent 定义：字段、内置 build / general / explore 等角色、默认选择、配置与 Markdown 加载；Command 把模板变成输入，Skill 按需加载说明书，Subagent 开独立会话并异步回报。",
+      "description": "会话的行为由 Agent 定义：字段、内置 build / general / explore 等角色、默认选择、配置与 Markdown 加载；Command 把模板变成输入，Skill 按需加载说明书；Subagent 开独立子会话并后台回报，含派发检查、隔离边界、SubagentJob held 周期、state=\"running\" 报告与压缩后的 <subagents> 列表。",
       "tags": [
         "Agent",
         "Commands",
         "Skills",
-        "Subagent"
+        "Subagent",
+        "回报"
       ],
       "relations": [
         {
@@ -128,13 +130,13 @@
       "title": "工具与权限",
       "eyebrow": "Module 04 · Tools & Permissions",
       "tagline": "工具注册与快照、Shell 解析、权限规则、审批流与密钥保护。",
-      "description": "模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略；并说明 Code Mode 的 llm() 无状态生成与 PTY/持久终端并非工具权限引擎的一部分。",
+      "description": "模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析与执行全流程（非交互环境、超时后台化、输出捕获与首尾截断）、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略；并说明 Code Mode 的 llm() 无状态生成与 PTY/持久终端并非工具权限引擎的一部分。",
       "tags": [
         "工具",
         "Shell",
         "权限",
         "安全",
-        "Code Mode"
+        "后台化"
       ],
       "relations": [
         {
@@ -448,7 +450,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook, security and privacy — each its own view, all linked, with every switch happening inside the same page.",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook, security and privacy — each its own view, all linked, with every switch happening inside the same page; plus standalone context demo and runtime lab views (background jobs, subagents and shell).",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -475,18 +477,19 @@
       "session": {
         "title": "Sessions & Storage",
         "eyebrow": "Module 02 · Session & Storage",
-        "tagline": "Event sourcing, in-transaction projection, revert snapshots, background jobs and data retention.",
-        "description": "How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, background Jobs, Undo/Redo staged / clear / commit, content-addressed Blobs and KV.",
+        "tagline": "Event sourcing, in-transaction projection, revert snapshots, background Jobs, notifications and retention.",
+        "description": "How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, the Job registry and durable rows, block / background / wait, synthetic notifications and the doorbell, restart recovery and cancellation, Undo/Redo staged / clear / commit, content-addressed Blobs and KV.",
         "tags": [
           "Event sourcing",
           "SQLite",
+          "Job",
           "Revert",
           "Blob"
         ],
         "relations": {
           "context": "Inbox delivery, revert commit and compaction landing all write tables through event projection",
           "tools": "Tool execution emits events; truncated full output lands on disk and is retained for 7 days",
-          "server": "Server restarts recover from the job table and wake_on_restart; automation delivers prompts by session ID",
+          "server": "Server restarts recover from the job table and recovery descriptors (shell reattach, subagent rehydrate); synthetic notices wake sessions through the doorbell",
           "extend": "The KV plugin namespace backs plugin storage; config hot reload is driven by the watcher"
         }
       },
@@ -494,12 +497,13 @@
         "title": "Agents & Skills",
         "eyebrow": "Module 03 · Agents & Skills",
         "tagline": "Agent fields and loading, slash-command templates, SKILL.md skills and subagent orchestration.",
-        "description": "Session behavior is defined by the Agent: fields, built-in roles such as build / general / explore, default selection, config and Markdown loading; Command turns templates into input, Skill loads instructions on demand, Subagent opens an independent session and reports back asynchronously.",
+        "description": "Session behavior is defined by the Agent: fields, built-in roles such as build / general / explore, default selection, config and Markdown loading; Command turns templates into input, Skill loads instructions on demand; Subagent opens an independent child session and reports back in the background, covering dispatch checks, isolation boundaries, the held SubagentJob cycle, state=\"running\" reports and the post-compaction <subagents> list.",
         "tags": [
           "Agent",
           "Commands",
           "Skills",
-          "Subagent"
+          "Subagent",
+          "Reports"
         ],
         "relations": {
           "context": "The agent's system / instructions / permissions / model take effect at request assembly; subagent context is independent",
@@ -513,13 +517,13 @@
         "title": "Tools & Permissions",
         "eyebrow": "Module 04 · Tools & Permissions",
         "tagline": "Tool registration and snapshots, shell parsing, permission rules, approval flow and secret protection.",
-        "description": "What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing, rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies; also how Code Mode llm() stateless generation and PTY/persistent terminals sit outside the tool permission engine.",
+        "description": "What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing and the full execution flow (non-interactive environment, timeout-to-background, output capture and head/tail truncation), rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies; also how Code Mode llm() stateless generation and PTY/persistent terminals sit outside the tool permission engine.",
         "tags": [
           "Tools",
           "Shell",
           "Permissions",
           "Security",
-          "Code Mode"
+          "Backgrounding"
         ],
         "relations": {
           "context": "Tool results are the bulk of history; they enter the request only after uniform truncation and the media budget",

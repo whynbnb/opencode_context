@@ -33,6 +33,7 @@
         "nav.cheatsheet": "速查卡",
         "nav.modules": "模块",
         "nav.demo": "上下文演示",
+        "nav.lab": "运行时演示",
         "search.placeholder": "搜索章节 / 问题…",
         "search.aria": "搜索",
         "theme.toggleTitle": "切换浅色/深色主题",
@@ -66,7 +67,13 @@
         "shortcuts.help": "打开 / 关闭本快捷键面板",
         "shortcuts.escape": "关闭搜索 / 帮助面板，或清空当前过滤",
       },
-      search: { split: "并排阅读中…", hub: "搜索模块 / 章节…", module: "搜索章节 / 问题…", cheatsheet: "搜索速查主题…" },
+      search: {
+        split: "并排阅读中…",
+        hub: "搜索模块 / 章节…",
+        module: "搜索章节 / 问题…",
+        cheatsheet: "搜索速查主题…",
+        lab: "运行时演示中…",
+      },
       gsearch: {
         idleTitle: "搜索全部章节正文",
         idleText: (chapters, sections) =>
@@ -319,6 +326,348 @@
         moreSource:
           "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
       },
+      lab: {
+        runtimeflow: {
+          kicker: "全景联动剧本",
+          note: "一个父会话派生子代理，子代理又在后台跑 Shell：看两次报告和两次唤醒如何串起来。点击步骤或“上一步 / 下一步”逐帧查看。",
+          parentTag: "父会话",
+          childTag: "子会话 · 子代理",
+          jobsTag: "后台任务与 Shell",
+          parentHistory: "主对话历史",
+          jobTableShort: "job 表",
+          parentContext: (n) => `上下文 ~${n}`,
+          childContext: (n) => `上下文 ~${n}`,
+          inboxLabel: "收件箱 / 合成消息",
+          emptyInbox: "（空）",
+          doorbellQuiet: "doorbell：静默",
+          doorbellRing: "doorbell：响铃 → 唤醒",
+          childId: "parentID = ses_parent",
+          childFresh: "全新历史",
+          statusRunning: "运行中",
+          statusIdleHeld: "空闲但被持有（held）",
+          statusWaking: "被 Shell 完成通知唤醒",
+          statusReported: "已回报父会话",
+          statusDone: "最终回报完成",
+          parentStatus: [
+            "Step 中：调用 subagent",
+            "Step 结束，空闲",
+            "收到 running 报告，被唤醒",
+            "等待子会话最终结果",
+            "空闲",
+            "收到最终报告，被唤醒",
+          ],
+          parentCall: "subagent 调用 → ses_child",
+          report1: 'report #1 · state="running"',
+          report2: 'report #2 · state="completed"',
+          reportWait: "- shell (sh_3f9a2c): npm test -- --runInBand",
+          childShellNotice: "合成消息：shell 完成（wake: true）",
+          childShellDone: "已读取 Shell 结果，继续收尾",
+          jobsSubagentLabel: "subagent Job",
+          jobsShellLabel: "shell Job",
+          jobSubagentId: "id = ses_child",
+          jobShellId: "shellID = sh_3f9a2c",
+          statusJobRunning: "running",
+          statusJobHeld: "running · held",
+          statusJobCompleted: "completed",
+          jobRowWaiting: "尚未结算",
+          jobRowSettled: "通知已消费 / 行已删除",
+          shellOutput: "输出文件：<data>/shell/<projectID>/sh_3f9a2c….out（流式写入）",
+          shellCommand: "命令：npm test -- --runInBand",
+          rail: ["派生子代理", "启动后台 Shell", "首轮回报 running", "Shell 完成", "子会话收尾", "最终报告 completed"],
+          steps: [
+            {
+              title: "父会话调用 subagent",
+              body: "工具立即返回 sessionID；子会话是全新上下文，只继承 Location / 权限 / metadata。SubagentJob 以 childSessionID 为 id 写入 job 表并开始运行。",
+            },
+            {
+              title: "子会话启动后台 Shell",
+              body: "子会话的 Shell 工具以 background: true 启动非交互命令：返回 shellID 与输出文件路径，同时写入一个 shell Job（notification_id 指向完成通知）。子会话的 Step 可以继续。",
+            },
+            {
+              title: "首轮结束，但还有 outstanding",
+              body: "子代理这一轮结束了，但子会话还有未完成的后台 Shell。SubagentReport 看到 SessionBackground.outstanding 非空，于是发出 state=\"running\" 的合成报告并附上等待列表；父会话 doorbell 响铃，SubagentJob 保持 held。",
+            },
+            {
+              title: "后台 Shell 完成",
+              body: "Shell 退出后 shell Job 结算为 completed；合成通知以 wake: true 入队子会话，并在提交事务内响铃子会话的 doorbell。父会话此时不受打扰。",
+            },
+            {
+              title: "子会话被唤醒收尾",
+              body: "子会话在下一步读到 Shell 完成通知与结果，继续自己的 Step；它仍用自己的上下文、工具与指令。父会话只看到上一轮的 running 报告。",
+            },
+            {
+              title: "最终回报 completed",
+              body: "子会话再次空闲，检查已没有 outstanding 工作，于是发送 state=\"completed\" 的最终合成报告；父会话被唤醒并消费通知，SubagentJob 结算，job 行在通知确认后删除。",
+            },
+          ],
+          stepOf: (i, n) => `步骤 ${i} / ${n}`,
+          prev: "上一步",
+          next: "下一步",
+          reset: "回到开头",
+          sourceNote: "shell.ts · session/subagent-completion.ts · session/execution/subagent-report.ts · job.ts",
+        },
+        jobflow: {
+          kicker: "Job 生命周期显微镜",
+          note: "教学模拟，不执行真实命令：看一个 background: true 的 Shell 命令如何从 jobs.start() 走到通知或 wait 结果，以及服务重启时哪些状态靠 job 表恢复。",
+          parentTag: "父会话",
+          jobTableTag: "job 表 / 后台任务",
+          flowLabel: "Job 状态流",
+          jobId: "sh_7c4e91a2b3d4",
+          notificationId: "msg_9f2a01",
+          sessionId: "ses_parent",
+          shellId: "sh_7c4e91a2b3d4",
+          command: "npm run build -- --watch",
+          flowNodes: ["start()", "job 表", "运行", "结算", "通知 / wait", "父会话"],
+          phaseLabels: {
+            idle: "等待启动",
+            running: "后台运行中",
+            notified: "通知已入队，等父会话消费",
+            done: "已唤醒并消费",
+            waitDelivered: "wait 已取走结果",
+          },
+          parentStatus: {
+            idle: "空闲：还没有启动后台任务",
+            running: "工具立即返回 background 通知；当前 Step 可以结束或继续别的工作",
+            notified: "收到合成消息（wake: true），doorbell 响铃 → 下一步读取命令结果",
+            done: "通知已消费：completeBackground() 删除通知行，任务结算完成",
+            waitDelivered: "wait() 直接拿到结果并把结果内联返回；不再发合成通知，也不响铃",
+          },
+          doorbellQuiet: "doorbell：静默",
+          doorbellRing: "doorbell：响铃",
+          inboxLabel: "收件箱 synthetic",
+          inboxEmpty: "（空）",
+          syntheticLabel: "synthetic · source=shell",
+          syntheticBody: "命令 npm run build -- --watch 已完成（exit 0），结果文本随通知一起入队。",
+          waitArmed: "wait() 已登记：结果将由调用方取走，跳过通知",
+          waitDeliveredChip: "wait() 已取走结果",
+          waitNone: "未登记 wait()",
+          inlineResult: "内联结果：exit 0 · build finished in 4.2s",
+          jobEmpty: "job 表为空：没有待结算的后台任务。",
+          jobFields: {
+            notification: "notification_id（主键）",
+            id: "id / shellID",
+            kind: "kind",
+            status: "status",
+            recovery: "recovery（JSON）",
+            durable: "persistence",
+          },
+          jobRecovery: '{"kind":"shell","sessionID":"ses_parent","shellID":"sh_7c4e91a2b3d4","command":"npm run build -- --watch"}',
+          jobDurable: "background 时先写入 job 表，再 fork 运行",
+          jobRowWaiting: "运行中，durable 行保留",
+          jobRowCompleted: "已结算；通知尚未确认",
+          jobRowRemoved: "通知确认后，job 行被删除",
+          jobRowWait: "wait 取走结果；通知行被清理",
+          restartedTag: "已重启 · reattached / rehydrate",
+          restartNote: "重启恢复：内存里的 Agent / Deferred 丢失；job 表的 running 行仍在。Shell 守护进程命令由新服务经 reattach 重新挂到 Job（守护进程 handoff）；subagent Job 以 held 状态 rehydrate，并沿用原 notificationID。",
+          buttons: {
+            start: "启动后台命令（background: true）",
+            complete: "让命令完成",
+            ack: "父会话消费通知",
+            armWait: "父会话调用 wait()",
+            waitArmed: "wait() 已登记",
+            restart: "模拟服务重启",
+            reset: "重置",
+          },
+          logs: {
+            init: "尚未启动后台任务。",
+            start: "jobs.start()：先写入 job 表（notification_id = msg_9f2a01），再 fork 运行；shell 工具立即返回 shellID 与输出文件路径，并提示不要轮询。",
+            wait: "父会话调用 jobs.wait({ id })，登记为 result 收集者；命令完成时结果会内联返回，通知会被跳过。",
+            restart: "模拟服务重启：内存注册表清空；新服务读取 job 表，rehydrate / reattach 后任务继续运行，notificationID 不变。",
+            completeNotify: "命令完成：job 结算为 completed；notify() 用 notificationID 写入合成消息并以 wake: true 入队，在同一提交事务响铃父会话 doorbell。",
+            completeWait: "命令完成：wait() 声明并返回结果（delivered = true）；不发送合成通知，任务条目从注册表移除，job 行在确认时清理。",
+            ack: "父会话被唤醒后在下一步读到合成消息；completeBackground(notificationID) 删除 job 行并释放持有的工作。",
+            reset: "已重置演示。",
+          },
+          sourceNote: "job.ts · session/execution/subagent-report.ts · tool/plugin/shell.ts（notify / startJob）· session/background.ts",
+        },
+        shelllab: {
+          kicker: "Shell 执行沙盘",
+          note: "教学模拟，不执行真实命令：从命令解析到权限求值、非交互执行、截断落盘或超时转后台，逐段看 Shell 工具经过什么。",
+          presetsLabel: "选一条命令",
+          stages: ["解析", "权限", "执行", "输出"],
+          presets: {
+            git: {
+              title: "只读检查",
+              summary: "两条子命令各自生成 shell 请求：一条命中已保存规则，一条按默认 ask 交给你决定。",
+            },
+            build: {
+              title: "多子命令 + 逐个审批",
+              summary: "rm -rf dist 与 npm run build 分别求值；逐个 ask，可保存前缀只在 always 时写入。",
+            },
+            server: {
+              title: "长命令转后台",
+              summary: "前台默认等待 2 分钟，超时后 jobs.background() 转入后台；background: true 则立即返回。",
+            },
+            external: {
+              title: "项目外目录",
+              summary: "参数解析出项目外目录：先请求 external_directory，再请求 shell。",
+            },
+            opaque: {
+              title: "无法解析的命令",
+              summary: "命令替换无法静态验证：若无 deny 规则，生成 external_directory: * 与整条命令请求，且永远不可保存。",
+            },
+            verbose: {
+              title: "大量输出",
+              summary: "预览按 tool_output 上限保留首尾各约一半，中间截断并给出完整输出文件路径。",
+            },
+          },
+          commandLabel: "命令",
+          parsedTitle: "① 解析：子命令与权限请求",
+          parsedLead: "ShellPermissions.requests() 把命令拆成子命令与目录请求；解析失败时走 Opaque 分支。",
+          requestsTitle: "生成的请求",
+          requestAction: "action",
+          requestResource: "resource",
+          requestEffect: "effect",
+          requestSave: "save",
+          saveNone: "不可保存",
+          resolvedAuto: "规则已放行",
+          resolvedOnce: "本次放行（once）",
+          resolvedAlways: "始终允许（always）",
+          resolvedReject: "已拒绝",
+          permissionTitle: "② 权限求值：逐个 Permission.assert",
+          permissionLead: "按顺序处理请求；allow 直接通过，ask 挂起等待你的决定，reject 立即终止工具调用。",
+          currentAsk: "当前待确认请求",
+          alreadyResolved: "已处理",
+          once: "仅本次放行",
+          always: "始终允许",
+          reject: "拒绝",
+          alwaysUnavailable: "此请求没有可保存模式（save = undefined），不能 Allow always。",
+          permissionRejectedTitle: "权限拒绝",
+          permissionRejectedBody: "返回拒绝错误，命令不会启动；模型会在下一步看到拒绝结果。",
+          checkPermission: "检查权限 →",
+          reset: "重置",
+          executeTitle: "③ 执行：非交互 pipe 子进程",
+          executeLead: "通过权限检查后启动命令；Shell 工具不是 PTY，stdout/stderr 合并写入输出捕获文件。",
+          executeBtn: "执行命令",
+          modeLabel: "长命令模式",
+          modeForeground: "前台等待（2 分钟后转后台）",
+          modeBackground: "background: true（立即返回）",
+          shellLabel: "Shell 选择",
+          shellValue: "compatible shell（fish / nu 在兼容模式下被过滤）",
+          cwdLabel: "工作目录",
+          cwdValue: "/work/app（项目内）",
+          envTitle: "非交互环境变量（NON_INTERACTIVE_ENV）",
+          envValue: "TERM=dumb · NO_COLOR=1 · PAGER=cat · GIT_TERMINAL_PROMPT=0 · …",
+          envNote: "避免分页器、交互提示、ANSI 颜色与进度条挂起或污染捕获输出。",
+          outputTitle: "④ 结果：捕获、截断或转后台",
+          outputLead: "退出码与捕获结果回到工具调用；超长输出只保留首尾，完整内容在输出文件里。",
+          exitLabel: "exit code",
+          outputPreview: "模型看到的预览",
+          fullOutputLabel: "完整输出文件",
+          retentionLabel: "保留",
+          retentionValue: "7 天（Shell 输出捕获）",
+          truncatedNote: "预览超过 2,000 行 / 50 KiB：保留首尾各约一半，中间插入 cut note；完整输出在 sh_*.out。",
+          cutNote: (lines, totalLines, size) => `[lines ${lines} of ${totalLines} cut (${size}); full output saved to sh_5d1c0a9e7b22.out]`,
+          backgroundTitle: "已转入后台任务",
+          backgroundBodyFg: "前台等待达到默认超时 120 秒：工具调用 jobs.background() 把任务转入后台，当前 Step 不再阻塞。",
+          backgroundBodyBg: "background: true：工具立即返回 shellID 与输出文件路径，当前 Step 可以继续。",
+          backgroundJob: "Job id = shellID = sh_3f9a2c7d1e04",
+          backgroundNotice: "命令完成时，合成通知以 wake: true 入队并响铃父会话；用 jobflow 沙盘看后续。",
+          backgroundOutput: "输出仍在流式写入：<data>/shell/<projectID>/sh_3f9a2c7d1e04.out",
+          viewJobflow: "在 Job 生命周期里继续 →",
+          sideTitle: "执行面常量",
+          sideRules: "本次新保存的规则",
+          noSavedRules: "还没有新保存的规则",
+          sideFile: "输出捕获文件",
+          sideFileValue: "<data>/shell/<projectID>/sh_<id>.out（0600）",
+          sideRetention: "内存保留最近退出 25 个（EXITED_LIMIT），文件按 7 天清理；持久终端不是这个通道。",
+          reasons: {
+            savedRule: "命中已保存规则（如 shell git status* → allow）",
+            defaultAsk: "没有匹配规则，默认 ask",
+            external: "路径落在项目外，先请求外部目录",
+            opaqueExternal: "无法分析命令可访问的目录，只能请求所有外部目录",
+            opaqueShell: "整条原始命令作为请求；save = undefined",
+          },
+          outputs: {
+            git: [" M packages/core/src/shell.ts", "?? notes.md", " 1 file changed, 4 insertions(+)"],
+            build: ["removed dist/", "> build", "> vite build", "✓ 42 modules transformed", "dist/index.html  1.2 kB"],
+            external: ['{ "owner": "platform", "timeout": 30 }'],
+            opaque: ["（教学模拟不执行命令；真实结果取决于 .env 内容）"],
+            verboseHead: ["src/a.ts:12: ERROR missing semicolon", "src/a.ts:41: ERROR unexpected token", "src/b.ts:8: ERROR cannot find name 'x'", "…"],
+            verboseTail: ["src/z.ts:302: ERROR type mismatch", "src/z.ts:319: ERROR unused variable", "src/z.ts:340: ERROR expected ';'"],
+          },
+          sourceNote: "tool/plugin/shell.ts · core/shell.ts · shell/{permissions,capture,result}.ts · tool-output.ts",
+        },
+        subagentlab: {
+          kicker: "子代理编排台",
+          note: "教学模拟，不执行真实命令：派生子会话、在子会话里启动后台 Shell、切换 subagent_join、续聊与父会话压缩。",
+          parentTag: "父会话",
+          childTag: "子会话 · 子代理",
+          childId: "parentID = ses_parent · agent = explore",
+          parentContext: (n) => `上下文 ~${n}`,
+          childContext: (n) => `上下文 ~${n}`,
+          freshHistory: "全新历史（不继承父历史）",
+          independent: "独立工具 / 指令 / 压缩",
+          childEmpty: "尚未派生子代理",
+          parentHistory: "主对话历史",
+          callChip: "subagent 调用 → ses_child",
+          checkpointChip: "checkpoint + <subagents> 列表",
+          reportChip: (i, state) => `报告 #${i} · ${state}`,
+          followUpChip: "续聊：同一 sessionID",
+          parentTokensLabel: (n) => `~${n} tokens（示意）`,
+          status: {
+            none: "未创建",
+            running: "运行中",
+            reported: "已回报",
+            held: "空闲但被持有（held）",
+            waking: "被 Shell 完成通知唤醒",
+            reportedRunning: "已发 running 报告，等待后台工作",
+          },
+          subagentJob: "SubagentJob",
+          shellJob: "子会话 shell Job",
+          jobNone: "无",
+          jobRunning: "running",
+          jobHeld: "running · held",
+          jobCompleted: "completed",
+          shellNone: "未启动",
+          shellRunning: "running（npm test -- --runInBand）",
+          shellCompleted: "completed",
+          shellOutput: "sh_7c4e91a2.out · 后台输出",
+          reportsTitle: "父会话收到的合成消息",
+          reportsEmpty: "还没有回报。派生子代理后，在子会话空闲时触发合成报告。",
+          reportRunningTitle: 'report #1 · state="running"',
+          reportDoneTitle: (n) => `report #${n} · state="completed"`,
+          reportBodyRunning: "已定位到失败的测试文件，正在等待测试命令输出。\nBackground work still running:\n- shell (sh_7c4e91a2): npm test -- --runInBand",
+          reportBodyDone: "测试失败集中在 tokenizer.test.ts 的两个边界用例，已给出修复建议。",
+          reportNote: "只含结果文本与仍在运行的后台项，不含子会话历史、工具调用或推理。",
+          parentCompactionTitle: "<subagents> 块（compaction_jobs 开启）",
+          compactionNone: "父会话尚未压缩；当前没有 <subagents> 块。",
+          compactionLine: (status) => `- ses_child (explore, ${status}): inspect repo`,
+          compactionNote: "运行中的直接子会话全列，再补最多 10 个最近空闲，总计最多 20 个。",
+          jobShelfTitle: "子会话持有的后台工作",
+          buttons: {
+            spawn: "派生子代理",
+            childShell: "子会话启动后台 Shell",
+            finishTurn: "子会话结束这一轮",
+            completeShell: "完成子会话的 Shell",
+            finalize: "子会话读结果并最终回报",
+            followup: "同 sessionID 续聊",
+            compact: "父会话压缩",
+            joinOn: "subagent_join：开",
+            joinOff: "subagent_join：关",
+            reset: "重置",
+          },
+          logs: {
+            init: "还没有子代理。点“派生子代理”开始，注意父子各自维护自己的上下文。",
+            spawn: "父会话调用 subagent：立即返回 sessionID。子会话继承 Location / 权限 / metadata，但历史从零开始。",
+            childShell: "子会话调用 shell({ background: true })：返回 shellID 并启动 shell Job，子会话可以继续自己的 Step。",
+            reportRunning: "子会话这一轮结束，但仍有 outstanding 的 shell Job：发送 state=\"running\" 的合成报告与等待列表，父会话被唤醒，SubagentJob 保持 held。",
+            joinHeld: "subagent_join 开启：子会话还有后台工作，先不回报父会话；SubagentJob 保持 held，等阻塞项清空。",
+            reportDone: (covered) => `子会话真正空闲：发送 state="completed" 的最终合成报告（覆盖 ${covered} 轮），父会话被唤醒。`,
+            completeShell: "子会话的 shell Job 完成：合成通知以 wake: true 入队并响铃子会话 doorbell；子会话被唤醒，父会话仍不被打扰。",
+            finalizeJoin: "子会话读取 Shell 结果并收尾；subagent_join 开启，所以只发这一条最终报告（不含等待列表）。",
+            finalize: "子会话读取 Shell 结果并收尾；现在没有阻塞项，发送 state=\"completed\" 的最终报告。",
+            followup: "父会话用同一个 sessionID 续聊：子会话开启新一轮（历史延续、上下文仍独立），父会话只增加一次调用开销。",
+            compactOn: (running) => `父会话压缩落地：历史重写为 checkpoint；<subagents> 块保留子代理 ID 与状态（当前 ${running ? "running" : "idle"}），之后仍可续聊。`,
+            compactOff: "父会话压缩落地：还没有子代理，checkpoint 不包含 <subagents> 块。",
+            joinToggle: (on) => on
+              ? "subagent_join 已开启：子代理会等自己的非持久后台工作结束后再回报，报告里不再有 state=\"running\" 与等待列表。"
+              : "subagent_join 已关闭：子代理空闲就回报，若仍有后台工作则带 state=\"running\" 与等待列表，之后真正空闲再报一次。",
+            reset: "已重置编排台。",
+          },
+          sourceNote: "tool/plugin/subagent.ts · session/subagent-job.ts · session/execution/subagent-report.ts · session/subagent-completion.ts · session/background.ts · session/compaction-subagents.ts",
+        },
+      },
       cheatsheet: {
         empty: "没有匹配的速查主题，换个关键词试试。",
         cardAria: (title) => `速查主题：${title}`,
@@ -521,6 +870,7 @@
         "nav.cheatsheet": "Cheatsheet",
         "nav.modules": "Modules",
         "nav.demo": "Context demo",
+        "nav.lab": "Runtime lab",
         "search.placeholder": "Search chapters / questions…",
         "search.aria": "Search",
         "theme.toggleTitle": "Toggle light/dark theme",
@@ -559,6 +909,7 @@
         hub: "Search modules / chapters…",
         module: "Search chapters / questions…",
         cheatsheet: "Search cheat topics…",
+        lab: "Runtime lab…",
       },
       gsearch: {
         idleTitle: "Search all chapter text",
@@ -811,6 +1162,348 @@
         ],
         moreSource:
           "tool/plugin/subagent.ts · session/subagent-job.ts · session/subagent-completion.ts · session/subagent-depth.ts · session/compaction-subagents.ts · session/affinity.ts",
+      },
+      lab: {
+        runtimeflow: {
+          kicker: "Linked scenario",
+          note: "A parent spawns a subagent, and the subagent runs a shell command in the background: watch two reports and two wake-ups connect. Click a step or use Previous / Next to move frame by frame.",
+          parentTag: "Parent session",
+          childTag: "Child session · subagent",
+          jobsTag: "Background jobs & Shell",
+          parentHistory: "Main conversation history",
+          jobTableShort: "job table",
+          parentContext: (n) => `context ~${n}`,
+          childContext: (n) => `context ~${n}`,
+          inboxLabel: "Inbox / synthetic messages",
+          emptyInbox: "(empty)",
+          doorbellQuiet: "doorbell: quiet",
+          doorbellRing: "doorbell: ring → wake",
+          childId: "parentID = ses_parent",
+          childFresh: "fresh history",
+          statusRunning: "Running",
+          statusIdleHeld: "Idle but held",
+          statusWaking: "Woken by shell completion notice",
+          statusReported: "Reported to parent",
+          statusDone: "Final report complete",
+          parentStatus: [
+            "In a Step: calling subagent",
+            "Step ended, idle",
+            "Received running report, woken",
+            "Waiting for the child's final result",
+            "Idle",
+            "Received final report, woken",
+          ],
+          parentCall: "subagent call → ses_child",
+          report1: 'report #1 · state="running"',
+          report2: 'report #2 · state="completed"',
+          reportWait: "- shell (sh_3f9a2c): npm test -- --runInBand",
+          childShellNotice: "Synthetic message: shell completed (wake: true)",
+          childShellDone: "Read the shell result, continuing",
+          jobsSubagentLabel: "subagent Job",
+          jobsShellLabel: "shell Job",
+          jobSubagentId: "id = ses_child",
+          jobShellId: "shellID = sh_3f9a2c",
+          statusJobRunning: "running",
+          statusJobHeld: "running · held",
+          statusJobCompleted: "completed",
+          jobRowWaiting: "Not settled yet",
+          jobRowSettled: "Notice consumed / row deleted",
+          shellOutput: "Output file: <data>/shell/<projectID>/sh_3f9a2c….out (streaming)",
+          shellCommand: "Command: npm test -- --runInBand",
+          rail: ["Spawn subagent", "Start background shell", "First report: running", "Shell completes", "Child wraps up", "Final report: completed"],
+          steps: [
+            {
+              title: "Parent session calls subagent",
+              body: "The tool returns a sessionID immediately; the child session starts with fresh context and inherits only Location / permissions / metadata. SubagentJob is written to the job table keyed by childSessionID and starts running.",
+            },
+            {
+              title: "Child session starts a background shell",
+              body: "The child's shell tool starts a non-interactive command with background: true: it returns a shellID and output file path, and writes a shell Job whose notification_id points at the completion notice. The child's Step can continue.",
+            },
+            {
+              title: "First turn ends with work still outstanding",
+              body: "The subagent's turn ended, but the child still has an unfinished background shell. SubagentReport sees a non-empty SessionBackground.outstanding, sends a state=\"running\" synthetic report with a wait list, and the parent's doorbell rings while the SubagentJob stays held.",
+            },
+            {
+              title: "Background shell completes",
+              body: "When the shell exits, the shell Job settles as completed; a synthetic notice is admitted to the child with wake: true and rings the child's doorbell inside the commit transaction. The parent is not disturbed at this point.",
+            },
+            {
+              title: "Child wakes up and wraps up",
+              body: "On its next Step the child reads the shell completion notice and its result, then continues with its own context, tools and instructions. The parent only has the earlier running report.",
+            },
+            {
+              title: "Final report: completed",
+              body: "The child becomes idle again, finds no outstanding work, and sends the final state=\"completed\" synthetic report. The parent wakes and consumes the notice; the SubagentJob settles, and the job row is deleted once the notification is acknowledged.",
+            },
+          ],
+          stepOf: (i, n) => `Step ${i} / ${n}`,
+          prev: "Previous",
+          next: "Next",
+          reset: "Back to start",
+          sourceNote: "shell.ts · session/subagent-completion.ts · session/execution/subagent-report.ts · job.ts",
+        },
+        jobflow: {
+          kicker: "Job lifecycle microscope",
+          note: "Teaching simulation; no real commands run. Watch a background: true shell command go from jobs.start() to a notification or wait result, and which state the job table restores after a server restart.",
+          parentTag: "Parent session",
+          jobTableTag: "job table / background work",
+          flowLabel: "Job state flow",
+          jobId: "sh_7c4e91a2b3d4",
+          notificationId: "msg_9f2a01",
+          sessionId: "ses_parent",
+          shellId: "sh_7c4e91a2b3d4",
+          command: "npm run build -- --watch",
+          flowNodes: ["start()", "job table", "run", "settle", "notice / wait", "parent"],
+          phaseLabels: {
+            idle: "Waiting to start",
+            running: "Running in background",
+            notified: "Notice admitted; waiting for parent to consume",
+            done: "Woken and consumed",
+            waitDelivered: "Result taken by wait",
+          },
+          parentStatus: {
+            idle: "Idle: no background task started yet",
+            running: "The tool immediately returns a background notice; the current Step can finish or do other work",
+            notified: "Synthetic message received (wake: true), doorbell rings → next Step reads the command result",
+            done: "Notice consumed: completeBackground() deletes the notification row and the job is settled",
+            waitDelivered: "wait() receives the result directly and returns it inline; no synthetic notice and no doorbell",
+          },
+          doorbellQuiet: "doorbell: quiet",
+          doorbellRing: "doorbell: ring",
+          inboxLabel: "Inbox synthetic",
+          inboxEmpty: "(empty)",
+          syntheticLabel: "synthetic · source=shell",
+          syntheticBody: "Command npm run build -- --watch completed (exit 0); the result text is admitted with the notice.",
+          waitArmed: "wait() registered: the caller takes the result and notification is skipped",
+          waitDeliveredChip: "wait() took the result",
+          waitNone: "wait() not registered",
+          inlineResult: "Inline result: exit 0 · build finished in 4.2s",
+          jobEmpty: "The job table is empty: no background work waiting to settle.",
+          jobFields: {
+            notification: "notification_id (primary key)",
+            id: "id / shellID",
+            kind: "kind",
+            status: "status",
+            recovery: "recovery (JSON)",
+            durable: "persistence",
+          },
+          jobRecovery: '{"kind":"shell","sessionID":"ses_parent","shellID":"sh_7c4e91a2b3d4","command":"npm run build -- --watch"}',
+          jobDurable: "When backgrounded, the row is persisted before the run is forked",
+          jobRowWaiting: "Running; durable row retained",
+          jobRowCompleted: "Settled; notification not yet acknowledged",
+          jobRowRemoved: "After acknowledgement, the job row is deleted",
+          jobRowWait: "Result taken by wait; notification row cleaned up",
+          restartedTag: "Restarted · reattached / rehydrate",
+          restartNote: "Restart recovery: in-memory Agents / Deferreds are gone, while the running row in the job table survives. Daemon-backed shell commands are reattached to a Job by the new server (daemon handoff); a subagent Job is rehydrated as held under its original notificationID.",
+          buttons: {
+            start: "Start background command (background: true)",
+            complete: "Let the command finish",
+            ack: "Parent consumes the notice",
+            armWait: "Parent calls wait()",
+            waitArmed: "wait() registered",
+            restart: "Simulate server restart",
+            reset: "Reset",
+          },
+          logs: {
+            init: "No background task started yet.",
+            start: "jobs.start(): persist the job row (notification_id = msg_9f2a01) first, then fork the run; the shell tool returns shellID and output path immediately and tells the model not to poll.",
+            wait: "The parent calls jobs.wait({ id }) and registers as a result collector; when the command finishes the result is returned inline and the notice is skipped.",
+            restart: "Simulated server restart: the in-memory registry is cleared; the new server reads the job table, rehydrates / reattaches, and the task keeps running under the same notificationID.",
+            completeNotify: "Command finished: job settles as completed; notify() writes a synthetic message under notificationID with wake: true, ringing the parent doorbell in the same commit transaction.",
+            completeWait: "Command finished: wait() claims and returns the result (delivered = true); no synthetic notice is sent, the entry is removed, and the job row is cleaned up on acknowledgement.",
+            ack: "On its next Step the woken parent reads the synthetic message; completeBackground(notificationID) deletes the job row and releases held work.",
+            reset: "Demo reset.",
+          },
+          sourceNote: "job.ts · session/execution/subagent-report.ts · tool/plugin/shell.ts (notify / startJob) · session/background.ts",
+        },
+        shelllab: {
+          kicker: "Shell execution lab",
+          note: "Teaching simulation; no real commands run: walk from command parsing to permission evaluation, non-interactive execution, truncation to disk, or timeout-to-background.",
+          presetsLabel: "Pick a command",
+          stages: ["Parse", "Permission", "Execute", "Output"],
+          presets: {
+            git: {
+              title: "Read-only check",
+              summary: "Two subcommands each produce a shell request: one hits a saved rule, the other asks by default for you to decide.",
+            },
+            build: {
+              title: "Multiple subcommands + approvals",
+              summary: "rm -rf dist and npm run build are evaluated separately; each asks, and save prefixes are written only on always.",
+            },
+            server: {
+              title: "Long command to background",
+              summary: "Foreground waits 2 minutes by default, then jobs.background() moves it to the background; background: true returns immediately.",
+            },
+            external: {
+              title: "Directory outside project",
+              summary: "Arguments resolve to a directory outside the project: external_directory is requested first, then shell.",
+            },
+            opaque: {
+              title: "Unparseable command",
+              summary: "Command substitution cannot be verified statically: with no deny rule, requests are external_directory: * plus the raw command, never saveable.",
+            },
+            verbose: {
+              title: "Large output",
+              summary: "The preview keeps roughly the head and tail halves within tool_output limits, cuts the middle, and points to the full output file.",
+            },
+          },
+          commandLabel: "Command",
+          parsedTitle: "① Parse: subcommands and permission requests",
+          parsedLead: "ShellPermissions.requests() splits the command into subcommands and directory requests; parse failure takes the opaque branch.",
+          requestsTitle: "Generated requests",
+          requestAction: "action",
+          requestResource: "resource",
+          requestEffect: "effect",
+          requestSave: "save",
+          saveNone: "not saveable",
+          resolvedAuto: "Allowed by rule",
+          resolvedOnce: "Allowed once",
+          resolvedAlways: "Allowed always",
+          resolvedReject: "Rejected",
+          permissionTitle: "② Permission evaluation: Permission.assert per request",
+          permissionLead: "Requests are handled in order; allow passes, ask suspends for your decision, reject stops the tool call immediately.",
+          currentAsk: "Current pending request",
+          alreadyResolved: "Handled",
+          once: "Allow once",
+          always: "Allow always",
+          reject: "Reject",
+          alwaysUnavailable: "This request has no saveable pattern (save = undefined), so it cannot be allowed always.",
+          permissionRejectedTitle: "Permission denied",
+          permissionRejectedBody: "A denial error is returned and the command never starts; the model sees the rejection on the next Step.",
+          checkPermission: "Check permissions →",
+          reset: "Reset",
+          executeTitle: "③ Execute: non-interactive pipe subprocess",
+          executeLead: "After permissions pass the command starts; the shell tool is not a PTY, and stdout/stderr are merged into a capture file.",
+          executeBtn: "Run command",
+          modeLabel: "Long-command mode",
+          modeForeground: "Foreground wait (moves to background after 2 min)",
+          modeBackground: "background: true (returns immediately)",
+          shellLabel: "Shell selection",
+          shellValue: "compatible shell (fish / nu filtered in compat mode)",
+          cwdLabel: "Working directory",
+          cwdValue: "/work/app (inside the project)",
+          envTitle: "Non-interactive environment (NON_INTERACTIVE_ENV)",
+          envValue: "TERM=dumb · NO_COLOR=1 · PAGER=cat · GIT_TERMINAL_PROMPT=0 · …",
+          envNote: "Prevents pagers, interactive prompts, ANSI colours and progress bars from hanging or polluting captured output.",
+          outputTitle: "④ Output: capture, truncation, or backgrounding",
+          outputLead: "Exit code and captured output return to the tool call; oversized output keeps the head and tail, while the full content stays in the output file.",
+          exitLabel: "exit code",
+          outputPreview: "Preview the model sees",
+          fullOutputLabel: "Full output file",
+          retentionLabel: "Retention",
+          retentionValue: "7 days (shell output capture)",
+          truncatedNote: "Preview exceeds 2,000 lines / 50 KiB: about half the head and half the tail are kept with a cut note in the middle; the full output is in sh_*.out.",
+          cutNote: (lines, totalLines, size) => `[lines ${lines} of ${totalLines} cut (${size}); full output saved to sh_5d1c0a9e7b22.out]`,
+          backgroundTitle: "Moved to a background job",
+          backgroundBodyFg: "Foreground wait hit the default 120-second timeout: the tool calls jobs.background() and moves the task to the background so the current Step no longer blocks.",
+          backgroundBodyBg: "background: true: the tool returns shellID and the output file path immediately, and the current Step can continue.",
+          backgroundJob: "Job id = shellID = sh_3f9a2c7d1e04",
+          backgroundNotice: "When the command finishes, a synthetic notice is admitted with wake: true and rings the parent doorbell; continue in the jobflow lab.",
+          backgroundOutput: "Output still streaming to: <data>/shell/<projectID>/sh_3f9a2c7d1e04.out",
+          viewJobflow: "Continue in Job lifecycle →",
+          sideTitle: "Execution plane constants",
+          sideRules: "Newly saved rules this session",
+          noSavedRules: "No newly saved rules yet",
+          sideFile: "Output capture file",
+          sideFileValue: "<data>/shell/<projectID>/sh_<id>.out (0600)",
+          sideRetention: "Memory keeps the 25 most recent exited processes (EXITED_LIMIT); files are cleaned after 7 days. Persistent terminals are a different channel.",
+          reasons: {
+            savedRule: "Hit a saved rule (e.g. shell git status* → allow)",
+            defaultAsk: "No matching rule; ask by default",
+            external: "Path lies outside the project; external directory is checked first",
+            opaqueExternal: "Cannot analyze which directories the command may reach; ask for all external directories",
+            opaqueShell: "The raw command is requested as-is; save = undefined",
+          },
+          outputs: {
+            git: [" M packages/core/src/shell.ts", "?? notes.md", " 1 file changed, 4 insertions(+)"],
+            build: ["removed dist/", "> build", "> vite build", "✓ 42 modules transformed", "dist/index.html  1.2 kB"],
+            external: ['{ "owner": "platform", "timeout": 30 }'],
+            opaque: ["(teaching simulation runs no command; real output depends on .env)"],
+            verboseHead: ["src/a.ts:12: ERROR missing semicolon", "src/a.ts:41: ERROR unexpected token", "src/b.ts:8: ERROR cannot find name 'x'", "…"],
+            verboseTail: ["src/z.ts:302: ERROR type mismatch", "src/z.ts:319: ERROR unused variable", "src/z.ts:340: ERROR expected ';'"],
+          },
+          sourceNote: "tool/plugin/shell.ts · core/shell.ts · shell/{permissions,capture,result}.ts · tool-output.ts",
+        },
+        subagentlab: {
+          kicker: "Subagent orchestration bench",
+          note: "Teaching simulation; no real commands run: spawn a child session, start a background shell inside it, toggle subagent_join, continue the conversation and compact the parent.",
+          parentTag: "Parent session",
+          childTag: "Child session · subagent",
+          childId: "parentID = ses_parent · agent = explore",
+          parentContext: (n) => `context ~${n}`,
+          childContext: (n) => `context ~${n}`,
+          freshHistory: "Fresh history (does not inherit parent history)",
+          independent: "Independent tools / instructions / compaction",
+          childEmpty: "No subagent spawned yet",
+          parentHistory: "Main conversation history",
+          callChip: "subagent call → ses_child",
+          checkpointChip: "checkpoint + <subagents> list",
+          reportChip: (i, state) => `report #${i} · ${state}`,
+          followUpChip: "Follow-up: same sessionID",
+          parentTokensLabel: (n) => `~${n} tokens (illustrative)`,
+          status: {
+            none: "Not created",
+            running: "Running",
+            reported: "Reported",
+            held: "Idle but held",
+            waking: "Woken by shell completion notice",
+            reportedRunning: "Sent running report; waiting on background work",
+          },
+          subagentJob: "SubagentJob",
+          shellJob: "Child shell Job",
+          jobNone: "none",
+          jobRunning: "running",
+          jobHeld: "running · held",
+          jobCompleted: "completed",
+          shellNone: "Not started",
+          shellRunning: "running (npm test -- --runInBand)",
+          shellCompleted: "completed",
+          shellOutput: "sh_7c4e91a2.out · background output",
+          reportsTitle: "Synthetic messages received by the parent",
+          reportsEmpty: "No reports yet. After spawning a subagent, a synthetic report fires whenever the child goes idle.",
+          reportRunningTitle: 'report #1 · state="running"',
+          reportDoneTitle: (n) => `report #${n} · state="completed"`,
+          reportBodyRunning: "Located the failing test file and waiting for the test command output.\nBackground work still running:\n- shell (sh_7c4e91a2): npm test -- --runInBand",
+          reportBodyDone: "Test failures are two boundary cases in tokenizer.test.ts; fix suggestions are included.",
+          reportNote: "Contains only the result text and still-running background items — no child history, tool calls or reasoning.",
+          parentCompactionTitle: "<subagents> block (compaction_jobs on)",
+          compactionNone: "Parent not compacted yet; there is no <subagents> block.",
+          compactionLine: (status) => `- ses_child (explore, ${status}): inspect repo`,
+          compactionNote: "All running direct children are listed, plus up to 10 recently idle ones, capped at 20 total.",
+          jobShelfTitle: "Background work held by the child",
+          buttons: {
+            spawn: "Spawn subagent",
+            childShell: "Child starts a background shell",
+            finishTurn: "Child ends this turn",
+            completeShell: "Complete the child's shell",
+            finalize: "Child reads result and sends final report",
+            followup: "Follow up with same sessionID",
+            compact: "Compact parent session",
+            joinOn: "subagent_join: on",
+            joinOff: "subagent_join: off",
+            reset: "Reset",
+          },
+          logs: {
+            init: "No subagent yet. Click “Spawn subagent” and notice the parent and child each maintain their own context.",
+            spawn: "Parent calls subagent: receives a sessionID immediately. The child inherits Location / permissions / metadata, but its history starts from zero.",
+            childShell: "Child calls shell({ background: true }): returns a shellID and starts a shell Job; the child can keep going in its Step.",
+            reportRunning: "Child's turn ended with an outstanding shell Job: sends a state=\"running\" synthetic report with a wait list, the parent wakes, and the SubagentJob stays held.",
+            joinHeld: "subagent_join is on: the child still has background work, so it holds the report. SubagentJob stays held until blockers clear.",
+            reportDone: (covered) => `Child is truly idle: sends the final state="completed" synthetic report (covering ${covered} turns), and the parent wakes.`,
+            completeShell: "Child's shell Job completes: a synthetic notice is admitted with wake: true and rings the child doorbell; the child wakes while the parent stays undisturbed.",
+            finalizeJoin: "Child reads the shell result and wraps up; with subagent_join on it sends only this final report (no wait list).",
+            finalize: "Child reads the shell result and wraps up; with no blockers left it sends the final state=\"completed\" report.",
+            followup: "Parent follows up with the same sessionID: the child starts another round (history continues, context stays isolated); the parent only pays one call overhead.",
+            compactOn: (running) => `Parent compaction lands: history rewrites to a checkpoint; the <subagents> block keeps the child ID and state (currently ${running ? "running" : "idle"}), so follow-ups still work.`,
+            compactOff: "Parent compaction lands: no subagent yet, so the checkpoint has no <subagents> block.",
+            joinToggle: (on) => on
+              ? "subagent_join enabled: the subagent waits for its own non-durable background work before reporting, and reports no longer carry state=\"running\" or a wait list."
+              : "subagent_join disabled: the subagent reports as soon as it is idle; if background work remains the report carries state=\"running\" and a wait list, followed by another report when truly idle.",
+            reset: "Bench reset.",
+          },
+          sourceNote: "tool/plugin/subagent.ts · session/subagent-job.ts · session/execution/subagent-report.ts · session/subagent-completion.ts · session/background.ts · session/compaction-subagents.ts",
+        },
       },
       cheatsheet: {
         empty: "No matching cheat topics. Try another keyword.",
@@ -1085,6 +1778,7 @@
     const anchor = route.anchor ? "/" + route.anchor : ""
     if (route.view === "split") return ROUTE_SPLIT
     if (route.view === "demo") return "#/demo" + anchor
+    if (route.view === "lab") return "#/lab" + anchor
     if (route.view === "cheatsheet") return "#/cheatsheet" + anchor
     if (route.view === "module") return "#/m/" + route.moduleId + anchor
     return "#/hub" + anchor
@@ -1104,6 +1798,7 @@
       if (parts[0] === "split") return { view: "split", moduleId: "", anchor: "" }
       if (parts[0] === "hub") return { view: "hub", moduleId: "", anchor: parts.slice(1).join("/") || "" }
       if (parts[0] === "demo") return { view: "demo", moduleId: "", anchor: parts.slice(1).join("/") || "" }
+      if (parts[0] === "lab") return { view: "lab", moduleId: "", anchor: parts.slice(1).join("/") || "" }
       if (parts[0] === "cheatsheet")
         return { view: "cheatsheet", moduleId: "", anchor: parts.slice(1).join("/") || "" }
       if (parts[0] === "m" && parts[1])
@@ -1446,7 +2141,9 @@
           ? "cheatsheet"
           : pageKind === "demo" || pageKind === "split"
             ? "demo"
-            : "modules"
+            : pageKind === "lab"
+              ? "lab"
+              : "modules"
     for (const link of topnavLinks) {
       const active = link.dataset.nav === navKey
       link.classList.toggle("active", active)
@@ -1455,16 +2152,18 @@
     }
     if (searchInput) {
       const searchText = I18N[lang].search
-      searchInput.disabled = pageKind === "split"
+      searchInput.disabled = pageKind === "split" || pageKind === "lab"
       searchInput.placeholder =
         pageKind === "split"
           ? searchText.split
-          : pageKind === "hub"
-            ? searchText.hub
-            : pageKind === "cheatsheet"
-              ? searchText.cheatsheet
-              : searchText.module
-      if (pageKind === "split") searchInput.blur()
+          : pageKind === "lab"
+            ? searchText.lab
+            : pageKind === "hub"
+              ? searchText.hub
+              : pageKind === "cheatsheet"
+                ? searchText.cheatsheet
+                : searchText.module
+      if (pageKind === "split" || pageKind === "lab") searchInput.blur()
     }
     if (splitBar) splitBar.setAttribute("aria-hidden", pageKind === "split" ? "false" : "true")
   }
@@ -2819,6 +3518,755 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
+  //  Widget: runtimeflow (the linked parent → subagent → shell scenario)
+  // ════════════════════════════════════════════════════════════════════════
+  const initRuntimeFlow = () => {
+    const container = $('[data-widget="runtimeflow"]')
+    if (!container) return
+    const T = I18N[lang].lab.runtimeflow
+    let step = 0
+    const total = T.steps.length
+    const render = () => {
+      const s = step
+      const parentActive = [true, false, true, false, false, true][s]
+      const childActive = [false, true, true, true, true, true][s]
+      const jobsActive = [true, true, true, true, false, false][s]
+      const ring = s === 2 || s === 5
+      const parentTokens = [72000, 72900, 73600, 73600, 73600, 74300][s]
+      const childTokens = [3000, 3000, 18000, 18000, 18000, 27000][s]
+      const childStatus = [T.statusRunning, T.statusRunning, T.statusIdleHeld, T.statusWaking, T.statusRunning, T.statusDone][s]
+      const parentChips = [`<span class="hist-item turn">${esc(T.parentHistory || "")}</span>`]
+      const parentInbox = []
+      if (s >= 2) parentInbox.push(`<div class="rf-msg${s === 2 ? " active" : " consumed"}">${esc(T.report1)}</div>`)
+      if (s === 2) parentInbox.push(`<div class="rf-msg-line">${esc(T.reportWait)}</div>`)
+      if (s === 5) {
+        parentInbox[0] = `<div class="rf-msg consumed">${esc(T.report1)}</div>`
+        parentInbox.push(`<div class="rf-msg active">${esc(T.report2)}</div>`)
+      }
+      const childChips = [`<span class="hist-item checkpoint">${esc(T.childId)}</span>`, `<span class="hist-item turn">${esc(T.childFresh)}</span>`]
+      if (s >= 4) childChips.push(`<span class="hist-item">${esc(T.childShellDone)}</span>`)
+      const childInbox = []
+      if (s === 3) childInbox.push(`<div class="rf-msg active">${esc(T.childShellNotice)}</div>`)
+      if (s === 4) {
+        childInbox.push(`<div class="rf-msg consumed">${esc(T.childShellNotice)}</div>`)
+        childInbox.push(`<div class="rf-msg active">${esc(T.childShellDone)}</div>`)
+      }
+      const subagentStatus = s < 5 ? (s === 2 ? T.statusJobHeld : T.statusJobRunning) : T.statusJobCompleted
+      const subagentClass = s < 5 ? (s === 2 ? "held" : "running") : "completed"
+      const shellExists = s >= 1
+      const shellStatus = s <= 2 ? T.statusJobRunning : T.statusJobCompleted
+      const shellClass = s <= 2 ? "running" : "completed"
+      const parentStatus = T.parentStatus[s]
+      const parentJobSettled = s >= 5 ? T.jobRowSettled : T.jobRowWaiting
+
+      container.innerHTML =
+        `<div class="rf-head">` +
+        `<div><div class="rf-kicker">${esc(T.kicker)}</div><p class="rf-note">${esc(T.note)}</p></div>` +
+        `<span class="rf-badge ${ring ? "ring" : ""}">${esc(ring ? T.doorbellRing : T.doorbellQuiet)}</span>` +
+        `</div>` +
+        `<div class="rf-map">` +
+        `<div class="rf-lane parent${parentActive ? " active" : ""}">` +
+        `<div class="rf-lane-head"><span class="sub-tag parent">${esc(T.parentTag)}</span><span class="rf-tokens">${esc(T.parentContext(fmt(parentTokens)))}</span></div>` +
+        `<div class="rf-status">${esc(parentStatus)}</div>` +
+        `<div class="rf-chips">${parentChips.join("")}<span class="hist-item">${esc(s >= 0 ? T.parentCall : "")}</span></div>` +
+        `<div class="rf-inbox"><span class="rf-inbox-label">${esc(T.inboxLabel)}</span>${parentInbox.length ? parentInbox.join("") : `<span class="rf-empty">${esc(T.emptyInbox)}</span>`}</div>` +
+        `</div>` +
+        `<div class="rf-lane child${childActive ? " active" : ""}">` +
+        `<div class="rf-lane-head"><span class="sub-tag child">${esc(T.childTag)}</span><span class="rf-tokens">${esc(T.childContext(fmt(childTokens)))}</span></div>` +
+        `<div class="rf-status"><span class="rf-pill ${s === 2 ? "held" : s === 5 ? "completed" : "running"}">${esc(childStatus)}</span></div>` +
+        `<div class="rf-chips">${childChips.join("")}</div>` +
+        `<div class="rf-inbox"><span class="rf-inbox-label">${esc(T.inboxLabel)}</span>${childInbox.length ? childInbox.join("") : `<span class="rf-empty">${esc(T.emptyInbox)}</span>`}</div>` +
+        `</div>` +
+        `<div class="rf-lane jobs${jobsActive ? " active" : ""}">` +
+        `<div class="rf-lane-head"><span class="rf-jobtag">${esc(T.jobsTag)}</span><span class="rf-tokens">${esc(T.jobTableShort)}</span></div>` +
+        `<div class="rf-job">` +
+        `<div class="rf-job-row"><span class="rf-job-name">${esc(T.jobsSubagentLabel)}</span><span class="rf-pill ${subagentClass}">${esc(subagentStatus)}</span></div>` +
+        `<div class="rf-job-meta">${esc(T.jobSubagentId)} · ${esc(parentJobSettled)}</div>` +
+        `</div>` +
+        (shellExists
+          ? `<div class="rf-job">` +
+            `<div class="rf-job-row"><span class="rf-job-name">${esc(T.jobsShellLabel)}</span><span class="rf-pill ${shellClass}">${esc(shellStatus)}</span></div>` +
+            `<div class="rf-job-meta">${esc(T.jobShellId)} · ${esc(shellClass === "running" ? T.jobRowWaiting : T.jobRowSettled)}</div>` +
+            `<div class="rf-job-meta">${esc(T.shellCommand)}</div>` +
+            `<div class="rf-job-file">${esc(T.shellOutput)}</div>` +
+            `</div>`
+          : `<div class="rf-job empty">${esc(T.jobRowWaiting)}</div>`) +
+        `</div>` +
+        `</div>` +
+        `<div class="rf-rail" role="tablist" aria-label="${esc(T.kicker)}">` +
+        T.rail
+          .map(
+            (label, index) =>
+              `<button class="rf-step${index === step ? " active" : ""}" type="button" role="tab" aria-selected="${index === step}" data-rf-step="${index}">` +
+              `<span class="rf-step-num">${index + 1}</span><span class="rf-step-label">${esc(label)}</span></button>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="rf-detail">` +
+        `<div class="pd-kicker">${esc(T.stepOf(step + 1, total))}</div>` +
+        `<h3 class="pd-title">${esc(T.steps[step].title)}</h3>` +
+        `<p class="pd-one">${esc(T.steps[step].body)}</p>` +
+        `<div class="pd-source">${esc(T.sourceNote)}</div>` +
+        `</div>` +
+        `<div class="sim-controls rf-controls">` +
+        `<button class="btn btn-small" type="button" data-rf-nav="prev"${step === 0 ? " disabled" : ""}>${esc(T.prev)}</button>` +
+        `<button class="btn btn-primary btn-small" type="button" data-rf-nav="next"${step === total - 1 ? " disabled" : ""}>${esc(T.next)}</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-rf-nav="reset">${esc(T.reset)}</button>` +
+        `</div>` +
+        continueHtml("runtimeflow.scenario")
+
+      for (const button of $$("[data-rf-step]", container)) {
+        button.addEventListener("click", () => {
+          step = Number(button.dataset.rfStep)
+          render()
+        })
+      }
+      for (const button of $$("[data-rf-nav]", container)) {
+        button.addEventListener("click", () => {
+          const nav = button.dataset.rfNav
+          if (nav === "prev") step = Math.max(0, step - 1)
+          else if (nav === "next") step = Math.min(total - 1, step + 1)
+          else step = 0
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: jobflow (background job lifecycle, notification/wait, restart)
+  // ════════════════════════════════════════════════════════════════════════
+  const initJobFlow = () => {
+    const container = $('[data-widget="jobflow"]')
+    if (!container) return
+    const T = I18N[lang].lab.jobflow
+    const makeInitial = () => ({
+      phase: "idle",
+      waitArmed: false,
+      restarted: false,
+      logs: [{ kind: "info", text: T.logs.init }],
+    })
+    let state = makeInitial()
+    const pushLog = (text, kind = "info") => {
+      state.logs.push({ kind, text })
+      if (state.logs.length > 20) state.logs = state.logs.slice(-20)
+    }
+    const nodeStates = () => {
+      if (state.phase === "idle") return ["pending", "pending", "pending", "pending", "pending", "pending"]
+      if (state.phase === "running") return ["done", "done", "active", "pending", "pending", "pending"]
+      if (state.phase === "notified") return ["done", "done", "done", "done", "active", "pending"]
+      return ["done", "done", "done", "done", "done", "done"]
+    }
+    const render = () => {
+      const phase = state.phase
+      const running = phase === "running"
+      const notified = phase === "notified"
+      const done = phase === "done"
+      const waitDelivered = phase === "waitDelivered"
+      const showRow = running || notified
+      const rowStatus = running ? "running" : "completed"
+      const rowNote = running ? T.jobRowWaiting : T.jobRowCompleted
+      const parentInbox = notified
+        ? `<div class="rf-msg active"><div class="rf-msg-title">${esc(T.syntheticLabel)}</div><div>${esc(T.syntheticBody)}</div></div>`
+        : `<span class="rf-empty">${esc(T.inboxEmpty)}</span>`
+      const nodes = nodeStates()
+        .map(
+          (cls, i) =>
+            `<span class="jf-node ${cls}"><span class="jf-node-num">${i + 1}</span><span>${esc(T.flowNodes[i])}</span></span>`,
+        )
+        .join("")
+
+      const actionButton =
+        phase === "idle"
+          ? `<button class="btn btn-primary btn-small" type="button" data-jf="start">${esc(T.buttons.start)}</button>`
+          : phase === "running"
+            ? `<button class="btn btn-primary btn-small" type="button" data-jf="complete">${esc(T.buttons.complete)}</button>`
+            : phase === "notified"
+              ? `<button class="btn btn-primary btn-small" type="button" data-jf="ack">${esc(T.buttons.ack)}</button>`
+              : `<button class="btn btn-primary btn-small" type="button" disabled>${esc(T.phaseLabels[phase])}</button>`
+
+      container.innerHTML =
+        `<div class="rf-head">` +
+        `<div><div class="rf-kicker">${esc(T.kicker)}</div><p class="rf-note">${esc(T.note)}</p></div>` +
+        `<span class="sim-chip ${running ? "held" : notified ? "cold" : done || waitDelivered ? "hot" : ""}">${esc(T.phaseLabels[phase])}</span>` +
+        `</div>` +
+        `<div class="jf-flow" aria-label="${esc(T.flowLabel)}">${nodes}</div>` +
+        `<div class="sim-controls">` +
+        actionButton +
+        `<button class="btn btn-small" type="button" data-jf="wait"${running && !state.waitArmed ? "" : " disabled"}>${esc(
+          state.waitArmed ? T.buttons.waitArmed : T.buttons.armWait,
+        )}</button>` +
+        `<button class="btn btn-small" type="button" data-jf="restart"${running ? "" : " disabled"}>${esc(T.buttons.restart)}</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-jf="reset">${esc(T.buttons.reset)}</button>` +
+        `</div>` +
+        `<div class="jf-grid">` +
+        `<div class="jf-card parent${parentInbox.includes("active") ? " active" : ""}">` +
+        `<div class="rf-lane-head"><span class="sub-tag parent">${esc(T.parentTag)}</span>` +
+        `<span class="rf-badge ${notified ? "ring" : ""}">${esc(notified ? T.doorbellRing : T.doorbellQuiet)}</span></div>` +
+        `<div class="jf-status">${esc(T.parentStatus[phase])}</div>` +
+        `<div class="rf-chips">${state.waitArmed && running ? `<span class="sim-chip held">${esc(T.waitArmed)}</span>` : waitDelivered ? `<span class="sim-chip hot">${esc(T.waitDeliveredChip)}</span>` : `<span class="sim-chip">${esc(T.waitNone)}</span>`}</div>` +
+        (waitDelivered ? `<div class="jf-inline">${esc(T.inlineResult)}</div>` : "") +
+        `<div class="rf-inbox"><span class="rf-inbox-label">${esc(T.inboxLabel)}</span>${parentInbox}</div>` +
+        `</div>` +
+        `<div class="jf-card job${showRow ? " active" : ""}">` +
+        `<div class="rf-lane-head"><span class="rf-jobtag">${esc(T.jobTableTag)}</span>${state.restarted ? `<span class="rf-pill held">${esc(T.restartedTag)}</span>` : ""}</div>` +
+        (showRow
+          ? `<div class="jf-fields">` +
+            `<div class="jf-field"><span>${esc(T.jobFields.notification)}</span><code>${esc(T.notificationId)}</code></div>` +
+            `<div class="jf-field"><span>${esc(T.jobFields.id)}</span><code>${esc(T.jobId)}</code></div>` +
+            `<div class="jf-field"><span>${esc(T.jobFields.kind)}</span><code>shell</code></div>` +
+            `<div class="jf-field"><span>${esc(T.jobFields.status)}</span><span class="rf-pill ${running ? "running" : "completed"}">${esc(rowStatus)}</span></div>` +
+            `<div class="jf-field wide"><span>${esc(T.jobFields.recovery)}</span><code>${esc(T.jobRecovery)}</code></div>` +
+            `<div class="jf-field wide"><span>${esc(T.jobFields.durable)}</span><span>${esc(rowNote)}</span></div>` +
+            `</div>`
+          : `<div class="jf-empty">${esc(done ? T.jobRowRemoved : waitDelivered ? T.jobRowWait : T.jobEmpty)}</div>`) +
+        `</div>` +
+        `</div>` +
+        (state.restarted ? `<div class="jf-restart-note"><strong>${esc(T.restartedTag)}</strong><span>${esc(T.restartNote)}</span></div>` : "") +
+        `<div class="sim-log" aria-live="polite">${state.logs
+          .map(
+            (item, index) =>
+              `<div class="log-line ${item.kind}"><span class="log-idx">${String(index + 1).padStart(2, "0")}</span><span class="log-text">${esc(
+                item.text,
+              )}</span></div>`,
+          )
+          .join("")}</div>` +
+        continueHtml("jobflow.lifecycle")
+
+      for (const button of $$("[data-jf]", container)) {
+        button.addEventListener("click", () => {
+          const act = button.dataset.jf
+          if (act === "start" && state.phase === "idle") {
+            state.phase = "running"
+            pushLog(T.logs.start, "good")
+          } else if (act === "wait" && state.phase === "running" && !state.waitArmed) {
+            state.waitArmed = true
+            pushLog(T.logs.wait, "warn")
+          } else if (act === "restart" && state.phase === "running") {
+            state.restarted = true
+            pushLog(T.logs.restart, "warn")
+          } else if (act === "complete" && state.phase === "running") {
+            if (state.waitArmed) {
+              state.phase = "waitDelivered"
+              pushLog(T.logs.completeWait, "good")
+            } else {
+              state.phase = "notified"
+              pushLog(T.logs.completeNotify, "good")
+            }
+          } else if (act === "ack" && state.phase === "notified") {
+            state.phase = "done"
+            pushLog(T.logs.ack, "good")
+          } else if (act === "reset") {
+            state = makeInitial()
+            state.logs = [{ kind: "info", text: T.logs.reset }]
+          }
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: shelllab (parse → permissions → non-interactive run → output)
+  // ════════════════════════════════════════════════════════════════════════
+  const initShellLab = () => {
+    const container = $('[data-widget="shelllab"]')
+    if (!container) return
+    const T = I18N[lang].lab.shelllab
+    const PRESETS = [
+      {
+        id: "git",
+        command: "git status --short && git diff --stat",
+        output: "git",
+        requests: [
+          { action: "shell", resource: "git status --short", effect: "allow", reason: "savedRule", save: "git status*" },
+          { action: "shell", resource: "git diff --stat", effect: "ask", reason: "defaultAsk", save: "git diff*" },
+        ],
+      },
+      {
+        id: "build",
+        command: "rm -rf dist && npm run build",
+        output: "build",
+        requests: [
+          { action: "shell", resource: "rm -rf dist", effect: "ask", reason: "defaultAsk", save: "rm -rf dist*" },
+          { action: "shell", resource: "npm run build", effect: "ask", reason: "defaultAsk", save: "npm run build*" },
+        ],
+      },
+      {
+        id: "server",
+        command: "npm run dev -- --host 127.0.0.1",
+        output: "server",
+        requests: [
+          { action: "shell", resource: "npm run dev -- --host 127.0.0.1", effect: "allow", reason: "savedRule", save: "npm run dev*" },
+        ],
+      },
+      {
+        id: "external",
+        command: "cat ../../shared/config.json",
+        output: "external",
+        requests: [
+          { action: "external_directory", resource: "/work/shared", effect: "ask", reason: "external", save: "/work/shared/*" },
+          { action: "shell", resource: "cat ../../shared/config.json", effect: "ask", reason: "defaultAsk", save: "cat ../../shared/config.json" },
+        ],
+      },
+      {
+        id: "opaque",
+        command: "echo $(cat .env)",
+        output: "opaque",
+        opaque: true,
+        requests: [
+          { action: "external_directory", resource: "*", effect: "ask", reason: "opaqueExternal" },
+          { action: "shell", resource: "echo $(cat .env)", effect: "ask", reason: "opaqueShell" },
+        ],
+      },
+      {
+        id: "verbose",
+        command: 'grep -R -n "ERROR" .',
+        output: "verbose",
+        requests: [
+          { action: "shell", resource: 'grep -R -n "ERROR" .', effect: "allow", reason: "savedRule", save: "grep *" },
+        ],
+      },
+    ]
+    const current = () => PRESETS.find((item) => item.id === state.presetId) ?? PRESETS[0]
+    const makeState = (presetId = "git") => {
+      const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0]
+      return {
+        presetId: preset.id,
+        stage: "parsed",
+        decisions: preset.requests.map(() => null),
+        askIndex: -1,
+        saved: [],
+        mode: "foreground",
+        logs: [],
+      }
+    }
+    let state = makeState()
+    const decisionLabel = (index, request) => {
+      const d = state.decisions[index]
+      if (d === "auto" || (request.effect === "allow" && state.stage !== "parsed")) return T.resolvedAuto
+      if (d === "once") return T.resolvedOnce
+      if (d === "always") return T.resolvedAlways
+      if (d === "reject") return T.resolvedReject
+      return ""
+    }
+    const advancePermission = (from = 0) => {
+      const preset = current()
+      let idx = from
+      while (idx < preset.requests.length) {
+        const request = preset.requests[idx]
+        if (request.effect === "allow" && state.decisions[idx] === null) {
+          state.decisions[idx] = "auto"
+          idx++
+          continue
+        }
+        if (state.decisions[idx] !== null) {
+          idx++
+          continue
+        }
+        state.stage = "permission"
+        state.askIndex = idx
+        return
+      }
+      state.stage = "execute"
+      state.askIndex = -1
+    }
+    const renderRequest = (request, index, showResolved) => {
+      const currentAsk = state.stage === "permission" && state.askIndex === index
+      const resolved = showResolved ? decisionLabel(index, request) : ""
+      const cls = [`sl-req`, request.effect, currentAsk ? "current" : "", resolved ? "resolved" : ""].filter(Boolean).join(" ")
+      const reasonKey = T.reasons[request.reason] ?? request.reason ?? ""
+      const save = request.save ? request.save : T.saveNone
+      return (
+        `<div class="${cls}">` +
+        `<div class="sl-req-head"><span class="sl-req-idx">#${index + 1}</span>` +
+        `<span class="sl-pill ${request.effect}">${esc(request.effect)}</span>` +
+        (resolved ? `<span class="sl-resolved ${state.decisions[index] === "reject" ? "bad" : "good"}">${esc(resolved)}</span>` : "") +
+        `</div>` +
+        `<div class="sl-req-grid">` +
+        `<span class="sl-kv"><em>${esc(T.requestAction)}</em><code>${esc(request.action)}</code></span>` +
+        `<span class="sl-kv"><em>${esc(T.requestResource)}</em><code>${esc(request.resource)}</code></span>` +
+        `<span class="sl-kv"><em>${esc(T.requestEffect)}</em><code>${esc(request.effect)}</code></span>` +
+        `<span class="sl-kv"><em>${esc(T.requestSave)}</em><code>${esc(save)}</code></span>` +
+        `</div>` +
+        (reasonKey ? `<div class="sl-req-reason">${esc(reasonKey)}</div>` : "") +
+        `</div>`
+      )
+    }
+    const render = () => {
+      const preset = current()
+      const stageIdx = state.stage === "parsed" ? 0 : state.stage === "permission" || state.stage === "rejected" ? 1 : state.stage === "execute" ? 2 : 3
+      const stageCls = (i) => (state.stage === "rejected" && i === 1 ? "rejected" : i < stageIdx ? "done" : i === stageIdx ? "active" : "pending")
+      let panel = ""
+      if (state.stage === "parsed") {
+        panel =
+          `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.parsedTitle)}</h3><p class="pd-one">${esc(T.parsedLead)}</p></div>` +
+          `<div class="sl-req-list">${preset.requests.map((r, i) => renderRequest(r, i, false)).join("")}</div>` +
+          `<div class="sim-controls"><button class="btn btn-primary btn-small" type="button" data-sl="permission">${esc(T.checkPermission || "→")}</button></div>`
+      } else if (state.stage === "permission") {
+        const request = preset.requests[state.askIndex]
+        const saveable = Boolean(request.save)
+        panel =
+          `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.permissionTitle)}</h3><p class="pd-one">${esc(T.permissionLead)}</p></div>` +
+          `<div class="sl-ask">` +
+          `<div class="sl-ask-label">${esc(T.currentAsk)}</div>` +
+          renderRequest(request, state.askIndex, false) +
+          `</div>` +
+          `<div class="sim-controls">` +
+          `<button class="btn btn-primary btn-small" type="button" data-sl-decision="once">${esc(T.once)}</button>` +
+          (saveable ? `<button class="btn btn-small" type="button" data-sl-decision="always">${esc(T.always)}</button>` : "") +
+          `<button class="btn btn-small" type="button" data-sl-decision="reject">${esc(T.reject)}</button>` +
+          `</div>` +
+          (saveable ? "" : `<div class="sl-warn">${esc(T.alwaysUnavailable)}</div>`) +
+          (preset.requests.some((r, i) => state.decisions[i] !== null)
+            ? `<div class="sl-resolved-list"><div class="sl-subhead">${esc(T.alreadyResolved)}</div>${preset.requests
+                .map((r, i) => (state.decisions[i] !== null ? renderRequest(r, i, true) : ""))
+                .join("")}</div>`
+            : "")
+      } else if (state.stage === "rejected") {
+        panel =
+          `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.permissionRejectedTitle)}</h3><p class="pd-one">${esc(T.permissionRejectedBody)}</p></div>` +
+          `<div class="sl-req-list">${preset.requests.map((r, i) => renderRequest(r, i, true)).join("")}</div>` +
+          `<div class="sim-controls"><button class="btn btn-small" type="button" data-sl="reset">${esc(T.reset || "Reset")}</button></div>`
+      } else if (state.stage === "execute") {
+        const isServer = preset.output === "server"
+        panel =
+          `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.executeTitle)}</h3><p class="pd-one">${esc(T.executeLead)}</p></div>` +
+          `<div class="sl-exec-grid">` +
+          `<div class="sl-exec-row"><span>${esc(T.commandLabel)}</span><code>${esc(preset.command)}</code></div>` +
+          `<div class="sl-exec-row"><span>${esc(T.shellLabel)}</span><span>${esc(T.shellValue)}</span></div>` +
+          `<div class="sl-exec-row"><span>${esc(T.cwdLabel)}</span><span>${esc(T.cwdValue)}</span></div>` +
+          `</div>` +
+          (isServer
+            ? `<div class="sl-mode"><div class="sl-subhead">${esc(T.modeLabel)}</div><div class="sl-mode-btns">` +
+              `<button class="sl-mode-btn${state.mode === "foreground" ? " active" : ""}" type="button" data-sl-mode="foreground">${esc(T.modeForeground)}</button>` +
+              `<button class="sl-mode-btn${state.mode === "background" ? " active" : ""}" type="button" data-sl-mode="background">${esc(T.modeBackground)}</button>` +
+              `</div></div>`
+            : "") +
+          `<div class="sim-controls"><button class="btn btn-primary btn-small" type="button" data-sl="execute">${esc(T.executeBtn)}</button>` +
+          `<button class="btn btn-small btn-ghost" type="button" data-sl="reset">${esc(T.reset || "Reset")}</button></div>`
+      } else {
+        const isServer = preset.output === "server"
+        if (isServer) {
+          const fg = state.mode === "foreground"
+          panel =
+            `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.backgroundTitle)}</h3>` +
+            `<p class="pd-one">${esc(fg ? T.backgroundBodyFg : T.backgroundBodyBg)}</p></div>` +
+            `<div class="sl-result-box running">` +
+            `<div class="sl-result-line"><span class="rf-pill running">running</span><code>${esc(T.backgroundJob)}</code></div>` +
+            `<div class="sl-result-line">${esc(T.backgroundOutput)}</div>` +
+            `<div class="sl-result-line">${esc(T.backgroundNotice)}</div>` +
+            `<div class="sl-result-line">${esc(T.retentionLabel)}: ${esc(T.retentionValue)}</div>` +
+            `</div>` +
+            `<div class="sim-controls"><a class="btn btn-primary btn-small" href="#/lab/widget-jobflow">${esc(T.viewJobflow)}</a>` +
+            `<button class="btn btn-small btn-ghost" type="button" data-sl="reset">${esc(T.reset || "Reset")}</button></div>`
+        } else {
+          const verbose = preset.output === "verbose"
+          const lines = verbose ? T.outputs.verboseHead : T.outputs[preset.output] ?? []
+          const preview = verbose
+            ? lines.join("\n") + "\n\n" + T.cutNote("1001-2000", "2640", "68 KB") + "\n\n" + T.outputs.verboseTail.join("\n")
+            : lines.join("\n")
+          panel =
+            `<div class="sl-panel-head"><h3 class="pd-title">${esc(T.outputTitle)}</h3><p class="pd-one">${esc(T.outputLead)}</p></div>` +
+            `<div class="sl-result-meta"><span class="sl-pill allow">${esc(T.exitLabel)}: 0</span>` +
+            `<span class="sl-kv"><em>${esc(T.fullOutputLabel)}</em><code>&lt;data&gt;/shell/&lt;projectID&gt;/sh_${preset.output === "verbose" ? "5d1c0a9e7b22" : "3f9a2c7d1e04"}.out</code></span></div>` +
+            `<div class="sl-preview-label">${esc(T.outputPreview)}</div>` +
+            `<pre class="sl-preview">${esc(preview)}</pre>` +
+            (verbose ? `<div class="sl-warn">${esc(T.truncatedNote)}</div>` : "") +
+            `<div class="sl-result-line muted">${esc(T.retentionLabel)}: ${esc(T.retentionValue)}</div>` +
+            `<div class="sim-controls"><button class="btn btn-small btn-ghost" type="button" data-sl="reset">${esc(T.reset || "Reset")}</button></div>`
+        }
+      }
+
+      const savedRules = state.saved.length
+        ? state.saved.map((rule) => `<code class="sl-saved-rule">${esc(rule)} → allow</code>`).join("")
+        : `<span class="sl-muted">${esc(T.noSavedRules)}</span>`
+      container.innerHTML =
+        `<div class="rf-head">` +
+        `<div><div class="rf-kicker">${esc(T.kicker)}</div><p class="rf-note">${esc(T.note)}</p></div>` +
+        `</div>` +
+        `<div class="sl-presets-label">${esc(T.presetsLabel)}</div>` +
+        `<div class="sl-presets" role="tablist" aria-label="${esc(T.presetsLabel)}">` +
+        PRESETS.map(
+          (item) =>
+            `<button class="sl-preset${item.id === state.presetId ? " active" : ""}" type="button" role="tab" aria-selected="${item.id === state.presetId}" data-sl-preset="${item.id}">` +
+            `<strong>${esc(T.presets[item.id].title)}</strong><span>${esc(T.presets[item.id].summary)}</span></button>`,
+        ).join("") +
+        `</div>` +
+        `<div class="sl-command"><span class="sl-command-label">${esc(T.commandLabel)}</span><code>${esc(preset.command)}</code></div>` +
+        `<div class="sl-stages" aria-hidden="true">` +
+        T.stages
+          .map(
+            (name, i) =>
+              `<div class="sl-stage ${stageCls(i)}"><span class="sl-stage-num">${i + 1}</span><span>${esc(name)}</span></div>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="sl-layout">` +
+        `<div class="sl-panel">${panel}</div>` +
+        `<aside class="sl-side">` +
+        `<div class="sl-side-title">${esc(T.sideTitle)}</div>` +
+        `<div class="sl-side-block"><div class="sl-subhead">${esc(T.sideRules)}</div><div class="sl-rules">${savedRules}</div></div>` +
+        `<div class="sl-side-block"><div class="sl-subhead">${esc(T.envTitle)}</div><code class="sl-env">${esc(T.envValue)}</code><p>${esc(T.envNote)}</p></div>` +
+        `<div class="sl-side-block"><div class="sl-subhead">${esc(T.sideFile)}</div><code class="sl-env">${esc(T.sideFileValue)}</code><p>${esc(T.sideRetention)}</p></div>` +
+        `<div class="sl-side-block"><div class="sl-subhead">${esc(T.retentionLabel)}</div><p>${esc(T.retentionValue)}</p></div>` +
+        `</aside>` +
+        `</div>` +
+        continueHtml("shelllab.flow")
+
+      for (const button of $$("[data-sl-preset]", container)) {
+        button.addEventListener("click", () => {
+          if (button.dataset.slPreset === state.presetId) return
+          state = makeState(button.dataset.slPreset)
+          render()
+        })
+      }
+      for (const button of $$("[data-sl-mode]", container)) {
+        button.addEventListener("click", () => {
+          state.mode = button.dataset.slMode
+          render()
+        })
+      }
+      for (const button of $$("[data-sl]", container)) {
+        button.addEventListener("click", () => {
+          const act = button.dataset.sl
+          if (act === "permission") advancePermission(0)
+          else if (act === "execute") state.stage = "output"
+          else if (act === "reset") state = makeState(state.presetId)
+          render()
+        })
+      }
+      for (const button of $$("[data-sl-decision]", container)) {
+        button.addEventListener("click", () => {
+          const decision = button.dataset.slDecision
+          const preset = current()
+          const request = preset.requests[state.askIndex]
+          state.decisions[state.askIndex] = decision
+          if (decision === "always" && request.save) state.saved.push(request.save)
+          if (decision === "reject") state.stage = "rejected"
+          else advancePermission(state.askIndex + 1)
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  //  Widget: subagentlab (subagent reports, outstanding shell, compaction list)
+  // ════════════════════════════════════════════════════════════════════════
+  const initSubagentLab = () => {
+    const container = $('[data-widget="subagentlab"]')
+    if (!container) return
+    const T = I18N[lang].lab.subagentlab
+    const makeInitial = () => ({
+      spawned: false,
+      parentTokens: 72000,
+      childTokens: 0,
+      childStatus: "none",
+      childShell: "none",
+      subagentJob: "none",
+      reports: [],
+      parentCompacted: false,
+      join: false,
+      childTurns: 0,
+      reportedTurns: 0,
+      reportCount: 0,
+      followUps: 0,
+      logs: [{ kind: "info", text: T.logs.init }],
+    })
+    let state = makeInitial()
+    const pushLog = (text, kind = "info") => {
+      state.logs.push({ kind, text })
+      if (state.logs.length > 22) state.logs = state.logs.slice(-22)
+    }
+    const addReport = (reportState) => {
+      state.reports.push({ state: reportState })
+      state.reportCount++
+    }
+    const jobLabel = (value) =>
+      value === "none" ? T.jobNone : value === "running" ? T.jobRunning : value === "held" ? T.jobHeld : value === "completed" ? T.jobCompleted : value
+    const shellLabel = (value) =>
+      value === "none" ? T.shellNone : value === "running" ? T.shellRunning : T.shellCompleted
+    const render = () => {
+      const spawned = state.spawned
+      const parentChips = [`<span class="hist-item turn">${esc(T.parentHistory)}</span>`]
+      if (spawned) parentChips.push(`<span class="hist-item">${esc(T.callChip)}</span>`)
+      if (state.parentCompacted) parentChips.push(`<span class="hist-item checkpoint">${esc(T.checkpointChip)}</span>`)
+      for (let i = 1; i <= state.reports.length; i++)
+        parentChips.push(`<span class="hist-item checkpoint">${esc(T.reportChip(i, state.reports[i - 1].state))}</span>`)
+      if (state.followUps > 0) parentChips.push(`<span class="hist-item">${esc(T.followUpChip)}</span>`)
+
+      const childChips = []
+      if (!spawned) childChips.push(`<span class="sub-empty">${esc(T.childEmpty)}</span>`)
+      else {
+        childChips.push(`<span class="hist-item checkpoint">${esc(T.childId)}</span>`)
+        childChips.push(`<span class="hist-item turn">${esc(T.freshHistory)}</span>`)
+        childChips.push(`<span class="hist-item">${esc(T.independent)}</span>`)
+      }
+      const runningNow =
+        state.childStatus === "running" ||
+        state.childStatus === "waking" ||
+        state.childStatus === "reportedRunning" ||
+        state.childStatus === "held" ||
+        state.childShell === "running"
+      const compactionStatus = runningNow ? "running" : "idle"
+      const compactBlock = state.parentCompacted
+        ? spawned
+          ? `<div class="sa-compact"><div class="sa-compact-title">${esc(T.parentCompactionTitle)}</div>` +
+            `<pre>&lt;subagents&gt;\n${esc(T.compactionLine(compactionStatus))}\n&lt;/subagents&gt;</pre>` +
+            `<p>${esc(T.compactionNote)}</p></div>`
+          : `<div class="sa-compact placeholder">${esc(T.compactionNone)}</div>`
+        : `<div class="sa-compact placeholder">${esc(T.compactionNone)}</div>`
+
+      const reportsHtml = state.reports.length
+        ? state.reports
+            .map((report, index) => {
+              const title = report.state === "running" ? T.reportRunningTitle : T.reportDoneTitle(index + 1)
+              const body = report.state === "running" ? T.reportBodyRunning : T.reportBodyDone
+              const xml = `<background-result kind="subagent" sessionID="ses_child" state="${report.state}" description="inspect repo">\n${body}\n</background-result>`
+              return (
+                `<div class="sa-report ${report.state}">` +
+                `<div class="sa-report-head"><span class="rf-pill ${report.state === "running" ? "held" : "completed"}">${esc(report.state)}</span><span>${esc(title)}</span></div>` +
+                `<pre>${esc(xml)}</pre></div>`
+              )
+            })
+            .join("")
+        : `<div class="sa-reports-empty">${esc(T.reportsEmpty)}</div>`
+
+      const subagentPill = state.subagentJob === "held" ? "held" : state.subagentJob === "completed" ? "completed" : "running"
+      const shellPill = state.childShell === "completed" ? "completed" : "running"
+
+      container.innerHTML =
+        `<div class="rf-head">` +
+        `<div><div class="rf-kicker">${esc(T.kicker)}</div><p class="rf-note">${esc(T.note)}</p></div>` +
+        `<span class="sim-chip ${state.join ? "held" : ""}">${esc(state.join ? T.buttons.joinOn : T.buttons.joinOff)}</span>` +
+        `</div>` +
+        `<div class="sim-controls">` +
+        `<button class="btn btn-primary btn-small" type="button" data-sa="spawn"${spawned ? " disabled" : ""}>${esc(T.buttons.spawn)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="childShell"${spawned && state.childShell === "none" && state.childStatus === "running" ? "" : " disabled"}>${esc(T.buttons.childShell)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="finishTurn"${spawned && state.childStatus === "running" ? "" : " disabled"}>${esc(T.buttons.finishTurn)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="completeShell"${state.childShell === "running" && (state.childStatus === "reportedRunning" || state.childStatus === "held") ? "" : " disabled"}>${esc(T.buttons.completeShell)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="finalize"${state.childStatus === "waking" ? "" : " disabled"}>${esc(T.buttons.finalize)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="followup"${state.childStatus === "reported" && state.childShell !== "running" ? "" : " disabled"}>${esc(T.buttons.followup)}</button>` +
+        `<button class="btn btn-small" type="button" data-sa="compact">${esc(T.buttons.compact)}</button>` +
+        `<button class="btn btn-small${state.join ? " btn-primary" : ""}" type="button" data-sa="join" aria-pressed="${state.join}">${esc(state.join ? T.buttons.joinOn : T.buttons.joinOff)}</button>` +
+        `<button class="btn btn-small btn-ghost" type="button" data-sa="reset">${esc(T.buttons.reset)}</button>` +
+        `</div>` +
+        `<div class="sa-grid">` +
+        `<div class="sa-pane parent">` +
+        `<div class="sub-pane-head"><span class="sub-tag parent">${esc(T.parentTag)}</span><span class="sub-tokens">${esc(T.parentTokensLabel(fmt(state.parentTokens)))}</span></div>` +
+        `<div class="sub-chips">${parentChips.join("")}</div>` +
+        compactBlock +
+        `</div>` +
+        `<div class="sa-pane child">` +
+        `<div class="sub-pane-head"><span class="sub-tag child">${esc(T.childTag)}</span><span class="sub-tokens">${esc(T.childContext(fmt(state.childTokens)))}</span></div>` +
+        `<div class="sa-status"><span class="rf-pill ${state.childStatus === "reported" ? "completed" : state.childStatus === "held" || state.childStatus === "reportedRunning" ? "held" : "running"}">${esc(T.status[state.childStatus] || T.status.none)}</span>` +
+        (state.childShell === "completed" ? `<span class="hist-item">${esc(T.shellCompleted)}</span>` : "") +
+        `</div>` +
+        `<div class="sub-chips">${childChips.join("")}</div>` +
+        `<div class="sa-shelf">` +
+        `<div class="sa-shelf-title">${esc(T.jobShelfTitle)}</div>` +
+        `<div class="sa-job-row"><span>${esc(T.subagentJob)}</span><span class="rf-pill ${subagentPill}">${esc(jobLabel(state.subagentJob))}</span></div>` +
+        `<div class="sa-job-row"><span>${esc(T.shellJob)}</span><span class="rf-pill ${shellPill}">${esc(shellLabel(state.childShell))}</span></div>` +
+        (state.childShell !== "none" ? `<div class="sa-shell-note">${esc(T.shellOutput)}</div>` : "") +
+        `</div>` +
+        `</div>` +
+        `</div>` +
+        `<div class="sa-reports-section"><div class="sa-reports-title">${esc(T.reportsTitle)}<span>${esc(T.reportNote)}</span></div><div class="sa-reports">${reportsHtml}</div></div>` +
+        `<div class="sim-log" aria-live="polite">${state.logs
+          .map(
+            (item, index) =>
+              `<div class="log-line ${item.kind}"><span class="log-idx">${String(index + 1).padStart(2, "0")}</span><span class="log-text">${esc(
+                item.text,
+              )}</span></div>`,
+          )
+          .join("")}</div>` +
+        continueHtml("subagentlab.reports")
+
+      for (const button of $$("[data-sa]", container)) {
+        button.addEventListener("click", () => {
+          const act = button.dataset.sa
+          if (act === "spawn" && !spawned) {
+            state.spawned = true
+            state.childStatus = "running"
+            state.subagentJob = "running"
+            state.childTokens = 3000
+            state.parentTokens += 900
+            state.childTurns = 1
+            pushLog(T.logs.spawn, "good")
+          } else if (act === "childShell" && spawned && state.childShell === "none" && state.childStatus === "running") {
+            state.childShell = "running"
+            state.childTokens += 2000
+            pushLog(T.logs.childShell, "info")
+          } else if (act === "finishTurn" && spawned && state.childStatus === "running") {
+            if (state.childShell === "running" && !state.join) {
+              state.childStatus = "reportedRunning"
+              state.subagentJob = "held"
+              addReport("running")
+              state.parentTokens += 700
+              state.reportedTurns = state.childTurns
+              pushLog(T.logs.reportRunning, "warn")
+            } else if (state.childShell === "running" && state.join) {
+              state.childStatus = "held"
+              state.subagentJob = "held"
+              pushLog(T.logs.joinHeld, "warn")
+            } else {
+              const covered = state.childTurns - state.reportedTurns
+              state.childStatus = "reported"
+              state.subagentJob = "completed"
+              addReport("completed")
+              state.parentTokens += 700
+              state.reportedTurns = state.childTurns
+              pushLog(T.logs.reportDone(covered), "good")
+            }
+          } else if (
+            act === "completeShell" &&
+            state.childShell === "running" &&
+            (state.childStatus === "reportedRunning" || state.childStatus === "held")
+          ) {
+            state.childShell = "completed"
+            state.childTokens += 3000
+            if (state.subagentJob === "running") state.subagentJob = "held"
+            state.childStatus = "waking"
+            pushLog(T.logs.completeShell, "info")
+          } else if (act === "finalize" && state.childStatus === "waking") {
+            const covered = state.childTurns - state.reportedTurns
+            state.childStatus = "reported"
+            state.subagentJob = "completed"
+            addReport("completed")
+            state.parentTokens += 700
+            state.reportedTurns = state.childTurns
+            pushLog(state.join ? T.logs.finalizeJoin : T.logs.finalize, "good")
+          } else if (act === "followup" && state.childStatus === "reported" && state.childShell !== "running") {
+            state.followUps++
+            state.childTurns++
+            state.childStatus = "running"
+            state.subagentJob = "running"
+            state.parentTokens += 900
+            state.childTokens += 8000
+            pushLog(T.logs.followup, "info")
+          } else if (act === "compact") {
+            state.parentCompacted = true
+            state.parentTokens = 10000
+            pushLog(spawned ? T.logs.compactOn(runningNow) : T.logs.compactOff, "warn")
+          } else if (act === "join") {
+            state.join = !state.join
+            pushLog(T.logs.joinToggle(state.join), "info")
+          } else if (act === "reset") {
+            state = makeInitial()
+            state.logs = [{ kind: "info", text: T.logs.reset }]
+          }
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
   //  Widget: cheatsheet (standalone view; every card ends with Continue reading links)
   // ════════════════════════════════════════════════════════════════════════
   const cheatFmt = (text) =>
@@ -2877,6 +4325,10 @@
     initPrefix()
     initSubagent()
     initScenarios()
+    initRuntimeFlow()
+    initJobFlow()
+    initShellLab()
+    initSubagentLab()
     initCheatsheet()
   }
   const refreshViewBindings = () => {

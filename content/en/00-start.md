@@ -18,6 +18,7 @@ tagline: OpenCode 2.x is an event-driven, locally served coding agent. Start wit
 
 :::card Demo and cheatsheet
 - To try things hands-on, switch to the interactive demo in "Context Management" and read it side by side with the chapters.
+- Background jobs, subagents and shell have their own [Runtime Lab](#/lab): linked scenario, Job lifecycle, shell lab and subagent bench.
 - If you only need usage facts, start with the standalone cheatsheet view; every module view can also filter chapters and questions.
 :::
 
