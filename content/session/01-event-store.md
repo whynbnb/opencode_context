@@ -7,7 +7,7 @@ questions:
   - 会话历史在数据库里长什么样？
   - 写一条消息时到底改了哪些表？
   - 为什么删除会话不用逐表手动清理？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 事件流与投影：会话如何落库
 
@@ -51,13 +51,13 @@ Bus.publish(sessionEvent)
 ## 2. 投影后的会话表
 
 :::card 会话与消息表
-- `session_v2` 存会话头、累计用量与 staged 回退。
+- `session_v2` 存会话头、累计用量、staged 回退与持久唤醒 doorbell。
 - `session_message` 存模型可见的全部历史消息行。
 - `session_part` 拆分 assistant 内容，流式更新只改变化的一行。
 :::
 
 :::card 输入与附件表
-- `session_inbox` 存已入队但尚未投递的输入、控制项与合成项。
+- `session_inbox` 存已入队但尚未投递的输入、控制项与合成项；`wake_on_restart` 已弃用，唤醒改由 `session_v2.doorbell` 承担。
 - `session_asset` 索引附件与媒体，指向 `blob_v2` 或外部路径。
 - 指令状态表用于指令系统的值、哈希与纪元状态。
 :::
@@ -67,10 +67,10 @@ Bus.publish(sessionEvent)
 
 | 表 | 主键 / 关键列 | 作用 |
 | --- | --- | --- |
-| `session_v2` | `id`、`project_id`、`parent_id`、`fork_session_id`、`directory`、`agent`、`model`、`revert`、`permission`、`time_*`、`cost`、`tokens_*` | 会话头与累计用量；`parent_id` 指向父会话（子代理）；`revert` 保存 staged 回退 |
+| `session_v2` | `id`、`project_id`、`parent_id`、`fork_session_id`、`directory`、`agent`、`model`、`revert`、`permission`、`time_*`、`cost`、`tokens_*`、`doorbell` | 会话头与累计用量；`parent_id` 指向父会话（子代理）；`revert` 保存 staged 回退；`doorbell`（boolean，默认 false，部分索引 `session_v2_doorbell_idx`）记录欠一次排空的持久唤醒（v2.6.5，迁移 `20261218030000_session_doorbell`，共 79 个迁移） |
 | `session_message` | `id`、`session_id`、`type`、`seq`、`data`（JSON） | 模型可见历史的所有消息行：`user` / `assistant` / `compaction` / `shell` / `synthetic` 等；`(session_id, seq)` 唯一 |
 | `session_part` | `(message_id, ordinal)`、`type`、`call_id`、`data` | 把 assistant 的 text / reasoning / tool 等内容拆成独立行，流式更新只改变化的那一行；默认开启，`experimental.part_rows: false` 时退回整条消息重写 |
-| `session_inbox` | `id`、`session_id`、`type`、`payload`、`delivery`、`wake_on_restart`、`enqueued_seq` | 已入队但**尚未投递**的输入、控制项与合成项；投递时删除对应行并写入 `session_message` |
+| `session_inbox` | `id`、`session_id`、`type`、`payload`、`delivery`、`wake_on_restart`、`enqueued_seq` | 已入队但**尚未投递**的输入、控制项与合成项；投递时删除对应行并写入 `session_message`；`wake_on_restart` 已弃用（保留用于降级兼容），启动时会把旧标记迁移为会话 doorbell |
 | `session_asset` | `id`、`session_id`、`message_id`、`seq`、`position`、`blob_id` | 会话附件/媒体索引，指向 `blob_v2` 或外部路径 |
 | `session_v2` 关联的 `instruction_state` / `instruction_entry` / `instruction_blob` | — | 指令系统的值、哈希与纪元状态（见 [指令系统](open:05-instructions)） |
 
@@ -105,11 +105,11 @@ Bus.publish(sessionEvent)
 | `session.created` | 插入 `session_v2`；冲突则抛 `SessionAlreadyProjected`（幂等保护） |
 | `session.agent.selected` / `session.model.selected` | 更新 `session_v2.agent` / `model` |
 | `session.moved` | 更新 `directory`、`path`、`project_id`、`workspace_id` |
-| `session.inbox.enqueued` | 写入 `session_inbox` 行（`payload` 按类型编码） |
+| `session.inbox.enqueued` | 写入 `session_inbox` 行（`payload` 按类型编码）；`wake: true` 时在同一提交事务内 `SessionDoorbell.ring`（steer 也带提交 ring，queue 不 ring） |
 | `session.inbox.delivered` | **同一事务**里删除 inbox 行并插入/更新 `session_message` 行 |
-| `session.inbox.cancelled` / `session.inbox.delivery.changed` | 删除 inbox 行（并释放 blob 引用）/ 仅更新 `delivery`（不改 `wake_on_restart`） |
+| `session.inbox.cancelled` / `session.inbox.delivery.changed` | 删除 inbox 行（并释放 blob 引用）/ 仅更新 `delivery` |
 | `session.message.*` / `session.part.*` | 插入或改写 `session_message` 与 `session_part`（流式更新走增量行写） |
-| `session.revert.staged` / `cleared` / `committed` | 写/清 `session_v2.revert`；`committed` 删除回退点及之后的消息与 inbox 行 |
+| `session.revert.staged` / `cleared` / `committed` | 写/清 `session_v2.revert`；`committed` 删除回退点及之后的消息与 inbox 行，并把 `doorbell` 清为 false（新工作会重新响铃） |
 | `session.usage.recorded` | 累加 `session_v2.cost` 与 `tokens_*` |
 | `session.forked` | 以批大小 500 把源会话消息复制到新会话（保留 `fork_session_id` / `fork_boundary`） |
 | `session.deleted` | 释放会话的 blob 引用与 Code Mode REPL 绑定，再删除 `session_v2`（外键 `ON DELETE CASCADE` 清掉消息、part、inbox、asset 行） |
@@ -169,7 +169,7 @@ switch (event.type) {
 
 :::card 事务一致与可恢复
 - `inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态。
-- 执行器重启后可凭 `wake_on_restart` 恢复。
+- 执行器重启后凭 `session_v2.doorbell` 与 claim 恢复（旧 `wake_on_restart` 由 `transferWakeOnRestart` 迁移后清零，见 [v2.6.5](open:versions-06-v2-6-5)）。
 :::
 
 :::card 可回放与清晰级联
@@ -179,7 +179,7 @@ switch (event.type) {
 
 :::detail 设计动机
 - **单一写入口**：任何状态变化都必须先成为事件；插件、HTTP、自动化、UI 走同一条投影路径，不会出现"某处直接 UPDATE 漏投影"。
-- **事务一致**：`session.inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态；执行器重启后可以凭 `wake_on_restart` 恢复。
+- **事务一致**：`session.inbox.delivered` 同时删 inbox 行和写消息行，崩溃不会停在中间态；执行器重启后凭 `session_v2.doorbell`/claim 恢复（v2.6.5 起 `session_inbox.wake_on_restart` 弃用，启动迁移把旧标记转成 doorbell）。`SessionDoorbell`（`session/doorbell.ts`）的 `ring/peek/take/claimAndTake/silence/abandon/listRinging` 与执行器 `wake`/`poke` 语义见 [v2.6.4 → v2.6.5](open:versions-06-v2-6-5)。
 - **可回放与审计**：事件是唯一写入口，`session_message` 等投影表是为读取优化的物化视图；`fork` 复制的是 `session_message`，`stats` 读取消息表与 `event` 表（compaction 用量），`EventLogger` 监听实时总线事件。开启 `events.persist` 时 `event` 表还会保留完整持久事件载荷，供历史日志读取与回放。
 - **级联清晰**：外键 + 显式资源释放（blob、REPL）让删除和 fork 的行为可预测。
 :::
@@ -188,5 +188,5 @@ switch (event.type) {
 
 :::detail 源码位置
 - 对应源码：`packages/core/src/bus.ts`、`packages/schema/src/session-event.ts`、`packages/core/src/session/projector.ts`、`session/sql.ts`、`session/store.ts`、`database/schema.gen.ts`、`session.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

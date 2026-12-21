@@ -8,7 +8,7 @@ questions:
   - 每一项配置写在哪里：opencode.jsonc、Markdown 文件、目录、环境变量还是 Flags？
   - 哪些配置有默认值，哪些默认关闭需要显式开启？
   - 提示词、Agent 身份和模型分别由哪些字段控制？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 可配置项全景：什么可以配、在哪里配
 

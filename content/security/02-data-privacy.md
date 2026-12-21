@@ -8,12 +8,12 @@ questions:
   - 工具输出、日志、Blob、快照与会话数据保留多久，怎么清理？
   - 哪些数据会离开本机（模型 Provider、MCP、WebSearch、OTLP 遥测），默认是否开启？
   - 备份、导出、共享调试输出时如何脱敏，删除数据时哪些会留哪些会被清？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 数据落盘与隐私
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。目录默认值见 [环境变量、目录与路径](open:reference-02-env-paths)，访问控制的边界见 [信任边界与访问控制](open:security-01-trust-boundaries)。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。目录默认值见 [环境变量、目录与路径](open:reference-02-env-paths)，访问控制的边界见 [信任边界与访问控制](open:security-01-trust-boundaries)。
 :::
 
 ## 1. 数据写在哪
@@ -26,7 +26,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::card 文件与缓存目录
 - `<config>/` 存 `opencode.json(c)`、`AGENTS.md`、agents/commands/skills/plugin 等定义。
-- `<data>/tool-output/` 与 `<data>/shell/<项目 ID>/` 存超长工具输出与 Shell 输出，保留 7 天。
+- `<data>/tool-output/` 存超长工具输出，`<data>/shell/<项目 ID>/` 只存 Shell 工具（非交互 pipe/子进程）的输出捕获，均保留 7 天；持久 PTY 终端不写输出捕获文件，回放/屏幕只在守护进程内存中。
 - `<data>/blobs/<sha256>` 存内容寻址大对象；`<data>/snapshot/` 存本地回退快照；`<data>/repos/` 存引用克隆缓存。
 :::
 
@@ -47,12 +47,13 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 会话、消息、事件与投影表 | `<data>/opencode.db`（SQLite，POSIX 权限 `0600`） | 会话历史、消息、Inbox、Job、用量与成本、权限请求与已保存授权、KV、凭据（`credential` 表）、环境密钥（`env_secret` 表，启用 flag 时）、Blob 元数据等都在这个库中；WAL 日志与 `-wal` / `-shm` 伴随文件同目录。 |
 | 配置与 Markdown 定义 | `<config>/`（默认 `~/.config/opencode`） | `opencode.json(c)`、`AGENTS.md`、`agents/`、`commands/`、`skills/`、`plugin/` 等；可能包含网关地址、`{env:VAR}` 引用与非敏感设置。 |
 | 工具输出全文 | `<data>/tool-output/` | 超长工具输出（默认 2000 行 / 50 KiB 以上）的完整文本，文件名 `tool_<id>`，保留 7 天。 |
-| Shell 输出捕获 | `<data>/shell/<项目 ID>/` | Shell/持久终端输出捕获文件，保留 7 天。 |
+| Shell 输出捕获 | `<data>/shell/<项目 ID>/` | 仅 Shell 工具（非交互命令）的 `sh_*.out` 输出捕获文件，保留 7 天；不包含持久 PTY 终端。 |
 | Blob 内容寻址对象 | `<data>/blobs/<sha256>` | 媒体附件与会话外部化的大对象；`blob_v2` / `blob_ref_v2` 表记录大小、MIME 与引用关系。 |
 | 回退快照 | `<data>/snapshot/<项目>/<工作树哈希>/` | 用于 Undo/Redo 的 Git 快照仓库，只对本地环境且开启 `snapshots` 时存在。 |
 | 引用仓库缓存 | `<data>/repos/` | 配置的 `references` 本地目录/Git 仓库克隆缓存。 |
 | 日志 | `<data>/log/opencode-<channel>.log`（默认 `opencode-local.log`） | 所有进程共享追加；超过 50 MiB 每小时裁剪、保留约 25 MiB；可用 `--print-logs` 同步到 stderr。 |
 | 服务发现与配置 | `<state>/service*.json`（默认 `~/.local/state/opencode/`，权限 `0600`） | 含服务地址、pid、服务密码，以及开启远程访问后的随机路由。 |
+| 持久 PTY 运行时与交接 | `<state>/pty/<uuid>/`、`/tmp/opencode-pty-<uid>/`（或 `OPENCODE_PTY_SOCKET_DIR`）、`<state>/service.json.pty-handoff` | 守护进程注册文件/锁/socket（目录 `0700`、socket `0600`；Windows 命名管道 ACL）与 handoff sidecar（0600）；持久终端回放只在守护进程内存，不写入 `<data>/shell/`。 |
 | 机器身份密钥 | `<state>/machine/home-key` | Ed25519 私钥种子；所有已配对远程机器都信任这把 key。 |
 | 插件 npm 缓存与托管二进制 | `<cache>/npm/`、`<cache>/bin/` | 自动安装的插件包缓存与 OpenCode 管理的可执行文件。 |
 

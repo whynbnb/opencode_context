@@ -7,7 +7,7 @@ questions:
   - Which fields define an Agent?
   - What is the difference between the built-in build / general / explore agents?
   - Where do custom Agent Markdown files go, and how are they merged?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Agent Model: Fields, Built-in Roles, and Loading
 
@@ -37,7 +37,7 @@ An Agent is the configuration unit for "how a session thinks and acts" in OpenCo
 
 :::card Permissions and request config
 - `permissions` is an ordered ruleset evaluated last-match-wins at runtime.
-- `request` only stores headers / body and is not consumed yet in v2.6.4.
+- `request` only stores headers / body and is not consumed yet in v2.6.7.
 - `steps` limits the step budget of a single execution.
 :::
 
@@ -47,7 +47,7 @@ type Agent.Info = {
   id: Agent.ID
   name: string
   model?: Model.Ref              // "provider/model#variant"
-  request: {                     // config layer only copies headers / body (no settings); not yet consumed by v2.6.4 request path
+  request: {                     // config layer only copies headers / body (no settings); not yet consumed by v2.6.7 request path
     headers: Record<string, string>
     body: Record<string, unknown>
   }
@@ -65,7 +65,7 @@ type Agent.Info = {
 - **`mode`**: `primary` can only be used as the main session agent; `subagent` can only be used by the `subagent` tool / child sessions; `all` allows both. The selection list filters out `subagent` and `hidden`.
 - **`system` vs `instructions`**: when `system` is present it **entirely replaces** the default harness prompt (`baseTranscript` picks one of the two); `instructions` is what adds instruction sources on top of the prompt (`core/agent`), appearing/disappearing as an instruction delta with the "currently selected agent" (the string form receives a stop-applying update when switching away; the `{ selected, unselected }` form sends both text segments as-is).
 - **`permissions`**: an ordered ruleset (`{ action, resource, effect }`, where `effect` is `allow | ask | deny`). Runtime evaluation is last-match-wins: later-loaded / more specific rules override earlier ones; session-level permissions are layered on top of agent permissions (see [Shell and Permission Engine](open:tools-02-shell-permissions)).
-- **`request`**: the config layer only copies headers / body into `Agent.Info.request` (`Config.Provider.Request` has no `settings`); request paths such as `ModelResolver` in v2.6.4 do not read it yet.
+- **`request`**: the config layer only copies headers / body into `Agent.Info.request` (`Config.Provider.Request` has no `settings`); request paths such as `ModelResolver` in v2.6.7 do not read it yet.
 :::
 
 ## 2. Built-in Agents
@@ -209,5 +209,5 @@ During request assembly (`session/context.ts`):
 
 :::detail Source locations
 - Corresponding source: `packages/schema/src/agent.ts`, `packages/core/src/agent.ts`, `plugin/agent.ts`, `config/plugin/agent.ts`, `session/context.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

@@ -7,12 +7,12 @@ questions:
   - Where do I look first: logs, debug commands and paths?
   - How do I diagnose config not taking effect, unavailable models, denied permissions, compaction failures or MCP connection problems?
   - Which behaviours are design choices or rule ordering rather than bugs?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Troubleshooting: Symptoms, Diagnosis and Fixes
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). This chapter reorganizes troubleshooting notes scattered across modules as “symptom → cause → diagnosis/fix” and links back to the mechanism chapters; command and flag details live in [CLI Command Reference](open:reference-03-cli), paths and env vars in [Environment Variables, Directories and Paths](open:reference-02-env-paths).
+> Reference source: OpenCode v2.6.7 (`adc7011828`). This chapter reorganizes troubleshooting notes scattered across modules as “symptom → cause → diagnosis/fix” and links back to the mechanism chapters; command and flag details live in [CLI Command Reference](open:reference-03-cli), paths and env vars in [Environment Variables, Directories and Paths](open:reference-02-env-paths).
 :::
 
 ## 1. Logs and Diagnostic Entry Points
@@ -61,7 +61,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card Service status and address
 - `opencode service status` prints `stopped` when stopped; `opencode service restart` restarts it.
 - Check `<data>/log`; use `opencode debug paths state` to verify the `service.json` path.
-- `--standalone` bypasses the background service in-process for reproduction.
+- `--standalone` bypasses the background service via a private `serve --stdio --port 0` child process for reproduction (stdin lease, no shared background service).
 :::
 
 :::card Version, pairing and leftover processes
@@ -74,7 +74,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Symptom | Likely cause and fix |
 | --- | --- |
 | Message `Server at … requires a password; set OPENCODE_PASSWORD` (401) | An explicit `--server` or a password-protected background service needs the password; set `OPENCODE_PASSWORD` (legacy alias `OPENCODE_SERVER_PASSWORD`) or store it in `service.json` with `opencode service set password` on the server side. |
-| Background service fails to start or connect | Run `opencode service status` (prints `stopped` when stopped), `opencode service restart`; check `<data>/log`; verify the `service.json` path with `opencode debug paths state`; `--standalone` bypasses the background service in-process for reproduction/diagnosis. |
+| Background service fails to start or connect | Run `opencode service status` (prints `stopped` when stopped), `opencode service restart`; check `<data>/log`; verify the `service.json` path with `opencode debug paths state`; `--standalone` can spawn a private `serve --stdio --port 0` child process to bypass the background service for reproduction/diagnosis. |
 | Client reports an incompatible background service | `service-probe` asks for an update/restart when the health protocol is incompatible or the version is too old: run `opencode upgrade` or `opencode service restart`. |
 | Unsure where the service is or which port it listens on | The background service writes `{ id, version, url, pid, password? }` to `service.json` in the state directory (default `~/.local/state/opencode/service.json`); `opencode debug paths state` prints the directory. |
 | First remote access or pairing fails | Remote pairing needs `opencode pair --remote` (first-time internet exposure in a non-interactive environment also needs `-y/--yes`); managed policy `experimental.server.pair` may disable pairing/tunnels. |
@@ -252,7 +252,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card Background jobs and Blobs
-- Service restarts recover from the `job` table and `wake_on_restart`; results wake the parent through synthetic notices.
+- Service restarts recover from the `job` table and `session_v2.doorbell` (old `wake_on_restart` is migrated and cleared at startup); results wake the parent through synthetic admission that rings the doorbell atomically.
 - Deleting a Blob still referenced by messages or inbox rows returns `InUseError`.
 - The 5-second collector cleans it after references drop to zero.
 :::
@@ -269,7 +269,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Undo reports busy or has no effect | Calling `revert.stage` while a session runs returns `BusyError`; interrupt and wait for idle first; `stage` only restores files and writes the revert mark, while actual history deletion happens when the next input or `/compact` triggers `commit`. |
 | Files were not restored after Undo | Confirm `files: false` was not passed, `snapshots` is not disabled, the environment is local and the project is a Git repository; non-Git projects make snapshots a no-op. |
 | Messages did not return after Redo / old messages vanished | `clear` restores files using the recorded `snapshot` and `files` and clears `revert`; `commit` deletes messages and inbox rows with `seq >= boundary` irreversibly, and deleting a compaction checkpoint naturally falls back to an earlier boundary. |
-| Background subagent/long command results lost | Service restarts recover from the `job` table and `wake_on_restart`; results wake the parent through synthetic notices; persistent shells started by `run` are quietly cancelled when it exits. |
+| Background subagent/long command results lost | Service restarts recover from the `job` table and `session_v2.doorbell` (old `wake_on_restart` is migrated and cleared at startup); results wake the parent through synthetic admission that rings the doorbell atomically; persistent shells started by `run` are quietly cancelled when it exits. |
 | Deleting a Blob returns `InUseError` | Blobs still referenced by messages or inbox rows cannot be deleted; remove/revert the content referencing them, or wait for the 5-second collector after references drop to zero. |
 | Unexpected database file or channel-suffixed `.db` | Channels other than `latest`/`dev`/`beta`/`next`/`prod` default to `opencode-<channel>.db`; override with `OPENCODE_DB` (file or `:memory:`), or force `opencode.db` with `OPENCODE_DISABLE_CHANNEL_DB=1`. |
 | Exported session contains sensitive data | Add `--sanitize` to `opencode session export` to redact transcripts and file data; `opencode auth export` prints JSON including secrets, so store it carefully. |
@@ -305,7 +305,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Symptom | Likely cause and fix |
 | --- | --- |
 | MCP times out or its tool catalog never appears | `timeout.startup` / `catalog` / `execution` are optional in schema; runtime defaults are 30 s / 30 s / 12 h (10 min for calls attached to an existing session); check `opencode mcp list` first, then logs. |
-| MCP OAuth sign-in or refresh fails | Remote OAuth credentials live in the global credential table tied to an integration; retry with `opencode mcp auth` / `logout`; issuers accept Microsoft Entra templates containing `{tenantid}` (v2.6.4); late unknown responses only log debug (v2.6.3). |
+| MCP OAuth sign-in or refresh fails | Remote OAuth credentials live in the global credential table tied to an integration; retry with `opencode mcp auth` / `logout`; issuers accept Microsoft Entra templates containing `{tenantid}` (v2.6.4); only same-origin OAuth requests carry the server's configured headers (v2.6.5); late unknown responses only log debug (v2.6.3). |
 | MCP server command not found or missing env vars | Local MCP `environment` does not automatically inherit the whole shell environment; check the config `environment` field and command path. |
 | Plugin fails to load or hooks never run | Plugins must export `define({ id, effect/setup })` (or the `@opencode/plugin` Promise API); organization policy `plugin.use` can reject loading; check network and `~/.cache/opencode/npm` cache when npm auto-install fails; `effect` must be a peerDependency and not bundled as a second copy or the host instance diverges and loading fails. |
 | Plugin fails with an Effect internal-module error | The host only provides public Effect subpaths; importing private paths such as `effect/internal/*` fails with an error naming the path. |

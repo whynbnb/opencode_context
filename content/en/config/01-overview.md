@@ -8,7 +8,7 @@ questions:
   - Where does each option live: opencode.jsonc, Markdown files, directories, environment variables, or Flags?
   - Which options have defaults, and which are off by default and must be enabled explicitly?
   - Which fields control prompts, agent identity, and models?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Configuration Landscape: What Can Be Configured, and Where
 

@@ -7,7 +7,7 @@ questions:
   - 为什么压缩不用干等摘要写完？
   - 空闲一小时后回来会发生什么？
   - 原生压缩为什么换模型就不能用了？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 后台预计算、空闲压缩与原生压缩
 
@@ -498,5 +498,5 @@ recentUserMessages(messages, model, keep):
 | provider compaction 配置 | `packages/schema/src/provider.ts` L38–44、`model-resolver.ts` L660 |
 | `canCompact` / `compact` | `packages/ai/src/text.ts`、`packages/ai/src/route/client.ts` |
 | 延迟删除标志 | `packages/schema/src/config/flag.ts`（`idle_compaction`、`compaction_jobs`） |
-| `resume` 调用点 | `session/runner/llm.ts` L219–253 |
+| `resume` 调用点 | `session/runner/llm.ts` L232 附近 |
 :::

@@ -75,5 +75,5 @@ Agent 选择模型、权限与指令；插件、MCP 与配置决定这些从哪�
 :::
 
 :::card 服务与客户端是外壳
-TUI、Desktop、CLI 与自动化都是本地服务的客户端，共享同一套 HTTP API 与事件流。
+TUI、Desktop、CLI、ACP 与自动化都是本地服务的客户端，共享同一套 HTTP API 与事件流；[PTY 与持久终端](open:server-03-pty)、[TUI 架构](open:server-05-tui)与 [Desktop 架构](open:server-06-desktop)展开客户端与终端执行面。
 :::

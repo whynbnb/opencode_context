@@ -7,12 +7,12 @@ questions:
   - opencode 根命令支持哪些全局参数与快捷别名？
   - run、serve、mini、stats、api、debug 等子命令有哪些常用 flag？
   - 哪些行为会影响退出码、日志或持久终端清理？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # CLI 命令速查
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`），命令定义集中在 `packages/cli/src/commands/commands.ts`，退出处理在 `packages/cli/src/index.ts` 与 `packages/cli/src/run/noninteractive.ts`。
+> 对照源码：OpenCode v2.6.7（`adc7011828`），命令定义集中在 `packages/cli/src/commands/commands.ts`，退出处理在 `packages/cli/src/index.ts` 与 `packages/cli/src/run/noninteractive.ts`。
 :::
 
 ## 1. 根命令与全局参数
@@ -29,7 +29,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card 全局连接与权限
-- `--standalone` 使用进程内私有服务；`--server <url|host>` 连接指定服务。
+- `--standalone` 启动私有子进程 `serve --stdio --port 0`（随机 Basic 密码 + stdin 租约）；`--server <url|host>` 连接指定服务。
 - `--auto` 自动批准未被显式拒绝的权限（隐藏别名 `--yolo` 等）。
 - `--print-logs` 把日志同时输出到 stderr。
 :::
@@ -37,7 +37,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card 别名与服务发现
 - `upgrade` 的别名是 `update`；`login` 是 `auth login` 的隐藏别名。
 - 未指定 `--server` 时通过 state 目录的 `service.json` 发现或拉起后台服务。
-- `--standalone` 完全在进程内运行，不共享后台服务。
+- `--standalone` 启动私有 `opencode serve --stdio --port 0` 子进程，不共享后台服务（不是进程内服务）。
 :::
 
 :::detail 根命令参数表与说明
@@ -49,13 +49,13 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `-c`, `--continue` | 继续上一个会话。 |
 | `-s`, `--session <id>` | 继续指定会话 ID；不存在则创建。 |
 | `-p`, `--prompt <text>` | 直接带入一条提示。 |
-| `--standalone` | 使用当前进程内的私有服务，不连接后台服务（全局 flag，多数子命令可用）。 |
+| `--standalone` | 启动私有 `serve --stdio --port 0` 子进程，不连接后台服务（全局 flag，多数子命令可用）。 |
 | `--server <url\|host>` | 连接指定的服务地址而不是自动发现后台服务（全局 flag）。 |
 | `--auto` | 自动批准未被显式拒绝的权限（全局 flag；隐藏别名 `--yolo`、`--dangerously-skip-permissions`）。 |
 | `--print-logs` | 把日志同时输出到 stderr（全局 flag；服务日志需 `--standalone`）。 |
 
 - **别名**：`upgrade` 的别名是 `update`；`login` 是 `auth login` 的隐藏别名。
-- **服务发现**：未指定 `--server` 时，CLI 通过 state 目录的 `service.json` 找到或拉起后台服务；`--standalone` 则完全在进程内运行，不共享后台服务。发现与鉴权细节见 [鉴权与本地服务发现](open:server-01-http-api-events-sdk)。
+- **服务发现**：未指定 `--server` 时，CLI 通过 state 目录的 `service.json` 找到或拉起后台服务；`--standalone` 则启动私有 `serve` 子进程并由 stdin 管道绑定生命周期，不共享后台服务。发现与鉴权细节见 [鉴权与本地服务发现](open:server-01-http-api-events-sdk)。`--server` 对 loopback 默认 `http://`，其他裸主机默认 `https://`，5 秒健康检查失败时区分认证/传输/不兼容错误。
 :::
 
 ## 2. 子命令地图
@@ -77,7 +77,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::card 调试与互操作
 - `api` 按 OpenAPI 调用服务；`debug` 提供诊断工具。
-- `acp` 为 Agent Client Protocol 服务器；另有 `upgrade`、`uninstall`。
+- `acp` 为 Agent Client Protocol 服务器（`--login` 只运行登录）；详见 [ACP 协议服务器](open:server-04-acp)；另有 `upgrade`、`uninstall`。
 :::
 
 :::detail 子命令完整地图
@@ -86,7 +86,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 会话与运行 | `run`、`mini`、`models`、`stats`、`reload`、`session list / delete / export / import` | 非交互执行、极简交互界面、模型列表、用量统计、重载配置、会话管理。 |
 | 服务与配对 | `serve`、`service start / restart / status / stop / get / set / unset`、`pair` | 启动 HTTP 服务、管理后台服务及其配置（如密码）、打印一次性配对链接。 |
 | 账户与集成 | `auth list / login / logout / export / import / switch`、`mcp list / add / auth / logout`、`plugin list / add / check / update / remove`、`machine add / list / remove / update` | 管理集成凭据、MCP 服务器、插件包与远程机器。 |
-| 调试与互操作 | `api`、`debug agents / config / heap-dump / paths`、`acp`、`upgrade`、`uninstall` | 按 OpenAPI 调服务、调试与排障工具、Agent Client Protocol 服务器、升级与卸载。 |
+| 调试与互操作 | `api`、`debug agents / config / heap-dump / paths`、[acp](open:server-04-acp)、`upgrade`、`uninstall` | 按 OpenAPI 调服务、调试与排障工具、Agent Client Protocol 服务器、升级与卸载。 |
 :::
 
 ## 3. 高频子命令与参数

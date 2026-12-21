@@ -8,7 +8,7 @@ questions:
   - TUI 和 Desktop 是什么关系、各自怎么实现？
   - 自动化（定时/事件触发）能做什么？
   - 远程机器、worktree 与持久终端怎么工作？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 客户端、自动化与运行形态
 
@@ -22,7 +22,7 @@ OpenCode 2.x 默认把能力放在一个**本地后台服务**（`opencode serve
 
 :::card 全局入口与 flag
 - 根命令可带目录、继续/会话/提示参数，默认进入 TUI 客户端。
-- `--standalone` 用进程内私有服务；`--server` 连接指定服务。
+- `--standalone` 启动私有子进程 `serve --stdio --port 0`（随机 Basic 密码 + stdin 租约）；`--server` 连接指定服务（loopback 默认 http，其他主机默认 https）。
 - `--auto` 自动批准未被显式拒绝的权限。
 :::
 
@@ -30,7 +30,7 @@ OpenCode 2.x 默认把能力放在一个**本地后台服务**（`opencode serve
 - 服务：`serve` 与 `service` 管理（密码等密钥会脱敏）。
 - 会话与模型：`run`、`mini`、`models`、`stats`、`session` 等。
 - 认证与集成：`auth`、`pair`、`mcp`、`plugin`、`machine`。
-- 调试与互通：`api`、`acp`、`debug`、`upgrade`、`uninstall`。
+- 调试与互通：`api`、[acp（ACP 协议服务器）](open:server-04-acp)、`debug`、`upgrade`、`uninstall`。
 :::
 
 :::card 按需加载
@@ -41,7 +41,7 @@ OpenCode 2.x 默认把能力放在一个**本地后台服务**（`opencode serve
 :::detail 全局 flag、子命令表与动态导入
 `opencode` 根命令本身可以带目录、`-c/--continue`、`-s/--session`、`-p/--prompt` 直接继续会话或发一条提示，默认进入 TUI 客户端；全局 flag 包括：
 
-- `--standalone`：用当前进程内的私有服务（不连后台服务）；
+- `--standalone`：spawn 私有子进程 `opencode serve --stdio --port 0`，写入随机 32 字节 Basic 密码并以 stdin 管道作租约（不连后台服务，也不是进程内服务）；
 - `--server <url|host>`：连接指定服务，而不是自动发现的后台服务；
 - `--auto`：自动批准未被显式拒绝的权限（隐藏别名 `--yolo` / `--dangerously-skip-permissions`）。
 
@@ -52,7 +52,7 @@ OpenCode 2.x 默认把能力放在一个**本地后台服务**（`opencode serve
 | 服务 | `serve`（含 `--service` 后台模式）、`service start/restart/status/stop/get/set/unset`（密码等密钥用 `service set`，日志中会脱敏） |
 | 会话与模型 | `run`（非交互执行）、`mini`、`models`、`stats`、`reload`、`session list/delete/export/import` |
 | 认证与集成 | `auth list/login/logout/export/import/switch`、`pair`、`mcp list/add/auth/logout`、`plugin list/add/check/update/remove`、`machine add/list/remove/update` |
-| 调试与互操作 | `api`（按 OpenAPI 操作 id 或 `METHOD path` 调服务）、`acp`（以 Agent Client Protocol 服务器运行）、`debug agents/config/heap-dump/paths`、`upgrade`、`uninstall` |
+| 调试与互操作 | `api`（按 OpenAPI 操作 id 或 `METHOD path` 调服务）、[acp（以 Agent Client Protocol 服务器运行）](open:server-04-acp)、`debug agents/config/heap-dump/paths`、`upgrade`、`uninstall` |
 
 CLI 命令通过 `Runtime.handlers` 按需动态导入具体 handler，启动路径只加载当前命令所需模块；`service.json` 的发现/拉起逻辑在 `packages/client/src/service*.ts` 与 `cli/src/services/service-config.ts`（见 [HTTP API、事件流与 SDK](open:server-01-http-api-events-sdk)）。
 :::
@@ -60,20 +60,20 @@ CLI 命令通过 `Runtime.handlers` 按需动态导入具体 handler，启动路
 ## 2. TUI 与 Desktop
 
 :::card TUI
-- 基于 `@opentui/solid` 的 Solid 应用，通过 `@opencode/client` 连服务。
-- 路由分为 home 与 session，支持特性插件、主题 token 与键位配置。
-- `/undo`、`/redo`、`/compact` 等命令最终转为 Core/HTTP 调用。
+- 基于 `@opentui/solid` 的 Solid 应用，通过 `@opencode/client` 连服务；路由分为 home、session 与 plugin。
+- 支持特性插件、Slot、主题 token 与键位配置；`/undo`、`/redo`、`/compact` 等命令最终转为 Core/HTTP 调用。
+- 完整架构见 [TUI 架构](open:server-05-tui)。
 :::
 
 :::card Desktop
 - 独立的 Rust/Rune 工作区，包含原生桌面应用、WebGPU 浏览器版与 Windows 安装引导。
-- 按渐进披露分四层：plugins、features、crates、apps。
-- 通过 `service.json` 发现本地服务，支持多服务器与远程机器。
+- 按渐进披露分四层：plugins、features、crates、apps；通过 `service.json` 发现本地服务，支持多服务器与远程机器。
+- 完整架构见 [Desktop 架构](open:server-06-desktop)。
 :::
 
 :::detail TUI 与 Desktop 实现
-- **TUI**（`packages/tui`）：基于 `@opentui/solid` 的 Solid 应用，使用 `@opencode/client` 连服务；路由分为 home 与 session，`feature-plugins` 目录承载 home / prompt / sidebar / system 等特性插件与 storybook 测试条目；支持特性插件、主题 token、键位配置。TUI 中的 `/undo`、`/redo`、`/compact` 等命令最终都转成对 Core/HTTP 的调用（如 `/undo` 调 `revert.stage` 并等待空闲）。
-- **Desktop**（`packages/desktop`，OpenCode Rune）：独立的 Rust/Rune 工作区，包含原生桌面应用、WebGPU 浏览器版本与 Windows 安装引导。它按"渐进披露"分四层：`plugins/`（内置 Psychoscript JS 插件，可热重载）、`features/`（互不依赖的 Rust 特性 crate，如 composer-input、files、history、inbox、mcp、review、settings、subagents、terminal-surface、workspace-tools…）、`crates/`（内核/UI 基础、存储、会话时间线 `session-view`、终端、HTTP/SSE 客户端 `opencode-kit`、插件运行时与契约）、`apps/`（desktop / web / installer 等宿主）。它通过 `service.json` 发现本地服务，并支持多服务器与远程机器。
+- **TUI**（`packages/tui`）：基于 `@opentui/solid` 的 Solid 应用，使用 `@opencode/client` 连服务；路由分为 `home`、`session` 与 `plugin`，`feature-plugins` 目录承载 home / prompt / sidebar / system 等特性插件与 storybook 测试条目（仅 `OPENCODE_STORY` 启用）；支持特性插件、Slot、主题 token、键位配置与乐观更新。TUI 中的 `/undo`、`/redo`、`/compact` 等命令最终都转成对 Core/HTTP 的调用（如 `/undo` 调 `revert.stage` 并等待空闲）。详见 [TUI 架构](open:server-05-tui)。
+- **Desktop**（`packages/desktop`，OpenCode Rune）：独立的 Rust/Rune 工作区，包含原生桌面应用、WebGPU 浏览器版本与 Windows 安装引导。它按"渐进披露"分四层：`plugins/`（内置 Psychoscript JS 插件，可热重载）、`features/`（互不依赖的 Rust 特性 crate，如 composer-input、files、history、inbox、mcp、review、settings、subagents、terminal-surface、workspace-tools…）、`crates/`（内核/UI 基础、存储、会话时间线 `session-view`、终端、HTTP/SSE 客户端 `opencode-kit`、插件运行时与契约）、`apps/`（desktop / web / installer 等宿主）。它通过 `service.json` 发现本地服务，并支持多服务器与远程机器。详见 [Desktop 架构](open:server-06-desktop)。
 :::
 
 ## 3. 远程机器与工作区
@@ -90,15 +90,15 @@ CLI 命令通过 `Runtime.handlers` 按需动态导入具体 handler，启动路
 :::
 
 :::card PTY 与 Push
-- 普通 PTY 每终端最多保留 2 MiB 输出与最近退出 25 个。
-- 持久 PTY 交守护进程管理，重启后可重连并接管运行中终端。
-- `push` 在事件到达时经插件钩子编辑或丢弃后发送通知，并在处理完成后清理。
+- 普通 PTY 是 Location 级内存终端：每终端按 JS 字符串保留约 2 MiB 输出与最近退出 25 个，重连需重新申请 60 秒一次性票据。
+- 持久 PTY 由机器级 `opencode-pty` 守护进程管理（2 MiB 字节回放、controller/observer）；只有显式 handoff（120 秒窗口）才能跨服务重启接管。
+- `push` 在事件到达时经插件钩子编辑或丢弃后发送通知，并在处理完成后清理；PTY 细节见 [PTY 与持久终端](open:server-03-pty)。
 :::
 
 :::detail 远程机器、Workspace/Worktree、PTY 与 Push
 - **Machine**（`packages/core/src/machine/*`，`machines` flag）：把另一台已配对电脑抽象成 `Machine`，提供加密传输（Noise / X25519 握手、Iroh 绑定）、多路复用与 worker 协议；工具路径可以写成 `gpu:/work/train.py` 这样在远程机器上解析与执行，`machine` 工具负责端口转发。服务端 `machine.file.*` / `machine.link` / `machine.update` 等 HTTP 接口暴露给客户端；权限评估会把远程机器的路径大小写规则纳入 `Permission.evaluateOptions`（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
 - **Workspace / Worktree**：`workspace` 表记录远端/工作区绑定；`worktree` 服务为项目创建受管理的 Git 工作树（`Worktree.Service` 校验源目录、目标目录与策略，记录在 `worktree` 表），让一个项目可以同时开多个隔离分支会话。
-- **PTY 与持久终端**：`pty` 管理普通终端缓冲（每个终端最多保留 2 MiB 输出、最近退出 25 个）；`persistent-pty` 把终端交给守护进程并通过可重连 token 提供给客户端，服务重启后可接管正在运行的终端（`persistent-pty/{id}/connect`、`/snapshot` 等接口）；创建时若未传 `command`，会按会话所在 Location 解析配置的 shell（失败回退 `$SHELL`，v2.6.3 起）；`opencode run` 退出时会以 `quiet` 取消本次启动的持久 shell 作业（v2.6.4）。
+- **PTY 与持久终端**：`pty` 是 Location 级内存终端服务（每次连接申请 60 秒一次性 `ticket`，`/api/pty` + WebSocket，输出缓冲按 JS 字符串约 2 MiB、退出保留 25 个）；`persistent-pty` 由独立 Rust 守护进程 `opencode-pty` 管理（`/api/experimental/persistent-pty/*`，2 MiB 字节回放、controller/observer、`takeover` 与 20 秒 keepalive），只有在显式 handoff（`.pty-handoff` sidecar / `OPENCODE_PTY_HANDOFF`，120 秒票据窗口）时新服务才能接管仍在运行的终端；未传 `command` 时按会话 Location 解析配置 shell（失败回退 `$SHELL` 体系，v2.6.3 起）；`opencode run` 退出时会以 `quiet` 取消本次启动的**持久 shell 作业**（不是持久 PTY，v2.6.4）。完整职责、票据、守护进程协议与 Shell 工具分界见 [PTY 与持久终端](open:server-03-pty)。
 - **Push**：`push` 模块支持向手机等设备发送通知（`push` 插件钩子可在发送前编辑或丢弃通知），`PushWatcher` 随服务启动并订阅总线事件（表单创建、权限请求、会话投递等），在事件到达时经 `push.send` 钩子编辑或丢弃后发送，并在权限已回复、表单已处理或会话归档/删除时清理通知。
 :::
 
@@ -176,5 +176,5 @@ type Info = {
 
 :::detail 源码位置
 - 对应源码：`packages/cli/src/{index,commands/commands}.ts`、`cli/src/commands/handlers/*`、`packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`、`packages/desktop/ARCHITECTURE.md`、`packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`、`packages/schema/src/automation.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

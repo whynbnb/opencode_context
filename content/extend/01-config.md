@@ -8,7 +8,7 @@ questions:
   - 配置里的 {env:…} 与 {file:…} 怎么展开？
   - 什么是 Flags，它们与 experimental 配置项什么关系？
   - 改了配置之后为什么不用重启就生效？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 配置系统：分层发现、归一化与热重载
 
@@ -152,7 +152,7 @@ OPENCODE_CONFIG_CONTENT
 - `Config` 的 `changes()` 流是所有领域观察器的输入：`ConfigEntryObserver.observeSources` 让 agents 与 commands 按目录集合重新扫描并 `reload()`；formatter、MCP、plugins、providers、skills、instructions 等则通过 `ConfigEntryObserver.observe`（监听 `config.updated`）或各自的 watcher 重新加载 `State`；
 - 配置重载自身也做防抖与并发合并，避免编辑器保存时抖动；托管来源或集成文档变化走同一条路径；
 - 插件源码（本地目录或 `plugins/` 目录）另有 `ConfigPluginSource` 直接 watch 配置根之外的插件路径，变化后重新激活插件；
-- 监听器本身也在 v2.6.4 补了稳健性：缺失目录不再在启动时反复抖动，技能监听不再反复重置，重新订阅被替换的目录前先等待旧的取消完成。
+- 监听器本身也在 v2.6.4 补了稳健性：缺失目录不再在启动时反复抖动，技能监听不再反复重置，重新订阅被替换的目录前先等待旧的取消完成。v2.6.7 起本地 GUI 插件目录被递归监听（`PluginModule.watch` 支持忽略列表并按其去重），任意保留文件变化会触发 GUI revision 更新与 `plugin.updated`。v2.6.5 起配置编辑 `editConfigJson` 对不存在的路径（`value === undefined` 且路径不存在）直接返回原文，不做无意义写回或格式化。
 
 这就是"改 `AGENTS.md`、加一个 `command/*.md` 或修改 `opencode.json` 的 MCP 配置，无需重启即生效"的机制来源；下一次请求装配会读取新的 agent / 工具 / 指令状态（见上下文模块 [指令系统](open:05-instructions) 与 [请求解剖](open:02-request-assembly)）。
 :::
@@ -225,5 +225,5 @@ OPENCODE_CONFIG_CONTENT
 
 :::detail 源码位置
 - 对应源码：`packages/core/src/config.ts`、`config/{discovery,normalize,watch,variable,integration,markdown}.ts`、`config/plugin/*`、`packages/schema/src/config.ts`、`packages/schema/src/config/{flag,policy,experimental}.ts`、`core/flag.ts`、`core/managed-policy.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

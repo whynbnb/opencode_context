@@ -8,7 +8,7 @@ questions:
   - What happens when a provider rejects or the stream drops?
   - Why can overlong output continue automatically?
   - How is a subagent's context isolated and reported back?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Execution Lifecycle: Drain, Step, and Recovery Branches
 
@@ -135,7 +135,7 @@ advanceToStep():
 :::card Outcome dispatch
 - On completion continue to the next step or return to the idle boundary.
 - Retries do not consume the step quota or redeliver user input.
-- Overlong output inserts a continuation hint; overflow compaction happens at most once per step.
+- Overlong output inserts a continuation hint; an empty stop response continues automatically (at most twice, three consecutive empty stops fail); overflow compaction happens at most once per step.
 :::
 
 :::detail runStep main loop and outcome dispatch
@@ -230,6 +230,11 @@ runStep(first, stepNumber, interruption, stopReason):
                 "Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
         })
         assistantMessageID = new ID
+        continue
+
+      EmptyResponse:               // v2.6.5: finish == "stop" with no visible output
+        // the last 3 user/assistant messages are all empty stops → fail StepFailedError({ type:"empty-response" })
+        // otherwise publish CONTINUE_AFTER_EMPTY_RESPONSE, switch to a new assistant ID, and continue
         continue
 
       Compacted:
@@ -465,10 +470,10 @@ When the `compaction_jobs` flag is on, when the parent session's compaction land
 :::detail Source locations
 | Content | Location |
 | --- | --- |
-| `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L91–306 |
-| `runStep` main loop and recovery flags | `session/runner/llm.ts` L309–529 |
+| `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L97 ff / L115 / L298 |
+| `runStep` main loop and recovery flags | `session/runner/llm.ts` L315–557 (`continueOutputLimit` L486, `continueEmptyResponse` L517–538) |
 | Stale compaction/tool settlement | `session/runner/llm.ts` L531–585 |
-| `attempt` stream handling and error classification | `session/runner/step.ts` L81–441 |
+| `attempt` stream handling and error classification | `session/runner/step.ts` L82 ff (`EmptyResponse` at L434) |
 | Retry policy | `session/runner/retry.ts`, `packages/core/src/model-retry.ts` |
 | Model resolution | `session/runner/model.ts` |
 | Manual compaction entry | `session/session.ts` `Session.compact` |

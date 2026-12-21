@@ -7,7 +7,7 @@ questions:
   - 一个 Agent 由哪些字段定义？
   - 内置的 build / general / explore 有什么区别？
   - 自定义 Agent 的 Markdown 文件放在哪里、怎么合并？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Agent 模型：字段、内置角色与加载
 
@@ -37,7 +37,7 @@ Agent 是 OpenCode 里"一次会话如何思考与行动"的配置单元：它�
 
 :::card 权限与请求配置
 - `permissions` 是有序规则集，运行时 last-match-wins。
-- `request` 目前仅保存 headers / body，v2.6.4 尚未消费。
+- `request` 目前仅保存 headers / body，v2.6.7 尚未消费。
 - `steps` 限制单次执行的步数上限。
 :::
 
@@ -47,7 +47,7 @@ type Agent.Info = {
   id: Agent.ID
   name: string
   model?: Model.Ref              // "provider/model#variant"
-  request: {                     // 配置层只拷贝 headers / body（无 settings）；v2.6.4 请求路径尚未消费
+  request: {                     // 配置层只拷贝 headers / body（无 settings）；v2.6.7 请求路径尚未消费
     headers: Record<string, string>
     body: Record<string, unknown>
   }
@@ -65,7 +65,7 @@ type Agent.Info = {
 - **`mode`**：`primary` 只能作为主会话代理；`subagent` 只能被 `subagent` 工具/子会话使用；`all` 两者皆可。选择列表会过滤掉 `subagent` 与 `hidden`。
 - **`system` vs `instructions`**：`system` 存在时**整体替换**默认 harness 提示词（`baseTranscript` 二选一）；`instructions` 才是在提示之外叠加的指令源（`core/agent`），随"当前选中 agent"以指令增量方式出现/消失（字符串形式会在切换离开时收到一条停止生效的更新；`{ selected, unselected }` 形式则原样发送两段文本）。
 - **`permissions`**：有序规则集（`{ action, resource, effect }`，`effect` 为 `allow | ask | deny`）。运行时评估是 last-match-wins：后加载/更具体的规则覆盖前面的；会话级权限再叠加在 agent 权限之上（见 [Shell 与权限引擎](open:tools-02-shell-permissions)）。
-- **`request`**：配置层只把 headers / body 拷贝进 `Agent.Info.request`（`Config.Provider.Request` 没有 `settings`）；v2.6.4 的 `ModelResolver` 等请求路径尚未读取它。
+- **`request`**：配置层只把 headers / body 拷贝进 `Agent.Info.request`（`Config.Provider.Request` 没有 `settings`）；v2.6.7 的 `ModelResolver` 等请求路径尚未读取它。
 :::
 
 ## 2. 内置 Agent
@@ -209,5 +209,5 @@ configured default_agent（且可选）
 
 :::detail 源码位置
 - 对应源码：`packages/schema/src/agent.ts`、`packages/core/src/agent.ts`、`plugin/agent.ts`、`config/plugin/agent.ts`、`session/context.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

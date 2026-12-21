@@ -8,7 +8,7 @@ questions:
   - How are {env:…} and {file:…} expanded in config?
   - What are Flags, and how do they relate to experimental config options?
   - Why does a config change take effect without a restart?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Configuration System: Layered Discovery, Normalization, and Hot Reload
 
@@ -152,7 +152,7 @@ The main top-level fields of `Config.Info`: `model`, `default_agent`, `permissio
 - `Config`'s `changes()` stream is the input for all domain observers: `ConfigEntryObserver.observeSources` causes agents and commands to rescan their directory sets and `reload()`; formatter, MCP, plugins, providers, skills, instructions, etc. reload their `State` via `ConfigEntryObserver.observe` (listening to `config.updated`) or their own watchers;
 - Config reload itself also debounces and coalesces concurrent events to avoid churn when editors save; changes to managed sources or integration documents go through the same path;
 - Plugin source code (local directories or the `plugins/` directory) is additionally watched directly by `ConfigPluginSource` at plugin paths outside the config root, and plugins are reactivated after changes;
-- The watcher itself gained robustness in v2.6.4: missing directories no longer churn at boot, skill watchers no longer reset repeatedly, and resubscribing a replaced directory awaits the prior unsubscribe first.
+- The watcher itself gained robustness in v2.6.4: missing directories no longer churn at boot, skill watchers no longer reset repeatedly, and resubscribing a replaced directory awaits the prior unsubscribe first. Since v2.6.7 local GUI plugin folders are watched recursively (`PluginModule.watch` accepts an ignore list and de-duplicates by it), and any kept file edit triggers a GUI revision update and `plugin.updated`. Since v2.6.5 config editing via `editConfigJson` returns the original text for an absent path (`value === undefined` and path missing), with no pointless write or reformat.
 
 This is the mechanism behind "editing `AGENTS.md`, adding a `command/*.md`, or changing the MCP config in `opencode.json` takes effect without a restart"; the next request assembly reads the new agent / tool / instruction state (see the context module [Instructions System](open:05-instructions) and [Request Anatomy](open:02-request-assembly)).
 :::
@@ -225,5 +225,5 @@ Context-related flags (`compaction_jobs`, `idle_compaction`, `subagent_join`, `f
 
 :::detail Source locations
 - Corresponding source: `packages/core/src/config.ts`, `config/{discovery,normalize,watch,variable,integration,markdown}.ts`, `config/plugin/*`, `packages/schema/src/config.ts`, `packages/schema/src/config/{flag,policy,experimental}.ts`, `core/flag.ts`, `core/managed-policy.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

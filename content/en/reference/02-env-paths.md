@@ -8,12 +8,12 @@ questions:
   - In what order are config files discovered, and where do managed system sources and project overlays sit?
   - Which OPENCODE_* environment variables are for users, and which are set by OpenCode itself?
   - What are the background service's service.json, database file and log files called, and where are they?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Environment Variables, Directories and Paths
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Path defaults come from `packages/util/src/global-roots.ts` and `util/global.ts`, database naming from `packages/cli/src/database-path.ts`, and config discovery from `packages/core/src/config/discovery.ts`.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Path defaults come from `packages/util/src/global-roots.ts` and `util/global.ts`, database naming from `packages/cli/src/database-path.ts`, and config discovery from `packages/core/src/config/discovery.ts`.
 :::
 
 ## 1. Directories and Paths
@@ -45,7 +45,7 @@ OpenCode's global directories follow XDG conventions: when a HOME is available i
 | `home` | `$HOME` (`os.homedir()`) | Overridable with `OPENCODE_TEST_HOME` for isolated test environments. |
 | `config` | `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode` | Global config and Markdown definition directory; `OPENCODE_CONFIG_DIR` replaces it entirely. |
 | `data` | `$XDG_DATA_HOME/opencode`, else `~/.local/share/opencode` | Persistent data: database, logs, Blobs, snapshots, shell and tool output. |
-| `state` | `$XDG_STATE_HOME/opencode`, else `~/.local/state/opencode` | Runtime state such as the service discovery file `service.json` and leases/locks. |
+| `state` | `$XDG_STATE_HOME/opencode`, else `~/.local/state/opencode` | Service discovery `service.json`, leases/locks, and the persistent PTY daemon runtime directory `pty/<uuid>/` (`service.json`/`service.lock`) plus the `.pty-handoff` sidecar. |
 | `cache` | `$XDG_CACHE_HOME/opencode`, else `~/.cache/opencode` | Cache data; `bin/` holds managed binaries, `npm/` caches auto-installed plugins. |
 | `tmp` | `opencode` inside the system temp directory (e.g. `/tmp/opencode`) | Runtime temporary files, created and resolved to a real path at startup. |
 | `log` | `<data>/log` | Directory of the shared log file, see §4. |
@@ -153,7 +153,8 @@ Config sources layer from lower to higher precedence (full merging, variable sub
 | `OPENCODE_MODELS_PATH` / `OPENCODE_MODELS_URL` / `OPENCODE_DISABLE_MODELS_FETCH` | Point at a local catalog file, a custom catalog URL, or forbid fetching from models.dev | See [Providers and Model Resolution](open:model-01-providers-models-auth). |
 | `OPENCODE_PASSWORD` / `OPENCODE_SERVER_PASSWORD` | Service password used when connecting to an explicit `--server`, running manually or running standalone | The latter is the legacy name; the local service password can also be stored in `service.json` via `opencode service set password`. |
 | `OPENCODE_API_KEY` | API key for OpenCode's own provider | Other providers declare their env var names via their integration/catalog; config can also use `{env:VAR}`. |
-| `OPENCODE_PTY_HANDOFF` | Carries persistent PTY handoff information when the CLI restarts the service process | Internal protocol field; do not set it manually. |
+| `OPENCODE_PTY_HANDOFF` | Carries persistent PTY handoff information when the CLI restarts the service process | Internal protocol field; do not set it manually; the server reads and deletes it at startup, with a 120s ticket window. |
+| `OPENCODE_PTY_BIN` / `OPENCODE_PTY_SOCKET_DIR` / `OPENCODE_NODE_PTY_PATH` | Path to the `opencode-pty` daemon binary / Unix socket directory (absolute, no `..`) / Node node-pty module path | See [PTY and Persistent Terminals](open:server-03-pty). |
 :::
 
 ## 4. Service Discovery, Logs and Retention

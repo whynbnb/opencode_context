@@ -7,12 +7,12 @@ questions:
   - What do Boundary, Anchor, Epoch and Projection mean throughout these docs?
   - How do Provider, Integration, Credential and Identity relate to one another?
   - Where should I go to read the full explanation of a given term?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Glossary: Chinese–English Terms and Concept Index
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Each entry gives a one-line definition; “See” jumps straight to the chapter that explains the mechanism. Terms are grouped by module and share the same chapter anchors in both languages.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Each entry gives a one-line definition; “See” jumps straight to the chapter that explains the mechanism. Terms are grouped by module and share the same chapter anchors in both languages.
 :::
 
 ## 1. Sessions, Storage and Organization
@@ -167,7 +167,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ## 5. Source Index
 
 :::detail Source locations
-- Term sources: the module chapters in this repository (each “See” links directly) and `sample/opencode` v2.6.4 source
+- Term sources: the module chapters in this repository (each “See” links directly) and `sample/opencode` v2.6.7 source
 - Cross-module schemas and core implementations: `packages/schema/src/*.ts`, `packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`, `packages/server/src/{auth,cors,remote-access}.ts`, `packages/ai/src/{provider-error,schema/errors}.ts`
 - Term consistency: when editing the glossary, update both Chinese and English rows and verify constants and field names against the chapters
 :::

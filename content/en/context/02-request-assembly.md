@@ -7,7 +7,7 @@ questions:
   - What exactly does the request sent to the model contain on each step?
   - In what order are AGENTS.md and the system prompt concatenated?
   - How is maxTokens computed?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Request Anatomy: How System, Tools, and Messages Are Assembled
 
@@ -105,7 +105,7 @@ Additional details:
 :::
 
 :::card Tool guidance and model specialisation
-- `shell`, `write`, `edit` and `question` inject guidance for the current tool set.
+- `shell`, `write` and `edit` inject guidance for the current tool set; since v2.6.5 no dynamic `question` guidance is injected.
 - With Code Mode and the `execute` tool, the parallel tool-call line is replaced.
 - `session.context` hooks specialise per model and insert the model identity part.
 :::
@@ -135,11 +135,10 @@ system = [
 | `shell` | Prefer dedicated tools, fall back to shell; do not chain commands with separators like `echo "====";` |
 | `write` | Use write to create/replace whole files, prefer edit for local modifications |
 | `edit` | Explain `oldString`/`newString`, unique match, `replaceAll` |
-| `question` | Use the `question` tool instead of plain-text questions when a user decision is truly needed |
 
 Furthermore, when `full_codemode` is enabled and the `execute` tool exists in the toolset, `model-request.ts` replaces the "parallel tool calls" line in the system prompt with the Code Mode parallel hint (`CODEMODE_PARALLEL_LINE`), telling the model that each `execute` is a whole model turn and work should be batched in a single script.
 
-The above is only the raw pair of parts produced by `baseTranscript`. When `SessionModelRequest.prepare` triggers the `session.context` hooks, `OptimizePlugin` replaces or appends `system[0]` with a model-specific prompt according to the model, `IdentityPlugin` inserts `# Your Model` right after `system[0]` (shifting the instruction baseline to `system[2]`), and a local environment may push a worktree hint at the end. See [System Prompt](open:06-system-prompt) for the section-by-section analysis of the default prompt, the model matching rules, and the full loading pipeline.
+The above is only the raw pair of parts produced by `baseTranscript`. When `SessionModelRequest.prepare` triggers the `session.context` hooks, `OptimizePlugin` replaces or appends `system[0]` with a model-specific prompt according to the model, `IdentityPlugin` inserts `# Your Model` right after `system[0]` (shifting the instruction baseline to `system[2]`), and a local environment may push a worktree hint at the end. v2.6.5 (`5f11fd99a1`) reverted dynamic `question` guidance, so `render()` keeps only `shell`, `write` and `edit`. See [System Prompt](open:06-system-prompt) for the section-by-section analysis of the default prompt, the model matching rules, and the full loading pipeline.
 
 > Note: the base prompt depends only on the **set of tool names** (and the `full_codemode` flag); all sessions with the same tool set get exactly the same bytes, making it the most stable prompt-cache prefix.
 
@@ -240,12 +239,11 @@ See the "Message Projection and History Boundary" chapter for the full message c
 2. reconstruct system / messages / options / tools from hooks' return object
 3. if full_codemode and execute tool exists → replaceCodeModeParallel(system)
 4. split generation options and provider native options
-5. ai.request({ model, http: { headers: session affinity headers, fetch }, affinity, cache: { ttl }, system, messages, tools, toolChoice, ... })
+5. ai.request({ model, http: { headers: session affinity headers, fetch }, affinity, cache: { ttl }, system, messages, tools, ... })
 6. unsupportedParts(messages, capabilities, provider, api)   // replace media unsupported by the model with text descriptions
 7. boundMedia(messages, mediaLimits?.bounds(session.id, model))  // trim by media byte/count budget
-8. session.model.request hook (baseURL / headers can be rewritten)
-9. if http.request / http.response hooks exist → wrap an http interceptor
-10. if webSocket == "session" and model transport == websocket → ws interceptor (handshake/send/receive hooks)
+8. provider(scope, session.projectID, base)  // triggers session.model.request and adds User-Agent/x-opencode-project/x-opencode-client; wraps an http interceptor when http.request/http.response hooks exist
+9. if webSocket == "session" and model transport == websocket → ws interceptor (handshake/send/receive hooks)
 ```
 
 ### 5.1 Output Limit Fitting `outputLimit`
@@ -271,20 +269,24 @@ That is, `maxTokens` is not only constrained by the model catalog's output limit
 ### 5.2 Request Headers and Affinity
 
 ```ts
+// Session affinity headers on the ai.request base (model-request.ts)
 headers = {
   "x-opencode-session-id": session.id,
   "x-opencode-parent-session-id": parentID?,          // subagent
   "x-session-affinity": affinity, "X-Session-Id": affinity,
   "x-parent-session-id": parentID?,
+  "x-opencode-session": affinity,
+}
+// SessionModelRequest.provider() adds these when triggering session.model.request
+providerHeaders = {
   "User-Agent": App.useragent,
   "x-opencode-project": session.projectID,
-  "x-opencode-session": affinity,
   "x-opencode-client": app.name,
 }
 affinity = session.parentID ?? session.fork?.sessionID ?? session.id   // see session/affinity.ts
 ```
 
-`affinity` makes **subagents share the parent session's cache routing and forks share the source session's routing**. The `affinity` field of `ai.request` takes the last 64 characters only when it has the form `ses_<64 hex>`; `cache.ttl` comes from the model config (not passed when unconfigured).
+`affinity` makes **subagents share the parent session's cache routing and forks share the source session's routing**. The `affinity` field of `ai.request` takes the last 64 characters only when it has the form `ses_<64 hex>`; `cache.ttl` comes from the model config (not passed when unconfigured). Since v2.6.5 the three identity headers (`User-Agent` / `x-opencode-project` / `x-opencode-client`) are no longer placed in the base `ai.request`, but added by the shared `SessionModelRequest.provider()` when triggering `session.model.request`; `Generate.text` (HTTP `generate.text` and Code Mode `llm()`) reuses that `provider()`. Stateless requests carry only a one-off `x-opencode-session` plus those provider headers, without session affinity or parent headers (the parent session ID exists only in the `model.request` hook scope).
 :::
 
 ## 6. Assembly Sequence Diagram
@@ -331,9 +333,10 @@ runStep:
 | --- | --- |
 | `select` / `load` / instruction ordering | `packages/core/src/session/context.ts` L185–299 |
 | Base prompt template | `packages/core/src/session/runner/prompt/system.txt`, `session/system-prompt.ts` |
-| `baseTranscript` | `packages/core/src/session/model-request.ts` L116–146 |
-| `outputLimit` | `packages/core/src/session/model-request.ts` L106–114 |
-| `prepare` pipeline | `packages/core/src/session/model-request.ts` L464–669 |
+| `baseTranscript` | `packages/core/src/session/model-request.ts` L135–157 |
+| `outputLimit` | `packages/core/src/session/model-request.ts` L105–113 |
+| `prepare` pipeline | `packages/core/src/session/model-request.ts` L480–690 |
+| `provider()` / identity headers and HTTP hooks | `packages/core/src/session/model-request.ts` L637–690 |
 | Model resolution and title model | `packages/core/src/session/runner/model.ts`, `session/context.ts` `selectTitle` |
 | Session affinity | `packages/core/src/session/affinity.ts` |
 :::

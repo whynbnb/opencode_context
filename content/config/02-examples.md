@@ -9,7 +9,7 @@ questions:
   - 怎么接入一个 OpenAI 兼容网关或自定义模型，并覆盖上下文窗口、价格与推理变体？
   - 怎么调整压缩、工具输出、媒体和缓存保活？
   - 怎么配置 MCP、插件、公司身份与实验性开关？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 配置配方：常见场景的使用例子
 
@@ -616,7 +616,7 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
 :::card 格式化与 LSP
 - `formatter` 未配置时不启用任何格式化器；`true` 启用已安装工具对应的内置格式化器。
 - 对象形式按名称覆盖，`command` 中的 `$FILE` 替换为被写入文件路径。
-- `lsp` 字段与 formatter 类似；v2.6.4 的 LSP 运行时仍为 TODO。
+- `lsp` 字段与 formatter 类似；v2.6.7 核心的 LSP 运行时仍为 TODO。
 :::
 
 :::card 环境与客户端行为
@@ -650,7 +650,7 @@ Issue #$1：请先复现，再修复并补充测试。当前工作区状态：
 ```
 
 - `formatter` 不配置时不会启用任何格式化器；设为 `true` 启用全部已安装工具对应的内置格式化器；对象形式按名称覆盖（`command` 中的 `$FILE` 替换为被写入文件的路径，`disabled: true` 关闭内置格式化器）。同一键在低优先级文档设为布尔值时重置之前所有设置。
-- `lsp` 的 `command` / `extensions` / `env` / `initialization` 与 formatter 类似；v2.6.4 核心的 LSP 运行时仍以 TODO 存在，配置用于对齐未来与客户端能力。
+- `lsp` 的 `command` / `extensions` / `env` / `initialization` 与 formatter 类似；v2.6.7 核心的 LSP 运行时仍以 TODO 存在，配置用于对齐未来与客户端能力。
 - `worktree.directory` 相对项目主检出目录解析，支持 `~/`；`watcher.ignore` 追加到 Location 监听忽略列表。
 - `enterprise.url` 配置企业分享服务；`share` 字段（`manual` / `auto` / `disabled`）保留在 schema 中，但 v2.6.x 核心已不再消费它（`session.share` 键位标记为 "session sharing was removed"）。
 :::

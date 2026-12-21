@@ -8,7 +8,7 @@ questions:
   - 为什么压缩后指令更新通知消失了？
   - 指令来源为什么那样排序？
   - Undo / Redo 对上下文和缓存有什么影响？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 指令系统：值增量、哈希 Blob 与纪元
 

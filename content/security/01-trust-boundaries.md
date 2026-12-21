@@ -8,12 +8,12 @@ questions:
   - 远程访问、配对设备与远程机器分别受哪些开关和策略控制？
   - 哪些边界由权限引擎兜底，哪些地方只是依赖用户判断（如 --auto、插件与 MCP）？
   - 密钥、凭据和配置在磁盘或输出里如何被保护与脱敏？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 信任边界与访问控制
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。本章把分散在服务、工具、会话与配置模块中的安全机制串成一张信任边界图，细节点击链接回原章节；数据落盘与隐私见下一章 [数据落盘与隐私](open:security-02-data-privacy)。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。本章把分散在服务、工具、会话与配置模块中的安全机制串成一张信任边界图，细节点击链接回原章节；数据落盘与隐私见下一章 [数据落盘与隐私](open:security-02-data-privacy)。
 :::
 
 ## 1. 资产与信任边界总览
@@ -70,7 +70,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::card 短期票据
 - 媒体与文件 URL 用独立 key 签名、绑定具体路径、TTL 3600 秒的票据，不能当会话凭证，密码轮换同样失效。
-- WebSocket 升级（PTY、持久 PTY、MCP 客户端、浏览器流隧道）使用一次性、短期专用票据，避免把密码放进 URL。
+- WebSocket 升级（PTY、持久 PTY、MCP 客户端、浏览器流隧道）使用一次性、60 秒 TTL 专用票据（`x-opencode-ticket: 1` + Origin 校验签发），避免把密码放进 URL；PTY 终端 API 不经过 Shell 工具权限引擎。
 :::
 
 :::card 令牌与重定向
@@ -88,7 +88,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 配对会话 | 浏览器/设备用一次性配对码换取会话 Cookie；Cookie 由服务密码经 HMAC-SHA256 派生签名，`Max-Age` 400 天（RFC 6265bis 上限）；**轮换密码会让所有已配对会话与媒体票据立刻失效**。 |
 | 配对码 | `ServerPairing.issue()` 生成 16 字节随机码，缓存 TTL **5 分钟**且只能消费一次；`opencode pair` 打印一次性链接（`--remote` 走远程隧道，`--url` 指定外部地址）。 |
 | 媒体与文件票据 | 媒体文件 URL 无法带 Header，改用独立 key 签名、绑定到具体路径、TTL **3600 秒**的短期票据；不能当会话凭证，密码轮换同样失效。 |
-| WebSocket 升级票据 | PTY、持久 PTY、MCP 客户端与浏览器流隧道等 WebSocket 升级路径用一次性、短期的专用票据通过 `authorization` 中间件，避免把密码放进 URL。 |
+| WebSocket 升级票据 | PTY、持久 PTY、MCP 客户端与浏览器流隧道等 WebSocket 升级路径用一次性、TTL 60 秒的专用票据（`crypto.randomUUID()`，容量 10,000，`Cache.invalidateWhen` 原子消费）通过 `authorization` 中间件；普通 PTY 绑定 `ptyID + directory + workspaceID`，持久 PTY 仅绑定 `ptyID`；签发需 `x-opencode-ticket: 1` 触发 CORS 预检并校验 Origin，升级 handler 再校验一次 Origin。 |
 
 - 中间件顺序与鉴权豁免路径见 `packages/server/src/middleware/authorization.ts`；隧道/机器链路的 WebSocket 握手在各自处理器内校验自己的票据或密钥。
 - **令牌与重定向**：`auth_token` 查询参数与 Basic 头都会被解析为凭据；日志中间件会对请求目标做脱敏，避免查询中的凭据落日志（见 [鉴权与本地服务发现](open:server-01-http-api-events-sdk)）。
@@ -137,7 +137,9 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::detail 浏览器边界细节
 - **默认允许的 Origin**：`http://localhost:*`、`http://127.0.0.1:*`、`oc://renderer*`、`tauri://localhost`、`http(s)://tauri.localhost`、`*.opencode.ai` 的 HTTPS 子域，以及同 Host 的 Origin；其它来源必须通过 `serve --cors <origin>`（可重复）或服务配置 `cors` 加入白名单。
 - **CORS 响应头**：中间件暴露 `etag` 与 `vary` 以便浏览器端缓存校验（v2.6.4 弱 ETag/304）；CORS 只控制浏览器能否跨域读取响应，**不能替代鉴权**。
-- **WebSocket 跨站防护**：PTY、MCP、浏览器隧道等升级处理器会校验 Origin（`isAllowedRequestOrigin`），并依赖专用票据；自定义 Header 强制预检，阻止跨站页面直接开终端。
+- **WebSocket 跨站防护**：PTY、MCP、浏览器隧道等升级处理器会校验 Origin（`isAllowedRequestOrigin`）并依赖专用票据；自定义 Header `x-opencode-ticket: 1` 强制预检，阻止跨站页面直接开终端。带票据的 connect URL 在预路由与 `authorization` 中间件中豁免凭据检查，由 handler 原子消费票据；无票据仍需正常认证，RemoteAccess `pair: deny` 同样覆盖 PTY/WS。
+- **PTY 终端 API 的边界**：普通 PTY / 持久 PTY 的创建终端接口只受服务认证、票据/Origin 与 RemoteAccess 策略保护，**不经过**模型 `shell` 工具的权限引擎；任何持有服务凭证或有效票据的客户端都可以直接 spawn 终端命令。终端输出/回放/snapshot 也不经过 `EnvSecret.redactor` 脱敏（仅 `shell` 工具输出在 `env_secrets` 开启时脱敏），详见 [PTY 与持久终端](open:server-03-pty)。
+- **MCP OAuth 与 GUI 插件边界**：MCP OAuth 仅对与目标服务器**同源**的请求携带该服务器配置的 `headers`（`init.headers` 覆盖配置头，跨源不发送，`oauth.ts` `loggedFetch`，v2.6.5）；GUI 插件 `plugin.gui?include=files` 只读本地插件目录，受 `realpath` containment、忽略 `.git/node_modules/target`、UTF-8 fatal 解码与深度 16 / 512 文件 / 单文件 2 MiB / 总计 16 MiB 限制，超限返回 `filesError`；本地 GUI 插件目录由 watcher 监听（忽略 `.git/node_modules/target`）以触发 `plugin.updated`。
 :::
 
 ## 5. 工具权限与审批

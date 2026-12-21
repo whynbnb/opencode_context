@@ -8,12 +8,12 @@ questions:
   - Promise 与 Effect 两套插件 API 怎么写，常用的 transform 域和 hook 回调字段有哪些？
   - 怎样注册自定义工具、复用或封装一个 Provider 接入包？
   - 怎样用 CLI、curl、@opencode/client 与内嵌 @opencode/sdk 调用或测试扩展？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 扩展开发入门：可运行示例与接口速查
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。插件 API 文档与实现见 `packages/plugin/README.md`、`packages/plugin/src/{README.md,effect/README.md}`、`packages/plugin/src/promise/*`、`packages/plugin/src/effect/*`；工具 schema 见 `packages/schema/src/tool.ts`；SDK/客户端见 `packages/sdk/README.md` 与 `packages/client/README.md`。机制背景先读 [插件扩展与 MCP](open:extend-02-plugins-mcp)。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。插件 API 文档与实现见 `packages/plugin/README.md`、`packages/plugin/src/{README.md,effect/README.md}`、`packages/plugin/src/promise/*`、`packages/plugin/src/effect/*`；工具 schema 见 `packages/schema/src/tool.ts`；SDK/客户端见 `packages/sdk/README.md` 与 `packages/client/README.md`。机制背景先读 [插件扩展与 MCP](open:extend-02-plugins-mcp)。
 :::
 
 ## 1. 最小可运行插件（Promise API）
@@ -206,7 +206,7 @@ export default Plugin.define({
 | `session.prompt` | `sessionID`、`messageID`、`prompt`、`metadata?`、`delivery` | 消息入队前（组装入队项时）；可改 prompt、metadata、delivery。 |
 | `session.compaction` / `session.generate` / `session.title` | 对应的上下文与请求字段；`compaction` 设 `result` 可跳过模型摘要直接给结果；`title` 设 `result` 可直接给标题。 | 辅助请求与压缩构造钩子（请求用途 `kind` 区分 `primary` / `compaction` / `title` / `generate`）。 |
 | `session.retry` | `sessionID`、`agent`、`model`、`error`、`attempt`、`decision`（`{ retry: boolean, delay?: number }`） | 重试决策；例如 `attempt >= 3` 时 `{ retry: false }`。 |
-| `session.experimental.model.resolve` / `session.model.request` / `session.http.request` / `session.http.response` | 分别含 `model`、`baseURL`/`headers`、`request`/`response` 等可改字段；`kind` 标明请求用途 | 解析前改模型路线，HTTP 请求/响应改写（实验性）。 |
+| `session.experimental.model.resolve` / `session.model.request` / `session.http.request` / `session.http.response` | 分别含 `model`、`baseURL`/`headers`、`request`/`response` 等可改字段；`kind` 标明请求用途（v2.6.5 起 `provider()` 统一注入 `User-Agent`/`x-opencode-project`/`x-opencode-client` 并复用该钩子给无状态 `Generate.text` / Code Mode `llm()`，其 scope 只有 `sessionID/agent/model/kind:"generate"`） | 解析前改模型路线，HTTP 请求/响应改写（实验性）。 |
 | `session.experimental.step` / `session.experimental.idle` / `session.fork` | `step` 含 `first` 与 `messages`；`idle` 含 `sessionID` 与 `background` 列表；`fork` 含 `sessionID` | 观察/注入时机（`step` 的 `messages` 会作为 user 消息进入步骤；`idle` 可调用 `ctx.session.synthetic(...)` 续跑）。 |
 | `session.experimental.ws.*` | `url` / `headers` / `frame` | WebSocket 握手与帧改写（实验性）。 |
 | `tool.execute.before` / `tool.execute.after` | `tool`、`info?`、`codemode`、`sessionID`、`agent`、`messageID`、`id`、`input`；`after` 还带 `status` 与 `result` / `error` | `before` 是唯一可失败的钩子（抛 `Tool.Error` 即拒绝，可改工具名与输入）；`after` 用于观察结果/错误。 |

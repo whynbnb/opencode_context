@@ -7,7 +7,7 @@ questions:
   - After a tool call is moved to the background, how does its result get back to the session?
   - What does Undo/Redo change in the persistence layer?
   - Where are large files, media, and shell output stored, and for how long?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Background Jobs, Revert, and Data Retention
 
@@ -26,7 +26,7 @@ A session is more than message rows: long commands, subagents, and Code Mode scr
 :::
 
 :::card Completion notifications and settlement
-- On completion, a synthetic message keyed by `notificationID` wakes the parent session.
+- On completion, a synthetic message keyed by `notificationID` wakes the parent session; admission carries `wake: true` and rings the doorbell in the same commit transaction, and `completeBackground(notificationID)` no longer transfers `wake_on_restart`.
 - While the parent is busy, settlement can hold across idle turns; jobs whose result was taken by `wait` do not notify twice.
 - In-process completed jobs keep only the 25 most recent.
 :::
@@ -59,7 +59,7 @@ type Info = {
 
 - **Recovery descriptor (Recovery)**: `shell` (command), `subagent` (parent/child session IDs and description), `codemode` (run ID), `path`, etc.; jobs are written to the `job` table so the service can recover after a restart, and `pendingBackground` / `runningBackground` / `unacknowledgedBackground` expose unsettled states.
 - **Blocking and backgrounding**: `block` makes the caller block and wait; `background` / `backgroundAll` moves running work into the background and frees the current Step; `BlockingParent` marks a "session-level background request" so nested waits each keep their own timeout.
-- **Completion notification**: when a job ends it updates to `completed/error/cancelled` and wakes the parent session through the synthetic message corresponding to `notificationID`; `completeBackground(notificationID)` settles it and deletes the notification row. When the parent session is busy, settlement can `hold` across idle turns; jobs whose result is taken by a `wait` no longer send a duplicate notification (`collectors` / `delivered`).
+- **Completion notification**: when a job ends it updates to `completed/error/cancelled` and wakes the parent session through the synthetic message corresponding to `notificationID`; since v2.6.5 synthetic admission carries `wake: true` and calls `SessionDoorbell.ring` inside the event commit transaction (except `resume: false`), and `completeBackground(notificationID)` only settles and deletes the notification row without taking `wakeParent` or writing `session_inbox.wake_on_restart`. When the parent session is busy, settlement can `hold` across idle turns; jobs whose result is taken by a `wait` no longer send a duplicate notification (`collectors` / `delivered`); reverting sessions are muted by the doorbell.
 - **Retention cap**: in-process completed jobs keep only the most recent `COMPLETED_LIMIT = 25`, older ones are evicted from the in-memory table (durable rows and notifications are cleaned up separately by settlement status).
 - **Subagent report**: `SubagentReport.prepare` uses `SessionBackground.outstanding` to check whether the subagent still has unfinished non-durable background work (regular shell, grandchild agents, etc.); `Job.prepareSubagentReport` marks the background Job as reported, and `Job.recordSubagentReport` only writes the result into an outbox row in the `job` table. The actual parent-session synthetic report (`<background-result kind="subagent">`, which has `state="running"` with a wait list when there is unfinished work) is written by `SubagentCompletion.deliver` through `sessions.synthetic` (see [Execution Lifecycle](open:04-step-lifecycle)).
 :::
@@ -90,7 +90,7 @@ Undo in the persistence layer has three steps; `session/revert.ts` handles files
 | --- | --- | --- | --- |
 | **stage** (`/undo`) | `SessionRevert.stage` | Reads `snapshot.start` of each assistant message after the revert point and restores those files to the `start` tree; diffs before and after to obtain the `files` diff | Emits `session.revert.staged` → projector writes `session_v2.revert = { messageID, snapshot, files }`; `repl.forget(sessionID)` discards REPL bindings |
 | **clear** (`/redo`) | `SessionRevert.clear` | Restores files to their pre-stage state using the recorded `snapshot` and `files` | Emits `session.revert.cleared` → `revert = null`; `repl.forget` |
-| **commit** (when sending new input or `/compact`) | `SessionRevert.commit` | Files no longer change | Emits `session.revert.committed` → deletes `session_message` rows with `seq >= boundary` (including compaction checkpoints) and `session_inbox` rows with `enqueued_seq >= boundary`, clears `revert`, and rewinds instruction state (`InstructionState.rewind`; see [Instruction System](open:05-instructions)) |
+| **commit** (when sending new input or `/compact`) | `SessionRevert.commit` | Files no longer change | Emits `session.revert.committed` → deletes `session_message` rows with `seq >= boundary` (including compaction checkpoints) and `session_inbox` rows with `enqueued_seq >= boundary`, clears `revert` and `doorbell` (v2.6.5), and rewinds instruction state (`InstructionState.rewind`; see [Instruction System](open:05-instructions)) |
 
 Key points:
 
@@ -175,5 +175,5 @@ Key points:
 
 :::detail Source locations
 - Corresponding source: `packages/core/src/job.ts`, `packages/core/src/job/*`, `session/revert.ts`, `session/projector.ts`, `snapshot.ts`, `blob-store.ts`, `session/blob.ts`, `kv.ts`, `tool-output.ts`, `shell.ts`, `file-retention.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

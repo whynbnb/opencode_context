@@ -7,7 +7,7 @@ questions:
   - 为什么尽量不改写已发送过的前缀？
   - Claude 1M 窗口为什么压缩在 367k？
   - OpenAI 的窗口上限是怎么被插件改写的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Prompt Cache 亲和设计与 Provider 限制适配
 
@@ -207,7 +207,7 @@ hook(event):
 - 只有持久化 runner 的主请求与原生压缩 `compactNatively` 的 compaction 请求可以使用 stateful WebSocket（`webSocket: "session"`）；
 - 空闲超时 `SessionModelTransport.IDLE_TIMEOUT_MS = 30 分钟`（或模型 `chunkTimeout`）；
 - ws 与 HTTP 两套钩子族（`session.http.request/response`、`session.experimental.ws.handshake/send/receive`）都会被提供，由实际路由决定使用哪条通道；
-- `session.model.request` 钩子可改写最终请求的 `baseURL` 与 `headers`（`model-request.ts` L561–574）。
+- `session.model.request` 钩子可改写最终请求的 `baseURL` 与 `headers`（`model-request.ts` 的 `provider()` L637–657；v2.6.5 起 `provider()` 同时注入 `User-Agent`/`x-opencode-project`/`x-opencode-client`，无状态 `Generate.text`/Code Mode `llm()` 只带一次性 `x-opencode-session` 与这三个头，不带 session affinity/父会话头）。
 :::
 
 ## 3. 何时缓存会（刻意）失效
@@ -243,9 +243,9 @@ hook(event):
 | --- | --- |
 | 指令排序与设计注释 | `session/context.ts` L251–272 |
 | 摘要/预计算缓存策略 | `session/compaction.ts`（多处注释与 `precompute`/`next`） |
-| 亲和与会话头 | `session/affinity.ts`、`session/model-request.ts` L521–540 |
+| 亲和与会话头 | `session/affinity.ts`、`session/model-request.ts` L541–557 |
 | 缓存 TTL 解析 | `session/usage.ts` L9–24 |
-| 模型专属状态重放 | `session/runner/to-llm-message.ts` L243–331、`session/history.ts` L36–91 |
+| 模型专属状态重放 | `session/runner/to-llm-message.ts` L243–331、`session/history.ts` L29–91 |
 | 签名学习 | `session/thinking-signature.ts` |
 | OpenAI caps | `plugin/provider/openai-context-caps.ts` |
 | Claude caps | `plugin/provider/claude-context-caps.ts` |

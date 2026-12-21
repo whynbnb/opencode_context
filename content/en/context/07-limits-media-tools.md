@@ -7,7 +7,7 @@ questions:
   - What does the model see when tool output is too large?
   - What if there are too many images or the model does not support images?
   - Why don't screenshots blow up the history every time?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Tool Output and Media: Truncation, Degradation, and Adaptive Budgets
 
@@ -325,11 +325,11 @@ Media budgeting and compaction interact at several points:
 | --- | --- |
 | Unified tool output truncation and disk write | `packages/core/src/tool-output.ts` |
 | Attachment ingestion and image normalization | `packages/core/src/session/prompt.ts` |
-| `unsupportedParts` / `replaceMedia` | `packages/core/src/session/model-request.ts` L148–325 |
-| `boundMedia` / `bound` / `measureMedia` | `packages/core/src/session/model-request.ts` L327–434 |
+| `unsupportedParts` / `replaceMedia` | `packages/core/src/session/model-request.ts` L330 / L249 |
+| `boundMedia` / `bound` / `measureMedia` | `packages/core/src/session/model-request.ts` L375 / L412 / L362 |
 | Learned media limits | `packages/core/src/session/media-limit.ts` |
 | Media statistics constants | `packages/core/src/session/compaction.ts` L178–184 (estimation side) |
-| Media recovery wiring | `packages/core/src/session/runner/llm.ts` L433–444, `runner/step.ts` L252–297 |
+| Media recovery wiring | `packages/core/src/session/runner/llm.ts` around L441, `runner/step.ts` around L267 |
 | Tool-side pagination | `packages/core/src/tool/read-filesystem.ts`, `tool/plugin/read.ts`, `tool/plugin/grep.ts` |
 | Config | `packages/schema/src/config/media.ts`, `config/tool_output` (see `config/plugin/observers.ts`) |
 :::

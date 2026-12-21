@@ -7,7 +7,7 @@ questions:
   - 上下文大小是怎么估算的？
   - 什么时候触发自动压缩？
   - UI 里的上下文用量分桶怎么算出来？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 度量与预算：Token 估算、窗口上限与上下文用量分析
 
@@ -415,7 +415,7 @@ UI 可以用这些数字画出"距离自动压缩还有多远"。
 | `calculateCeiling` / `summaryRoom` / `inputWindow` | `session/compaction.ts` L1354–1382 |
 | `hasMeasuredPrompt` / `measuredPrompt` | `session/compaction.ts` L1384–1406 |
 | `due` | `session/compaction.ts` L596–605 |
-| 输出上限 `outputLimit` | `session/model-request.ts` L106–114 |
+| 输出上限 `outputLimit` | `session/model-request.ts` L105–113 |
 | 上下文用量 `get` / `raw` | `session/context-usage.ts` L807–1033 |
 | 用量校准 `attributeEpoch` | `session/context-usage.ts` L595–788 |
 | 分类规则 | `session/context-usage-classify.ts` |

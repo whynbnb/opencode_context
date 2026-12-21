@@ -8,12 +8,12 @@ questions:
   - 配置文件按什么顺序被发现？系统托管来源和项目覆盖在哪一层？
   - 哪些 OPENCODE_* 环境变量是给用户用的，哪些由 OpenCode 自动设置？
   - 后台服务的 service.json、数据库文件和日志文件叫什么、在哪？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 环境变量、目录与路径
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。路径默认值来自 `packages/util/src/global-roots.ts` 与 `util/global.ts`，数据库命名为 `packages/cli/src/database-path.ts`，配置发现见 `packages/core/src/config/discovery.ts`。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。路径默认值来自 `packages/util/src/global-roots.ts` 与 `util/global.ts`，数据库命名为 `packages/cli/src/database-path.ts`，配置发现见 `packages/core/src/config/discovery.ts`。
 :::
 
 ## 1. 目录与路径
@@ -45,7 +45,7 @@ OpenCode 的全局目录遵循 XDG 约定：能取到 HOME 时使用 XDG 根目�
 | `home` | `$HOME`（`os.homedir()`） | 可用 `OPENCODE_TEST_HOME` 覆盖，用于隔离测试环境。 |
 | `config` | `$XDG_CONFIG_HOME/opencode`，未设置时 `~/.config/opencode` | 全局配置与 Markdown 定义目录；`OPENCODE_CONFIG_DIR` 可整体替换。 |
 | `data` | `$XDG_DATA_HOME/opencode`，未设置时 `~/.local/share/opencode` | 数据库、日志、Blob、快照、Shell 与工具输出等持久数据。 |
-| `state` | `$XDG_STATE_HOME/opencode`，未设置时 `~/.local/state/opencode` | 服务发现文件 `service.json` 与租约/锁等运行状态。 |
+| `state` | `$XDG_STATE_HOME/opencode`，未设置时 `~/.local/state/opencode` | 服务发现文件 `service.json`、租约/锁，以及持久 PTY 守护进程运行时目录 `pty/<uuid>/`（`service.json`/`service.lock`）与 `.pty-handoff` sidecar。 |
 | `cache` | `$XDG_CACHE_HOME/opencode`，未设置时 `~/.cache/opencode` | 缓存数据；`bin/` 为托管二进制，`npm/` 为自动安装的插件缓存。 |
 | `tmp` | 系统临时目录下的 `opencode`（如 `/tmp/opencode`） | 运行期临时文件，启动时创建并解析为真实路径。 |
 | `log` | `<data>/log` | 共享日志文件所在目录，见 §4。 |
@@ -153,7 +153,8 @@ OpenCode 的全局目录遵循 XDG 约定：能取到 HOME 时使用 XDG 根目�
 | `OPENCODE_MODELS_PATH` / `OPENCODE_MODELS_URL` / `OPENCODE_DISABLE_MODELS_FETCH` | 指定本地模型目录文件、自定义目录 URL，或禁止从 models.dev 拉取 | 见 [Provider 与模型解析](open:model-01-providers-models-auth)。 |
 | `OPENCODE_PASSWORD` / `OPENCODE_SERVER_PASSWORD` | 连接显式 `--server`、手动启动或 standalone 服务时使用的服务密码 | 后者为兼容旧名；本地服务也可用 `opencode service set password` 写入 `service.json`。 |
 | `OPENCODE_API_KEY` | OpenCode 自家 Provider 的 API Key | 其余 Provider 的环境变量名由各自集成/模型目录声明；也可在配置里用 `{env:VAR}`。 |
-| `OPENCODE_PTY_HANDOFF` | CLI 重启服务进程时传递持久 PTY 交接信息 | 内部协议字段，用户不要设置。 |
+| `OPENCODE_PTY_HANDOFF` | CLI 重启服务进程时传递持久 PTY 交接信息 | 内部协议字段，用户不要设置；服务启动立即读取并删除，票据 120 秒窗口。 |
+| `OPENCODE_PTY_BIN` / `OPENCODE_PTY_SOCKET_DIR` / `OPENCODE_NODE_PTY_PATH` | 指定 `opencode-pty` 守护进程二进制 / Unix socket 目录（必须绝对路径且不含 `..`）/ Node 适配的 node-pty 模块路径 | 详见 [PTY 与持久终端](open:server-03-pty)。 |
 :::
 
 ## 4. 服务发现、日志与保留

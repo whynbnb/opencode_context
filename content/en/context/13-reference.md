@@ -7,12 +7,12 @@ questions:
   - What are the defaults for the key constants?
   - Which invariants must be remembered?
   - Is there a one-page end-to-end pseudocode?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Reference: Constants, Invariants, End-to-End Pseudocode, and Source Index
 
 :::detail Scope and source
-> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.4 (`sample/opencode`, commit `a448ad5c1c`); after upgrading the source, verify each item in this chapter.
+> This chapter is a quick-reference manual. All constants are taken from OpenCode v2.6.7 (`sample/opencode`, commit `adc7011828`); after upgrading the source, verify each item in this chapter.
 :::
 
 ## 1. Constants Quick Reference
@@ -51,6 +51,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `UNKNOWN_WINDOW` | `200_000` | Same as above |
 | `SUMMARY_OUTPUT_FLOOR` | `32_000` | Same as above |
 | `SHRINK_STEPS` | `[0.85, 0.7, 0.5, 0.35]` | Same as above |
+| Empty-response continuation limit | The last 3 user/assistant messages all empty stops → fail (at most 2 continuations, `{ type: "empty-response" }`) | `session/runner/llm.ts` L517–538 |
 | `TRANSCRIPT_LEVELS` | `[0, 1, 2, 3, 4]` (full / clipped output / no output / user only / omitted) | Same as above |
 | `TRANSCRIPT_CLIP` | `2_000` characters (1000 each from start and end) | Same as above |
 | `IMAGE_TOKEN_ESTIMATE` | `1_500` | Same as above |
@@ -113,7 +114,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `TITLE` minimum reasoning-effort variant priority | `none` → `minimal` → `low` (`low` only when ranked lower than the current variant) | `session/context.ts` |
 | Continuation cap | Fails when the last 3 entries are all assistant with `finish == "length"` (i.e., at most 2 continuations) | `session/runner/llm.ts` |
 | General retry | Initial + up to 10 retries (`Timeout` up to 3; unreachable networks have a separate 1-hour budget), jittered exponential backoff | `model-retry.ts` |
-| Default `maxTokens` (title/generate) | Not set; compaction does not apply `WINDOW_HEADROOM` | `session/model-request.ts` L493–499 |
+| Default `maxTokens` (title/generate) | Not set; compaction does not apply `WINDOW_HEADROOM` | `session/model-request.ts` L505–518 |
 :::
 
 ## 2. Key Invariants

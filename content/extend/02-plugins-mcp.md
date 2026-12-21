@@ -8,7 +8,7 @@ questions:
   - 插件钩子有哪些域、按什么顺序触发？
   - MCP 服务器怎么连接、共享连接与掉线恢复？
   - MCP 的工具、提示词和说明怎么进入会话？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 插件扩展与 MCP
 
@@ -54,7 +54,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 - 本地目录插件可以是单文件，也可以是带 `package.json` 的目录（由 `Host.resolve` 找 `server` / `tui` / `rpc` / `gui` 入口）；npm 包在本地不存在时由 `Npm` 自动安装并缓存到 `~/.cache/opencode/npm/<cacheKey>/<generation>/node_modules`（按包与目标分代）。
 - **组织策略**：`plugin.use` 策略可拒绝某插件目标；被拒的插件不会加载（对 npm 包同时匹配解析后的目标与原始 spec）。
-- **热重载**：插件源路径（含配置根之外的本地路径）由 `ConfigPluginSource` 与 watcher 监听；`PluginModule` 在本地插件源码摘要变化后重新加载、生成新的 source version（`revision = JSON.stringify([operation, version])`），变化后重新激活并替换旧 generation；`Plugin.Service.awaitActivation` 让会话入口等待插件激活完成后再读取命令、技能、钩子与模型目录。
+- **热重载**：插件源路径（含配置根之外的本地路径）由 `ConfigPluginSource` 与 watcher 监听；`PluginModule` 在本地插件源码摘要变化后重新加载、生成新的 source version（`revision = JSON.stringify([operation, version])`），变化后重新激活并替换旧 generation；`Plugin.Service.awaitActivation` 让会话入口等待插件激活完成后再读取命令、技能、钩子与模型目录。v2.6.7 起本地 GUI 插件的 `./gui-experimental` 目录整体被递归监听（忽略 `.git`/`node_modules`/`target`），任意保留文件编辑都会改变包含文件哈希的 GUI revision 并发布 `plugin.updated`。
+- **GUI 插件文件包**（v2.6.6 起）：`server.plugin.gui` 支持 `include=files` 与 `revision` 查询；`Plugin.GuiBundle` 新增可选 `files: GuiFile[]`（`{ path, content }`，UTF-8）与 `filesError`；文件收集只读本地插件目录（`plugin.toml`、`icons/**/*.svg`、`.js/.jsx/.ts/.tsx/.json/.html/.css/.wgsl`，跳过 `.d.ts`/点目录/`node_modules`/`target`），限制深度 16、512 文件、单文件 2 MiB、总计 16 MiB，`realpath` 防越界；`revision = sha256([gui.revision, files])`，与客户端传入 revision 相同时不重发文件。这使 Web 与远程服务器客户端也能运行本地 GUI 插件。
 - **上下文能力**：插件拿到 `Context`（`packages/plugin/src/effect/plugin.ts`），包含 `app`、`location`、`options` 以及各领域对象：`agent`、`command`、`model`、`provider`、`integration`、`tool`、`skill`、`mcp`、`session`、`permission`、`storage`（KV 命名空间为 `plugin:` + 对插件 id 逐字符十六进制编码 + `:`）、`event`、`rpc`、`websearch`、`worktree`、`reference` 等，以及挂在 `ctx.experimental` 下的 `artifact`、`automation`、`push`；每个领域要么提供 `transform(editor => …)` 修改注册表（agent/tool/command/skill/provider/model…），要么提供 `hook(name, cb)` 监听运行期钩子。
 :::
 
@@ -153,7 +154,7 @@ Core 内的 `plugin/*.ts` 既是功能实现也是插件范例：`opencode.agent
 - **超时**：`timeout` 的三个字段在 schema 中都可选、无内置默认值；运行时未配置时默认 `startup` 30 秒、`catalog` 30 秒、`execution` 12 小时（挂接到已有会话的调用为 10 分钟）；上面示例里的数值只是示例。
 - **协议协商**：`protocol` 支持 `"auto"`（默认：先探测 `2026-07-28` 修订版，不支持则回退 legacy）、`"legacy"`（initialize 握手，最高支持 `2025-11-25` 修订版）与 `"2026-07-28"`（强制该版本，不兼容则失败）。
 - **共享连接池**（`McpPool`）：`pool` 决定多个目录配置相同服务器时是否共享一条连接。remote 默认 `true`，local 默认 `false`；只有协商到 `2026-07-28` 的连接才可共享（legacy 或被池握手拒绝的服务器在本进程生命周期内回退为每目录独立连接）。共享 key 由客户端信息、超时、协议、服务器配置与**凭据 ID**等共同决定（密钥只以指纹参与），所以不同账号不会串线。
-- **认证**：remote 服务器可配置 `oauth`（标准 OAuth 流程，另有 `headers` 静态头）或 `identity`（用某个 OIDC 身份的 Bearer token）；OAuth 凭据保存在全局凭据表并关联一个 integration，`refresh` / `revoke` 复用凭据模块的串行刷新逻辑（见 [Provider 与模型解析](open:model-01-providers-models-auth) 相关小节）。CLI 提供 `opencode mcp list/add/auth/logout`；无头或不可交互环境可走表单/配对流程。发现文档里的 issuer 接受含 `{tenantid}` 的 Microsoft Entra 模板（v2.6.4）；晚到的未知响应只记 debug 日志，不再覆盖断连原因（v2.6.3）。
+- **认证**：remote 服务器可配置 `oauth`（标准 OAuth 流程，另有 `headers` 静态头）或 `identity`（用某个 OIDC 身份的 Bearer token）；OAuth 凭据保存在全局凭据表并关联一个 integration，`refresh` / `revoke` 复用凭据模块的串行刷新逻辑（见 [Provider 与模型解析](open:model-01-providers-models-auth) 相关小节）。CLI 提供 `opencode mcp list/add/auth/logout`；无头或不可交互环境可走表单/配对流程。发现文档里的 issuer 接受含 `{tenantid}` 的 Microsoft Entra 模板（v2.6.4）；晚到的未知响应只记 debug 日志，不再覆盖断连原因（v2.6.3）。v2.6.5 起 `loggedFetch` 仅对与目标服务器**同源**的请求合并其配置 `headers`（`init.headers` 覆盖同名键），跨源请求不携带，避免配置敏感头泄漏给第三方 OAuth 端点。
 - **工具与命名空间**：服务器列出的工具注册进当前 Location 的工具表并归属该服务器命名空间；在 Code Mode 下默认通过 `execute` 的 `tools["<namespace>"].…` 暴露（`codemode: false` 可关闭）；同时提供 `list_mcp_resources` / 资源读取、`list_mcp_events`（实验性 MCP Events 订阅，状态 `pending / active / ended`）等内置工具。服务器暴露的 prompts 会被 `opencode.command` 注册成 `/server:prompt` 命令（见 [Commands、Skills 与子代理编排](open:agent-02-commands-skills-subagent)）。
 :::
 
@@ -235,6 +236,6 @@ Starting { started, settled, retained?, retry? }
 ## 7. 源码索引
 
 :::detail 源码位置
-- 对应源码：`packages/core/src/plugin.ts`、`plugin/{hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 对应源码：`packages/core/src/plugin.ts`、`plugin/{gui,hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

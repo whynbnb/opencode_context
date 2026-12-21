@@ -7,12 +7,12 @@ questions:
   - How is the context of OpenCode 2.x composed?
   - When are compaction or maintenance triggered?
   - What are Boundary, Anchor, and Epoch?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Overview: OpenCode 2.x LLM Context Maintenance Mechanism
 
 :::detail Scope and source
-> This document is based on the `sample/opencode` source code (OpenCode **v2.6.4**, commit `a448ad5c1c`) and covers only the **2.0+ architecture**, excluding 1.x and earlier versions. Every conclusion can be traced to `packages/core/src/session/`, `packages/core/src/instructions/`, and `packages/ai/src/` in the repository.
+> This document is based on the `sample/opencode` source code (OpenCode **v2.6.7**, commit `adc7011828`) and covers only the **2.0+ architecture**, excluding 1.x and earlier versions. Every conclusion can be traced to `packages/core/src/session/`, `packages/core/src/instructions/`, and `packages/ai/src/` in the repository.
 :::
 
 ## 1. What Is "Context Maintenance"
@@ -173,7 +173,7 @@ The `LLMRequest` finally received by the model is assembled from four pieces:
 
 Among them:
 
-- The **system prompt** is rendered by `SessionSystemPrompt.make(toolNames)` based on `session/runner/prompt/system.txt`, injecting guidance for tools such as `shell`/`write`/`edit`/`question` into `${OPENCODE_TOOL_GUIDANCE}`; then `session.context` hooks apply model-specific specialisation (`OptimizePlugin`), insert `# Your Model` at `system[1]` (`IdentityPlugin`), and push a worktree hint when applicable; if the agent defines its own `system`, the agent's text is used directly and model specialisation is skipped. See [System Prompt](open:06-system-prompt) for the section-by-section analysis and the full loading pipeline.
+- The **system prompt** is rendered by `SessionSystemPrompt.make(toolNames)` based on `session/runner/prompt/system.txt`, injecting the `shell`/`write`/`edit` tool guidance into `${OPENCODE_TOOL_GUIDANCE}` (v2.6.5 reverted the dynamic question guidance; see [System Prompt](open:06-system-prompt)); then `session.context` hooks apply model-specific specialisation (`OptimizePlugin`), insert `# Your Model` at `system[1]` (`IdentityPlugin`), and push a worktree hint when applicable; if the agent defines its own `system`, the agent's text is used directly and model specialisation is skipped. See [System Prompt](open:06-system-prompt) for the section-by-section analysis and the full loading pipeline.
 - The **instruction baseline** is the rendered result of the "initial instruction values" at the start of each step, stored in `instruction_state.initial_values`, concatenated in a fixed order to maximize prompt cache reuse.
 - **History messages** are the rows read by `SessionHistory.entriesForRunner` after the "most recent replayable compaction boundary", converted by `toLLMMessages`; certain rows (`agent-switched`, `idle`, in-progress compaction, placeholder records for background shells, etc.) are skipped directly.
 - **There are also plugin hooks before and after the request**: `session.context`, `session.model.request`, `session.http.request/response`, `session.retry`, etc. can rewrite system, messages, tools, options, and headers (`model-request.ts`).

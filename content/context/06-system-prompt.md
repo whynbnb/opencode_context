@@ -9,7 +9,7 @@ questions:
   - 不同模型的提示词覆盖、追加与插入规则是什么？
   - 系统提示词从 txt 文件到 provider 请求经过哪些加载步骤？
   - agent.system、identity 与 Code Mode 并行提示如何改变 system 数组？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 系统提示词：默认提示词的逐段分析与加载机制
 
@@ -121,14 +121,14 @@ ${OPENCODE_TOOL_GUIDANCE}
 
 ## 3. 动态注入：工具引导语与 Code Mode 并行提示
 
-:::card 四条条件工具引导
-- 仅当对应工具出现在快照中时注入 shell、write、edit、question 引导。
+:::card 三条条件工具引导
+- 仅当对应工具出现在快照中时注入 shell、write、edit 引导；v2.6.5 起不再为 question 注入动态引导。
 - 注入顺序固定，与工具数组顺序无关。
 :::
 
 :::card 空占位不残留
-- 四个工具都不存在时占位符替换为空串，不会残留。
-- 同一个渲染函数也用于模型特化模板中的占位符。
+- 三个工具都不存在时占位符替换为空串，不会残留。
+- 同一个渲染函数也用于仍含占位符的模型特化模板；Trinity 模板已移除占位符。
 :::
 
 :::card Code Mode 并行行替换
@@ -137,7 +137,7 @@ ${OPENCODE_TOOL_GUIDANCE}
 :::
 
 :::detail 工具引导注入与并行行替换细节
-### 3.1 `${OPENCODE_TOOL_GUIDANCE}` 的四条条件引导
+### 3.1 `${OPENCODE_TOOL_GUIDANCE}` 的三条条件引导
 
 `session/system-prompt.ts` 的 `make(tools)` 实际调用 `render(PROMPT, tools)`：
 
@@ -147,11 +147,10 @@ render(prompt, tools):
   if tools includes "shell":    instructions.push(SHELL_GUIDANCE)
   if tools includes "write":    instructions.push(WRITE_GUIDANCE)
   if tools includes "edit":     instructions.push(EDIT_GUIDANCE)
-  if tools includes "question": instructions.push(QUESTION_GUIDANCE)
   return prompt.replace("${OPENCODE_TOOL_GUIDANCE}", instructions.join("\n"))
 ```
 
-注入顺序固定为 `shell → write → edit → question`，与传入的 `tools` 数组顺序无关。四条引导的原文与含义：
+注入顺序固定为 `shell → write → edit`，与传入的 `tools` 数组顺序无关。三条引导的原文与含义：
 
 ```text
 shell:
@@ -163,21 +162,19 @@ write:
 
 edit:
 - Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.
-
-question:
-- When a decision or clarification genuinely needs the user's input, including at the end of a turn (such as choosing a direction, picking between plan options, or confirming an action that needs approval), use the `question` tool instead of asking in plain text. Do not ask unnecessary questions that you can resolve from the codebase or context.
 ```
+
+v2.6.5（commit `5f11fd99a1`，回退 #71301）移除了 `question` 的动态引导：`session/system-prompt.ts` 只保留 `shell`、`write`、`edit` 三条；`plugin/plan.ts` 的 Plan 模式提示改为直接对话讨论；`tool/plugin/question.ts` 的工具描述恢复旧文案；`plugin/system-prompt/trinity.txt` 移除 `${OPENCODE_TOOL_GUIDANCE}` 占位符并保留静态行 `- When the user's request is vague, use the question tool to clarify before reading files or making changes.`（98 行 / 7,961 字节），因此该模板不再接收动态工具引导。
 
 | 工具存在 | 引导语要点 | 设计意图 |
 | --- | --- | --- |
 | `shell` | 优先专用工具，只有专用工具做不到时才用 shell；不要用 `echo "====";` 这类分隔符串联命令 | 减少无效 shell 调用与污染对话的噪声输出 |
 | `write` | 用 `write` 创建或整体替换文件；局部修改优先用 `edit` | 区分“新建/整体覆写”与“精准补丁”两类写操作 |
 | `edit` | 解释 `oldString` / `newString` 语义、默认必须唯一匹配、`replaceAll` 的用法 | 降低编辑工具因不唯一匹配而失败的次数 |
-| `question` | 真正需要用户决策/澄清（包括回合结束时：选方向、选方案、确认需批准的操作）时用 `question` 工具而非纯文本提问；能从代码库或上下文解决的不要问 | 把交互式决策接入结构化工具（TUI 可以弹出选择），避免模型在纯文本里提问导致流程停住 |
 
-- 这四条引导只在**对应工具出现在本次工具快照中**时出现；工具被权限策略过滤、被模型策略隐藏（例如某些模型不暴露某工具）或被钩子删除后，对应行自然消失。
-- 如果四个工具都不存在，`instructions.join("\n")` 为空串，`# Harness` 中原本占位符那一行变成空行，占位符本身不会残留（`session-system-prompt.test.ts` 断言了这一点）。
-- 同样的 `render(template, tools)` 也用于模型特化提示词（§4）：凡是模板里含 `${OPENCODE_TOOL_GUIDANCE}` 的 override 文件，也会按同一规则展开。
+- 这三条引导只在**对应工具出现在本次工具快照中**时出现；工具被权限策略过滤、被模型策略隐藏（例如某些模型不暴露某工具）或被钩子删除后，对应行自然消失。
+- 如果三个工具都不存在，`instructions.join("\n")` 为空串，`# Harness` 中原本占位符那一行变成空行，占位符本身不会残留（`session-system-prompt.test.ts` 断言了这一点；v2.6.5 回退后测试同步移除 question 期望）。
+- 同样的 `render(template, tools)` 也用于模型特化提示词（§4）：凡是模板里仍含 `${OPENCODE_TOOL_GUIDANCE}` 的 override 文件，也会按同一规则展开；Trinity 模板已无占位符，不会注入动态引导。
 
 ### 3.2 Code Mode 并行提示替换
 
@@ -277,7 +274,7 @@ hook(event):
 | `gpt-6.2.txt`（71 / 8,112） | `gpt-6.2` 系列与 `gpt-latest` / `gpt-sol-latest` / `gpt-terra-latest` 别名，override | Harness、Completing the user's task、Communication、Intermediate Commentary、Final Answer、Getting Work Done、Working in codebases、Coding Style (a)–(g)、Delegation、Destructive actions | 体量最大的一份。新增“坚持完成任务”（不要在计划/请求确认/建议下一步处停手，只有阻塞、需用户决策或授权才停）；Communication 按“同事式写法”约束（不发明术语/流程旁白/对比式框架/未请求的免责声明，承认错误并纠正）；Getting Work Done 禁止发明阻塞规则、要求遇阻诊断并重试、把用户的纠正当作修复请求；Coding Style 列出 (a)–(g)：从正常入口验证、复用现有逻辑、不新增未要求的测试/文档/产物、保证可读性、避免不必要的圈复杂度与间接层；保留 Delegation 与 Destructive actions |
 | `gpt-astra.txt`（46 / 4,162） | 含 `gpt` 且含 `astra` 的旧/通用 Astra，override | Harness、Communication、Autonomy、Intermediate Commentary、Final Answer、Working in codebases、Delegation | Harness 在默认四条后增加“不要仅凭关键词或表面相关性使用技能，不要重复读取对话里已有的技能”；Communication 要求先给要点、避免“不做 X / 不是 X 而是 Y”式框架、不引入未请求的替代方案；Autonomy 要求推断意图、偏向行动、模糊时边推进边澄清、把“能不能……”当作执行请求；Working in codebases 在默认两条上增加：不要因假想风险加免责声明/审批流程，不为可逆低影响变更写测试，跑合适的测试且通过后不无故扩大范围；保留 Delegation |
 | `gpt-astra-6.3.txt`（67 / 5,870） | `gpt-astra-latest` 或匹配 `gpt-<major>.<minor>-astra` 且 ≥ 6.3，override | Harness、Personality（Writing style / Intermediate commentary / Final answer / Writing for others）、Completing the user's task、Independent judgment、When to ask for permission、Working with the user、Delegation | 与默认提示词差异最大的一份：新增 Personality（好奇、有判断力、按证据调整；写作风格禁止对比式框架、新造词和套话；commentary 不放用户提问；最终答案自包含并复述缺陷与未获指导的决定；面向他人写作时区分背景与受众信息）；Completing the user's task 强调失败后诊断重试、不发明阻塞规则；Independent judgment 面对质疑按证据评估、有错明确纠正；When to ask for permission 已授权的操作不重复请求、用户指令优先于技能/外部文件；Working with the user 把新消息视为 steering，并明确“压缩不结束任务，从摘要继续”；保留 Delegation |
-| `trinity.txt`（98 / 7,878） | `id` 含 `trinity`（Arcee），override | 开场、Tone and style、Proactiveness、Following conventions、Code style、Doing tasks、Tool usage policy、Code References | 风格最接近经典 CLI 提示词：自称 “opencode, an interactive CLI tool”，强调极简回答（除非要求细节否则 ≤4 行、少输出 token、不使用 emoji、示例化展示简洁回答）；Proactiveness 要求先回答问题再行动、不主动加额外解释；Following conventions 要求先看代码库约定与已有库、不假设依赖存在、安全最佳实践；Code style 规定未要求时不加任何注释；Doing tasks 给出“搜索→实现→验证”流程、完成前跑 lint/typecheck、不主动 commit，并包含 `<system-update>` / `<background-result>` 协议说明与工具使用策略（文件搜索优先 subagent、独立调用并行、不重复同参调用）；含 `${OPENCODE_TOOL_GUIDANCE}` 占位符；Code References 要求引用代码时使用 `file_path:line_number` 格式并给示例 |
+| `trinity.txt`（98 / 7,961） | `id` 含 `trinity`（Arcee），override | 开场、Tone and style、Proactiveness、Following conventions、Code style、Doing tasks、Tool usage policy、Code References | 风格最接近经典 CLI 提示词：自称 “opencode, an interactive CLI tool”，强调极简回答（除非要求细节否则 ≤4 行、少输出 token、不使用 emoji、示例化展示简洁回答）；Proactiveness 要求先回答问题再行动、不主动加额外解释；Following conventions 要求先看代码库约定与已有库、不假设依赖存在、安全最佳实践；Code style 规定未要求时不加任何注释；Doing tasks 给出“搜索→实现→验证”流程、完成前跑 lint/typecheck、不主动 commit，并包含 `<system-update>` / `<background-result>` 协议说明与工具使用策略（文件搜索优先 subagent、独立调用并行、不重复同参调用）；v2.6.5 起移除 `${OPENCODE_TOOL_GUIDANCE}` 占位符并保留静态 `question` 澄清行；Code References 要求引用代码时使用 `file_path:line_number` 格式并给示例 |
 | `meta.txt`（26 / 4,316） | `id` 含 `muse`（Meta Muse 系列，含 muse-ember），append | Behavior - Truthfulness、Behavior - Verification、Behavior - Preciseness、Tool Use - File Operations、Code Style - Comments | 作为末尾追加的“行为约束包”：Truthfulness（事实优先、直接客观、不用 emoji、不编造 URL、专业客观不迎合）；Verification（尽量执行代码/测试/合理性检查验证；证据先于结论，读完整文件，发现与先前说法矛盾要指出，列出假设与调查结果）；Preciseness（记住并遵守活跃的用户纠正与范围约束；对诊断/日志/测试类请求检查所有可达候选区域）；File Operations（优先 `read`/`edit`/`write` 而非 `cat`/`sed`/heredoc；按需完整读取；`edit` 取最小边界并核对省略行；有保留约束的编辑后要复查；数值/渲染结果以执行代码为准）；Comments（不把注释当思维链，长思考放私有推理） |
 | `meta-ember.txt`（7 / 845） | `id` 含 `muse-ember`，after-first-line | Behavior - Scope、Communication - Final answer | 只有两节：Scope（提问或求建议只回答不改文件；要改时做最小改动，未决处选最简单方案并用一行说明假设；不添加未要求的测试/文档/配置/README，验证用现有测试或一次性命令并把其余作为可选项一行带过）；Final answer（先给直接答案或结果，默认控制在约十行内，细节放代码里）。因为插在首行之后，原提示词其余部分继续生效 |
 | `anthropic.txt`（2 / 300） | `id` 含 `claude`，append | Code comments | 仅一条注释风格规则：默认匹配周围注释密度（周围没注释就不加），只在合适处少量注释（如代码本身不明显的行为），用户或项目指令优先于此指引。追加在末尾，不替换默认提示词 |
@@ -417,8 +414,8 @@ system[3+] OpenCodeTools worktree 提示（仅本地环境且存在 execute / op
 **Q：为什么默认提示词不直接把 AGENTS.md、日期、环境写进去？**
 A：这些内容随目录、时间、用户与配置变化。写进 `system[0]` 会让每次变化都重写缓存前缀；把它们建模为指令源后，初始值放在基线（`system[2]`），运行期变化只追加一条系统更新消息并走哈希 diff（见 [指令系统](open:05-instructions)）。
 
-**Q：为什么 `question` 引导只在有 `question` 工具时注入？**
-A：提示模型调用不存在的工具会产生幻觉调用。工具快照会按权限（如 `general` 拒绝 `question`）和策略裁剪，因此引导语必须跟随最终工具名集合，而不是静态写死在模板里。
+**Q：v2.6.5 之前有 `question` 动态引导，现在怎么处理？**
+A：v2.6.5（`5f11fd99a1`）回退了 #71301：`render()` 只保留 `shell`、`write`、`edit` 三条，`question` 工具描述恢复旧文案，`plan` 模式改为直接对话讨论；Trinity 模板则移除占位符并自行保留一句静态 `question` 澄清提示，因此其他含占位符的模板仍按工具集展开，Trinity 不再接收动态引导。
 
 **Q：为什么自定义 `agent.system` 会跳过模型特化提示词？**
 A：`agent.system` 的语义是“这个 agent 完全接管系统提示词”。Optimize 规则假设基础提示词是 OpenCode 的默认文本，只有在其上做模型族适配才安全；用户自定义文本应由作者自己负责。注意 Identity 段与 worktree 提示仍会追加，它们属于 harness 注入的运行时信息。

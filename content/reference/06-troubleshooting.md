@@ -7,12 +7,12 @@ questions:
   - 遇到问题先看哪里：日志、debug 命令和路径在哪？
   - 配置不生效、模型不可用、权限被拒、压缩失败、MCP 连不上分别怎么排查？
   - 哪些现象其实不是 bug，而是规则顺序或设计取舍？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 故障排查：症状、诊断与处理
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。本章把分散在各模块的排错要点按“现象 → 原因 → 诊断/处理”重新梳理，并链回展开机制；命令与参数细节见 [CLI 命令速查](open:reference-03-cli)，路径与环境变量见 [环境变量、目录与路径](open:reference-02-env-paths)。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。本章把分散在各模块的排错要点按“现象 → 原因 → 诊断/处理”重新梳理，并链回展开机制；命令与参数细节见 [CLI 命令速查](open:reference-03-cli)，路径与环境变量见 [环境变量、目录与路径](open:reference-02-env-paths)。
 :::
 
 ## 1. 日志与诊断入口
@@ -61,7 +61,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card 服务状态与地址
 - `opencode service status` 停止时打印 `stopped`；`opencode service restart` 重启。
 - 查看 `<data>/log`；`opencode debug paths state` 确认 `service.json` 路径。
-- `--standalone` 可在当前进程内绕过后台服务复现问题。
+- `--standalone` 通过私有 `serve --stdio --port 0` 子进程绕过后台服务复现问题（stdin 租约，不共享后台服务）。
 :::
 
 :::card 版本、配对与残留进程
@@ -74,7 +74,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 现象 | 常见原因与处理 |
 | --- | --- |
 | 提示 `Server at … requires a password; set OPENCODE_PASSWORD`（401） | 显式 `--server` 或已存在密码的后台服务需要密码；设置 `OPENCODE_PASSWORD`（或兼容名 `OPENCODE_SERVER_PASSWORD`），或在服务端用 `opencode service set password` 写入 `service.json`。 |
-| 后台服务起不来或连不上 | 用 `opencode service status` 看输出（停止时打印 `stopped`），`opencode service restart`；查看 `<data>/log` 日志；`opencode debug paths state` 确认 `service.json` 路径；`--standalone` 可以在当前进程内绕过后台服务复现/排查。 |
+| 后台服务起不来或连不上 | 用 `opencode service status` 看输出（停止时打印 `stopped`），`opencode service restart`；查看 `<data>/log` 日志；`opencode debug paths state` 确认 `service.json` 路径；`--standalone` 可以启动私有 `serve --stdio --port 0` 子进程绕过后台服务复现/排查。 |
 | 客户端提示后台服务版本不兼容 | `service-probe` 发现健康协议不兼容或版本过低会要求更新/重启：运行 `opencode upgrade` 或 `opencode service restart`。 |
 | 不确定服务在哪、监听哪个端口 | 后台服务把 `{ id, version, url, pid, password? }` 写入 state 目录的 `service.json`（默认 `~/.local/state/opencode/service.json`）；`opencode debug paths state` 可打印目录。 |
 | 首次远程访问失败或无法配对 | 远程配对需要 `opencode pair --remote`（首次暴露到公网在非交互环境还需 `-y/--yes`）；托管策略 `experimental.server.pair` 可能关闭配对/隧道。 |
@@ -252,7 +252,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card 后台任务与 Blob
-- 服务重启后凭 `job` 表与 `wake_on_restart` 恢复；完成结果通过合成通知唤醒父会话。
+- 服务重启后凭 `job` 表与 `session_v2.doorbell`（旧 `wake_on_restart` 启动迁移后清零）恢复；完成结果通过合成通知入队并原子响铃唤醒父会话。
 - Blob 仍被消息或 inbox 引用时删除报 `InUseError`。
 - 无引用后由 5 秒周期回收清理。
 :::
@@ -269,7 +269,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Undo 报忙碌或没有效果 | 会话执行中调用 `revert.stage` 会返回 `BusyError`，需先中断并等待空闲；`stage` 只恢复文件并写回退标记，真正的历史删除发生在下一次发送输入或 `/compact` 触发 `commit` 时。 |
 | Undo 后文件没被恢复 | 确认不是 `files: false`、`snapshots` 未被关闭、处于本地环境且项目是 Git 仓库；非 Git 项目快照为 no-op。 |
 | Redo 后消息没回来/旧消息已消失 | `clear` 用记录的 `snapshot` 与 `files` 恢复文件并清空 `revert`；`commit` 删除 `seq >= boundary` 的消息与 inbox 行且不可逆，压缩 checkpoint 被删则边界回退到更早检查点。 |
-| 后台子代理/长命令结果丢失 | 服务重启后凭 `job` 表与 `wake_on_restart` 恢复；完成结果通过合成通知唤醒父会话；在 `run` 退出时本次启动的持久 shell 会被 quiet 取消。 |
+| 后台子代理/长命令结果丢失 | 服务重启后凭 `job` 表与 `session_v2.doorbell`（旧 `wake_on_restart` 启动迁移后清零）恢复；完成结果通过合成通知入队并原子响铃唤醒父会话；在 `run` 退出时本次启动的持久 shell 会被 quiet 取消。 |
 | 删一个 Blob 报 `InUseError` | 仍被消息或 inbox 引用时禁止删除；先删除/回退引用它的内容，或等待无引用后由 5 秒周期回收清理。 |
 | 数据库文件位置不对/多出带通道名的 `.db` | 非 `latest`/`dev`/`beta`/`next`/`prod` 通道默认用 `opencode-<channel>.db`；用 `OPENCODE_DB` 指定文件或 `:memory:`，或 `OPENCODE_DISABLE_CHANNEL_DB=1` 强制 `opencode.db`。 |
 | 导出会话包含敏感信息 | `opencode session export` 可加 `--sanitize` 脱敏转录与文件数据；`opencode auth export` 会输出含密钥的 JSON，注意保管。 |
@@ -305,7 +305,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 现象 | 常见原因与处理 |
 | --- | --- |
 | MCP 连接超时或工具目录一直不出现 | 配置的 `timeout.startup` / `catalog` / `execution` 在 schema 中可选；运行时默认 30 秒 / 30 秒 / 12 小时（挂接到已有会话的调用 10 分钟）；先用 `opencode mcp list` 看状态，再查日志。 |
-| MCP OAuth 登录失败或刷新失败 | remote OAuth 凭据保存在全局凭据表并关联 integration；用 `opencode mcp auth` / `logout` 重试；issuer 支持含 `{tenantid}` 的 Microsoft Entra 模板（v2.6.4）；晚到的未知响应只记 debug 日志（v2.6.3）。 |
+| MCP OAuth 登录失败或刷新失败 | remote OAuth 凭据保存在全局凭据表并关联 integration；用 `opencode mcp auth` / `logout` 重试；issuer 支持含 `{tenantid}` 的 Microsoft Entra 模板（v2.6.4）；同源 OAuth 请求才会携带服务器配置的 headers（v2.6.5）；晚到的未知响应只记 debug 日志（v2.6.3）。 |
 | MCP 服务器命令找不到/环境变量缺 | 本地 MCP 的 `environment` 不会自动继承全部 shell 环境；检查配置里的 `environment` 字段与启动命令路径。 |
 | 插件加载失败或钩子不执行 | 插件需导出 `define({ id, effect/setup })`（或 `@opencode/plugin` Promise API）；组织策略 `plugin.use` 可拒绝加载；npm 包自动安装失败时检查网络与 `~/.cache/opencode/npm` 缓存；`effect` 必须作为 peerDependency 且不打包第二份，否则与宿主实例不一致会加载失败。 |
 | 插件执行报 Effect 内部模块错误 | 宿主只提供 Effect 的公开子路径；插件导入 `effect/internal/*` 之类私有路径会加载失败并提示路径。 |

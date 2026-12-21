@@ -7,7 +7,7 @@ questions:
   - Why doesn't compaction have to wait for the summary to finish?
   - What happens when you come back after an hour of idleness?
   - Why does native compaction stop working when you switch models?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Background Precompute, Idle Compaction, and Native Compaction
 
@@ -498,5 +498,5 @@ Native checkpoints are non-portable state bound to the model/account, therefore:
 | provider compaction config | `packages/schema/src/provider.ts` L38–44, `model-resolver.ts` L660 |
 | `canCompact` / `compact` | `packages/ai/src/text.ts`, `packages/ai/src/route/client.ts` |
 | Lazy deletion flags | `packages/schema/src/config/flag.ts` (`idle_compaction`, `compaction_jobs`) |
-| `resume` call site | `session/runner/llm.ts` L219–253 |
+| `resume` call site | `session/runner/llm.ts` around L232 |
 :::

@@ -7,7 +7,7 @@ questions:
   - How are tools registered and updated? Which built-in tools are there?
   - What is the validation, hook, and error normalization pipeline for one tool call?
   - How is each Step's tool snapshot trimmed?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Tool Registration, Execution, and Snapshots
 
@@ -148,6 +148,7 @@ Input JSON
 - **Nested call visibility**: a tool called inside one `execute` in Code Mode has its own `CallID`, but permission requests are attributed via `Permission.nested(call, parent)` to the outer call row for display; the outcome of `execute.before` is reused directly after suspension and resume, and is not triggered again.
 - **Code Mode tool catalog**: `options.codemode` determines the tool's signature in the `execute` sandbox (use `pinned: true` to keep it in the catalog, or customize `description/input/output` to shorten the signature); `snapshot()` produces `codeModeCatalog`, which `CodeModeTool` turns into a `tools.<path>(...)` catalog. Tools without a `codemode` option also enter the catalog by default, but those with `codemode: false` (such as `subagent`) do not.
 - **Persistent REPL guidance** (v2.6.4): in persistent REPL mode, `execute` tells the model to keep intermediate results in variables and return only what the next decision needs, keeping large results out of conversation context.
+- **Code Mode `llm()` and `agent()` guide** (v2.6.5): `llm(prompt, { schema?, system?, model?, label?, retries? })` switches to stateless `Generate.text` (no session history; with `schema` it forces the `respond` tool and falls back to `auto` + a prompt line when the provider rejects named `tool_choice`; without `#variant` it prefers `low → minimal → none`; `retries` allows 0–3 and no more calls start after a usage/rate limit; `ModelRetry.retryOneShot`); the `agent.start()` handle `jobs()` returns `{ id, kind: "shell" | "codemode", title, command?, status: "running", startedAt }`, and workers close when the script ends (`10fc81a94d` guide clarification).
 :::
 
 ## 4. Tool Snapshot: What the Model Can See at This Step
@@ -199,5 +200,5 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 :::detail Source locations
 - Corresponding source: `packages/schema/src/tool.ts`, `packages/core/src/tool.ts`, `tool/runtime.ts`, `tool/model-policy.ts`, `tool/plugin/*`, `codemode/tool.ts`, `session/context.ts`, `session/runner/step.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

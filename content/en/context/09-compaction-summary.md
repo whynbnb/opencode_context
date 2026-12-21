@@ -7,7 +7,7 @@ questions:
   - What does the compaction summary look like and how is it validated?
   - What if the compaction request itself is too long and gets rejected?
   - Which recent messages are kept unchanged?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Summarizing Compaction: Trigger, Summary, Shrinking, and Landing
 

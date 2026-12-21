@@ -2,13 +2,13 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成。",
-  "docVersion": "4.16.0",
-  "updated": "2026-12-18",
+  "docVersion": "4.17.0",
+  "updated": "2026-12-21",
   "source": {
     "name": "opencode",
-    "version": "2.6.4",
-    "commit": "a448ad5c1c",
-    "tag": "v2.6.4",
+    "version": "2.6.7",
+    "commit": "adc7011828",
+    "tag": "v2.6.7",
     "path": "sample/opencode"
   },
   "modules": [
@@ -128,12 +128,13 @@
       "title": "工具与权限",
       "eyebrow": "Module 04 · Tools & Permissions",
       "tagline": "工具注册与快照、Shell 解析、权限规则、审批流与密钥保护。",
-      "description": "模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略。",
+      "description": "模型能做什么由工具快照与权限引擎共同决定：Tool.Info 定义与执行管线、内置工具、按模型/开关裁剪快照、Shell 命令解析、规则层叠与保存授权、外部目录边界、环境密钥脱敏与组织策略；并说明 Code Mode 的 llm() 无状态生成与 PTY/持久终端并非工具权限引擎的一部分。",
       "tags": [
         "工具",
         "Shell",
         "权限",
-        "安全"
+        "安全",
+        "Code Mode"
       ],
       "relations": [
         {
@@ -273,14 +274,16 @@
       "id": "server",
       "title": "服务与客户端",
       "eyebrow": "Module 08 · Server & Clients",
-      "tagline": "HTTP API、OpenAPI 生成、SSE 事件流、CLI/TUI/Desktop 与自动化。",
-      "description": "本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；CLI、TUI、Rust/Rune Desktop、远程机器、持久终端、worktree 与自动化。",
+      "tagline": "HTTP API、OpenAPI 生成、SSE 事件流、PTY 与持久终端、ACP 协议服务器、TUI/Desktop 架构与自动化。",
+      "description": "本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；PTY 与持久终端（普通 PTY、opencode-pty 守护进程、票据与 handoff）；ACP 协议服务器（stdio NDJSON、会话/工具/权限/表单/压缩映射）；CLI 与后台服务；TUI（Solid + OpenTUI）与 Rust/Rune Desktop 架构；远程机器、worktree 与自动化。",
       "tags": [
         "Server",
         "SSE",
         "SDK",
-        "自动化",
-        "Desktop"
+        "ACP",
+        "TUI",
+        "Desktop",
+        "自动化"
       ],
       "relations": [
         {
@@ -305,8 +308,8 @@
       "id": "versions",
       "title": "版本差异",
       "eyebrow": "Module 09 · Releases",
-      "tagline": "以 git tag 为节点看 v2.6.x 差异，附一条从前身、v0、v1 到 v2 的功能里程碑时间线。",
-      "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接；第 5 章另附发展时间线，覆盖前身、v0、v1 与 v2 的功能里程碑。",
+      "tagline": "以 git tag 为节点看 v2.6.x 差异（v2.6.0 → v2.6.7），附一条从前身、v0、v1 到 v2 的功能里程碑时间线。",
+      "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4、v2.6.5、v2.6.6、v2.6.7），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接；第 5 章另附发展时间线，覆盖前身、v0、v1 与 v2 的功能里程碑。",
       "tags": [
         "版本",
         "Tag",
@@ -316,27 +319,27 @@
       "relations": [
         {
           "module": "context",
-          "note": "工具输出首尾截断、临时目录指令独立与 /goal 压缩前缀稳定都是上下文装配变化"
+          "note": "空 stop 续跑、首字 delta、question 引导回退、工具输出首尾截断与 /goal 前缀稳定都是上下文装配变化"
         },
         {
           "module": "tools",
-          "note": "Shell 非交互环境默认值、read 媒体结果路径与 mime、持久终端配置 shell"
+          "note": "Code Mode llm() 无状态化、Shell 非交互环境、read 媒体结果与 PTY/Shell 工具分界"
         },
         {
           "module": "model",
-          "note": "音频对话模型与转录图像上下文、GitHub Copilot 图像模型、Claude 配额用量窗口"
+          "note": "Claude Agent 裸工具名、Google AI 默认 Gemini Helium、内置目录刷新、音频/转录图像与 Copilot 图像模型"
         },
         {
           "module": "server",
-          "note": "HTTP 弱 ETag/304、SSE gzip 压缩与 keep-alive 调整"
+          "note": "权限列表不唤醒空闲 Location、HTTP 弱 ETag/SSE gzip/keep-alive、GUI 插件 include=files/revision"
         },
         {
           "module": "extend",
-          "note": "MCP OAuth 的 Entra 模板与监听器稳健性修复"
+          "note": "MCP OAuth 同源 headers、Entra 模板、监听器稳健性与本地 GUI 插件目录监听"
         },
         {
           "module": "session",
-          "note": "revert.stage 的 files: false 跳过 Git 快照，只移动消息边界"
+          "note": "持久 doorbell 取代 wake_on_restart、Job.completeBackground 简化与孤立子树回收"
         }
       ]
     },
@@ -510,12 +513,13 @@
         "title": "Tools & Permissions",
         "eyebrow": "Module 04 · Tools & Permissions",
         "tagline": "Tool registration and snapshots, shell parsing, permission rules, approval flow and secret protection.",
-        "description": "What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing, rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies.",
+        "description": "What the model can do is decided jointly by the tool snapshot and the permission engine: Tool.Info definitions and execution pipeline, built-in tools, snapshot trimming by model/flags, shell command parsing, rule layering and saved grants, external directory boundaries, environment secret redaction and organization policies; also how Code Mode llm() stateless generation and PTY/persistent terminals sit outside the tool permission engine.",
         "tags": [
           "Tools",
           "Shell",
           "Permissions",
-          "Security"
+          "Security",
+          "Code Mode"
         ],
         "relations": {
           "context": "Tool results are the bulk of history; they enter the request only after uniform truncation and the media budget",
@@ -588,14 +592,16 @@
       "server": {
         "title": "Server & Clients",
         "eyebrow": "Module 08 · Server & Clients",
-        "tagline": "HTTP API, OpenAPI generation, SSE event stream, CLI/TUI/Desktop and automation.",
-        "description": "The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; CLI, TUI, Rust/Rune Desktop, remote machines, persistent terminals, worktrees and automation.",
+        "tagline": "HTTP API, OpenAPI generation, SSE event stream, PTY and persistent terminals, ACP protocol server, TUI/Desktop architecture and automation.",
+        "description": "The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; PTY and persistent terminals (ordinary PTY, the opencode-pty daemon, tickets and handoff); the ACP protocol server (stdio NDJSON, session/tool/permission/form/compaction mapping); CLI and background service; TUI (Solid + OpenTUI) and Rust/Rune Desktop architecture; remote machines, worktrees and automation.",
         "tags": [
           "Server",
           "SSE",
           "SDK",
-          "Automation",
-          "Desktop"
+          "ACP",
+          "TUI",
+          "Desktop",
+          "Automation"
         ],
         "relations": {
           "context": "Sessions and compaction are triggered through the HTTP API; the event stream pushes usage and status",
@@ -607,8 +613,8 @@
       "versions": {
         "title": "Release Diffs",
         "eyebrow": "Module 09 · Releases",
-        "tagline": "Git-tag release diffs for v2.6.x, plus a feature-milestone timeline from the predecessor and v0/v1 through v2.",
-        "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters; chapter 5 adds a milestone timeline covering the predecessor, v0, v1 and v2.",
+        "tagline": "Git-tag release diffs for v2.6.x (v2.6.0 → v2.6.7), plus a feature-milestone timeline from the predecessor and v0/v1 through v2.",
+        "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4, v2.6.5, v2.6.6, v2.6.7), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters; chapter 5 adds a milestone timeline covering the predecessor, v0, v1 and v2.",
         "tags": [
           "Releases",
           "Tags",
@@ -616,12 +622,12 @@
           "Upgrades"
         ],
         "relations": {
-          "context": "Tool output head/tail truncation, the standalone temp-dir instruction and the compaction-stable /goal prefix are all context assembly changes",
-          "tools": "Shell non-interactive environment defaults, read media result path and mime, persistent terminals resolving the configured shell",
-          "model": "Audio chat models and image context for transcription, GitHub Copilot image models, Claude quota usage window",
-          "server": "HTTP weak ETag/304, SSE gzip compression and keep-alive adjustments",
-          "extend": "MCP OAuth Entra template and watcher robustness fixes",
-          "session": "revert.stage with files: false skips Git snapshots and moves only the message boundary"
+          "context": "Empty stop-response continuation, immediate first delta, question-guidance revert, head/tail tool-output truncation and compaction-stable /goal prefix are all context assembly changes",
+          "tools": "Stateless Code Mode llm(), shell non-interactive defaults, read media results and the PTY vs Shell-tool boundary",
+          "model": "Claude Agent bare tool names, Google AI default Gemini Helium, built-in catalog refresh, audio/transcription image context and Copilot image models",
+          "server": "Permission listing no longer boots idle Locations, weak HTTP ETag/SSE gzip/keep-alive, GUI plugin include=files/revision",
+          "extend": "MCP OAuth same-origin headers, Entra template, watcher robustness and local GUI plugin folder watching",
+          "session": "Durable doorbell replaces wake_on_restart, simplified Job.completeBackground and orphaned-subtree reclamation"
         }
       },
       "reference": {

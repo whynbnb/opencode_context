@@ -7,12 +7,12 @@ questions:
   - OpenCode 的前身是什么，后来为什么出现 Crush 与 OpenCode 两条线？
   - v1 阶段有哪些关键功能里程碑？
   - v2 相比 v1 的核心架构变化是什么？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # OpenCode 功能里程碑时间线：前身、v0、v1 与 v2
 
 :::detail 范围与源码依据
-> 本章是「版本差异」模块的历史附录，按需求把时间线扩展到 **v2.0 之前**：包含 OpenCode 的前身、早期 Go 版本与整个 v1 阶段。正文架构分析仍以 **2.0+** 为准；下列事实对照 `sample/opencode` 的 git 历史（tag、commit 与日期）和官方发布记录，未打 tag 的提交只用于说明过渡节点。当前基线仍是 `v2.6.4`（`a448ad5c1c`）。
+> 本章是「版本差异」模块的历史附录，按需求把时间线扩展到 **v2.0 之前**：包含 OpenCode 的前身、早期 Go 版本与整个 v1 阶段。正文架构分析仍以 **2.0+** 为准；下列事实对照 `sample/opencode` 的 git 历史（tag、commit 与日期）和官方发布记录，未打 tag 的提交只用于说明过渡节点。当前基线是 `v2.6.7`（`adc7011828`）。
 :::
 
 ## 1. 时间线总览
@@ -32,7 +32,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card v2 阶段
 - 2026-09-11 `v2.0.0` 服务化架构重构；2026-10-12 正式发布 OpenCode 2.0。
 - `v2.1–v2.4` 持久终端、共享 MCP 连接、后台子代理默认开启、桌面浏览器与视频生成。
-- 2026-12-17 `v2.6.0` 桌面端与 Web 迁到 Rune；2026-12-18 `v2.6.4` 为当前文档对照基线。
+- 2026-12-17 `v2.6.0` 桌面端与 Web 迁到 Rune；2026-12-18 `v2.6.4` 落地工具输出截断等修补；2026-12-20 `v2.6.7` 为当前文档对照基线。
 :::
 
 :::timeline
@@ -51,7 +51,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 - 2026-10-12 | v2.0 | 2.0 正式发布 | 官方发布 OpenCode 2.0 说明；v1.19 维护线继续，10 月 15 日 v1.19.1 停止 session sharing。
 - 2026-10 ~ 11 | v2.1–v2.4 | 能力扩展 | 持久终端与 TUI todo（v2.1）、共享 MCP 连接与 worktree 脚本化运行（v2.2）、后台子代理默认开启（v2.3）、内置桌面浏览器与自动化、视频生成（v2.4）。
 - 2026-12-17 | v2.6.0 | 原生桌面与 Web（Rune） | 桌面端从 Electron 迁移到 Rust/Rune，桌面与 Web 使用同一原生界面；随后 v2.6.1、v2.6.3 持续修复。
-- 2026-12-18 | v2.6.4 | 文档对照基线 | 最新 tag `a448ad5c1c`：工具输出首尾截断、音频与转录图像上下文、HTTP 弱 ETag 与 SSE 优化；正文事实统一校对到该版本。
+- 2026-12-18 | v2.6.4 | 上下文与模型修补 | 工具输出首尾截断、音频与转录图像上下文、HTTP 弱 ETag 与 SSE 优化。
+- 2026-12-20 | v2.6.7 | 文档对照基线 | 最新 tag `adc7011828`：v2.6.5–v2.6.7 带来空响应续跑、持久 doorbell、无状态 `llm()`、GUI 插件 Web/远程文件与目录监听；正文事实统一校对到该版本。
 :::
 
 ## 2. 前身与 v0：Go 原型、分叉与 TypeScript 重写
@@ -173,7 +174,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card v2 功能里程碑
 - `v2.0.0`（2026-09-11）服务化重构；2026-10-12 正式发布 2.0。
 - `v2.1–v2.4` 持久终端、共享 MCP 连接、后台子代理默认开启、桌面浏览器与视频生成。
-- `v2.5` 远程 MCP 单连接复用、更严格 `plugin.use`；`v2.6.0` 桌面与 Web 迁到 Rune、自动压缩对齐官方 Provider；`v2.6.4` 为当前基线。
+- `v2.5` 远程 MCP 单连接复用、更严格 `plugin.use`；`v2.6.0` 桌面与 Web 迁到 Rune、自动压缩对齐官方 Provider；`v2.6.7` 为当前基线。
 :::
 
 :::detail v2 细节与里程碑表
@@ -196,26 +197,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `v2.4.0` | 2026-11-23 | 内置桌面浏览器、Automations、视频生成、新 TUI 外观 |
 | `v2.5.0` | 2026-12-09 | 远程 MCP 单连接复用、Copilot Auto tiers、全服务主页搜索、更严格的 `plugin.use` 策略 |
 | `v2.6.0` | 2026-12-17 | 桌面端与 Web 迁移到 Rust/Rune（Electron → Rune）、自动压缩对齐官方 Provider、默认两层子代理、MCP server skills 与网关 |
-| `v2.6.4` | 2026-12-18 | 当前对照基线：工具输出首尾截断、音频与转录图像上下文、HTTP 弱 ETag / SSE 压缩 / keep-alive；详见 [v2.6.0 → v2.6.4](open:versions-04-v2-6-4) |
+| `v2.6.4` | 2026-12-18 | 工具输出首尾截断、音频与转录图像上下文、HTTP 弱 ETag / SSE 压缩 / keep-alive；详见 [v2.6.0 → v2.6.4](open:versions-04-v2-6-4) |
+| `v2.6.5–v2.6.7` | 2026-12-19 ~ 12-20 | 当前对照基线：空响应续跑、持久 doorbell、无状态 `llm()`、GUI 插件 Web/远程文件与本地目录监听；详见 [版本节点总览](open:versions-01-overview) |
 :::
 
 ## 5. 如何用这条时间线读文档
 
 :::card 按目标选择读法
 - 只想理解当前架构：直接从 [上下文总览](open:01-overview) 读起；时间线只解释“为什么会变成现在这样”。
-- 跟进 v2.6.x 细节：从 [版本节点总览](open:versions-01-overview) 进入三个差异章节，每小节只保留架构相关差异。
+- 跟进 v2.6.x 细节：从 [版本节点总览](open:versions-01-overview) 按 tag 进入差异章节（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4 → v2.6.5 → v2.6.6 → v2.6.7`），每小节只保留架构相关差异。
 :::
 
 :::card 迁移评估与口径
 - 做 v1 → v2 迁移评估：先看 §4.1 架构变化与 §3.1 不兼容点，再对照配置系统、HTTP API 与 SDK、安全与信任边界。
-- `v0.x`/`v1.x` 里程碑是历史背景；涉及可执行事实时以 `v2.6.4` 的 2.x 章节为准。
+- `v0.x`/`v1.x` 里程碑是历史背景；涉及可执行事实时以 `v2.6.7` 的 2.x 章节为准。
 :::
 
 :::detail 阅读路径原文
 - **只想理解当前架构**：直接从 [上下文总览](open:01-overview) 读起；本章的时间线只解决“为什么会变成现在这样”，不替代 2.0+ 各模块的原理分析。
-- **跟进 v2.6.x 细节**：从 [版本节点总览](open:versions-01-overview) 进入三个差异章节：[v2.6.0 → v2.6.1](open:versions-02-v2-6-1)、[v2.6.1 → v2.6.3](open:versions-03-v2-6-3)、[v2.6.3 → v2.6.4](open:versions-04-v2-6-4)；每个小节只保留与架构模块相关的差异。
+- **跟进 v2.6.x 细节**：从 [版本节点总览](open:versions-01-overview) 按 tag 进入差异章节：[v2.6.0 → v2.6.1](open:versions-02-v2-6-1)、[v2.6.1 → v2.6.3](open:versions-03-v2-6-3)、[v2.6.3 → v2.6.4](open:versions-04-v2-6-4)、[v2.6.4 → v2.6.5](open:versions-06-v2-6-5)、[v2.6.5 → v2.6.6](open:versions-07-v2-6-6)、[v2.6.6 → v2.6.7](open:versions-08-v2-6-7)；每个小节只保留与架构模块相关的差异。
 - **做 v1 → v2 迁移评估**：先看 §4.1 的架构变化与 §3.1 的不兼容点，再对照 [配置系统](open:extend-01-config)、[HTTP API 与 SDK](open:reference-04-http-api) 和 [安全与信任边界](open:security-01-trust-boundaries)。
-- **口径说明**：`v0.x`/`v1.x` 的里程碑是历史背景，其中 v1 的插件钩子、配置字段与 API 不代表 2.x 当前实现；涉及可执行事实时以 `v2.6.4` 的 2.x 章节为准。
+- **口径说明**：`v0.x`/`v1.x` 的里程碑是历史背景，其中 v1 的插件钩子、配置字段与 API 不代表 2.x 当前实现；涉及可执行事实时以 `v2.6.7` 的 2.x 章节为准。
 :::
 
 ## 6. 源码索引
@@ -224,6 +226,6 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 - 对照仓库：`sample/opencode` 的完整 git 历史（本地参考，不随本仓库分发）
 - 前身与 v0：`git -C sample/opencode log --reverse`（起点 `4b0ea68d7a`）、`git -C sample/opencode show v0.0.1:README.md`、`git -C sample/opencode tag --sort=creatordate`（`v0.0.1`、`v0.1.0`、`v0.15.31`）
 - v1：`git -C sample/opencode log --oneline v1.0.0..v1.19.6`、`git -C sample/opencode show v1.0.0:packages/tui/go.mod`（旧 Go 包仍留在树上）、`git -C sample/opencode log --oneline --grep="Effect-native core event system"`
-- v2：`git -C sample/opencode log --oneline v2.0.0..v2.6.4`、`git -C sample/opencode show -s v2.0.0`，以及本仓库 `content/versions/02-v2-6-1.md` 至 `04-v2-6-4.md` 的逐 tag 对比
+- v2：`git -C sample/opencode log --oneline v2.0.0..v2.6.7`、`git -C sample/opencode show -s v2.0.0`，以及本仓库 `content/versions/02-v2-6-1.md`、`03-v2-6-3.md`、`04-v2-6-4.md`、`06-v2-6-5.md`、`07-v2-6-6.md`、`08-v2-6-7.md` 的逐 tag 对比
 - 说明：GitHub 发布说明与官方 2.0 博客用于校准“正式发布”等对外节点；仓库内可复核的事实（tag 日期、提交号、文件树与 CHANGELOG）优先。
 :::

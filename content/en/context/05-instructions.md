@@ -8,7 +8,7 @@ questions:
   - Why do instruction update notices disappear after compaction?
   - Why are instruction sources ordered that way?
   - What impact do Undo / Redo have on context and cache?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Instruction System: Value Deltas, Hash Blobs, and Epochs
 

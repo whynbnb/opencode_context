@@ -7,12 +7,12 @@ questions:
   - OpenCode 2.x 的上下文是怎么组成的？
   - 什么时候会触发压缩或维护？
   - 什么是 Boundary、Anchor、Epoch？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 总览：OpenCode 2.x 的大模型上下文维护机制
 
 :::detail 范围与源码依据
-> 本文档基于 `sample/opencode` 源码（OpenCode **v2.6.4**，提交 `a448ad5c1c`）整理，只覆盖 **2.0+ 架构**，不讨论 1.x 及更早版本。所有结论均可在仓库的 `packages/core/src/session/`、`packages/core/src/instructions/`、`packages/ai/src/` 中找到出处。
+> 本文档基于 `sample/opencode` 源码（OpenCode **v2.6.7**，提交 `adc7011828`）整理，只覆盖 **2.0+ 架构**，不讨论 1.x 及更早版本。所有结论均可在仓库的 `packages/core/src/session/`、`packages/core/src/instructions/`、`packages/ai/src/` 中找到出处。
 :::
 
 ## 1. 什么是"上下文维护"
@@ -173,7 +173,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 其中：
 
-- **系统提示词**由 `SessionSystemPrompt.make(toolNames)` 基于 `session/runner/prompt/system.txt` 渲染，并把 `shell`/`write`/`edit`/`question` 等工具引导语注入 `${OPENCODE_TOOL_GUIDANCE}`；随后 `session.context` 钩子按模型应用提示词特化（`OptimizePlugin`）、在 `system[1]` 插入 `# Your Model`（`IdentityPlugin`）并在需要时追加 worktree 提示；若 agent 自己定义了 `system`，则直接使用 agent 的文本并跳过模型特化。逐段分析与完整加载链路见 [系统提示词](open:06-system-prompt)。
+- **系统提示词**由 `SessionSystemPrompt.make(toolNames)` 基于 `session/runner/prompt/system.txt` 渲染，并把 `shell`/`write`/`edit` 三条工具引导语注入 `${OPENCODE_TOOL_GUIDANCE}`（v2.6.5 回退了 question 动态引导，具体见 [系统提示词](open:06-system-prompt)）；随后 `session.context` 钩子按模型应用提示词特化（`OptimizePlugin`）、在 `system[1]` 插入 `# Your Model`（`IdentityPlugin`）并在需要时追加 worktree 提示；若 agent 自己定义了 `system`，则直接使用 agent 的文本并跳过模型特化。逐段分析与完整加载链路见 [系统提示词](open:06-system-prompt)。
 - **指令基线**是"初始指令值"在每步开头的渲染结果，存放于 `instruction_state.initial_values`，按固定顺序拼接，以最大化 prompt cache 复用。
 - **历史消息**是 `SessionHistory.entriesForRunner` 在"最近一次可重放压缩边界"之后读出的行，经 `toLLMMessages` 转换；某些行（`agent-switched`、`idle`、运行中的 compaction、后台 shell 的占位记录等）会被直接跳过。
 - **请求前后还有插件钩子**：`session.context`、`session.model.request`、`session.http.request/response`、`session.retry` 等可以改写 system、messages、tools、options、headers（`model-request.ts`）。

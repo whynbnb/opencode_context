@@ -34,12 +34,12 @@ questions:
 │   ├── context/              # module: context mechanism (01-overview ... 13-reference)
 │   ├── session/              # module: session and storage
 │   ├── agent/                # module: agents and skills
-│   ├── tools/                # module: tools and permissions
+│   ├── tools/                # module: tools and permissions (tool registry, shell and permission engine)
 │   ├── model/                # module: models and providers
 │   ├── extend/               # module: config and extensions
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
-│   ├── server/               # module: server and client
-│   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0; 05-milestones is the predecessor/v0/v1/v2 timeline)
+│   ├── server/               # module: server and client (HTTP API/SSE, clients & automation, PTY & persistent terminals, ACP, TUI, Desktop)
+│   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0; 01-overview, 02/03/04, 06/07/08 version chapters and the 05-milestones timeline)
 │   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting)
 │   ├── security/             # module: security & privacy (trust boundaries and access control, data at rest and privacy)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, repo-only and validated, never rendered into the published docs)
@@ -136,7 +136,7 @@ summary: One-sentence summary…         # card / chapter header / search result
 tags: [keyword, keyword]
 questions:                   # questions answered by this chapter; the demo page's "find answers by question" uses the context module's questions
   - Question one?
-source: OpenCode v2.6.4 (a448ad5c1c)   # required for technical modules; update with doc.config.json's source
+source: OpenCode v2.6.7 (adc7011828)   # required for technical modules; update with doc.config.json's source
 ---
 ```
 
@@ -238,11 +238,11 @@ Page-level logic (top of `site/app.js`, shared by all views):
 | Context mechanism | `session/compaction.ts` constants and `SUMMARY_TEMPLATE` / `deliver` / `flatten`; `context.ts` instruction ordering and subagent filtering; `model-request.ts` output limits and media budget; `history.ts` boundaries; `instructions/*` and `instruction-state.ts`; `tool-output.ts`; `media-limit.ts`; `context-usage*.ts`; `plugin/provider/*-context-caps.ts`; `runner/prompt/system.txt` and `session/system-prompt.ts`; `plugin/optimize.ts` and `plugin/system-prompt/*.txt` (matching rules, templates, and combination modes); `plugin/identity.ts` (`# Your Model`); `tool/plugin/opencode.ts` (worktree hint); `plugin/provider/claude-agent/*` (Claude Code prompt path); `packages/schema/src/config/{compaction,flag}.ts` |
 | Session and storage | `session-event.ts` event list; `projector.ts` `projectSession` branches; `sql.ts` table schema; `revert.ts`; `job.ts`; `blob-store.ts`; `kv.ts`; `database.ts` / `migration`; retention constants (7 days, `COMPLETED_LIMIT = 25`) |
 | Agents and skills | `schema/src/agent.ts` fields and defaults; `plugin/agent.ts` built-in agents; `agent.ts` default selection order; `config/plugin/agent.ts` loading and permission expansion; `command.ts` + `config/plugin/command.ts` (`$ARGUMENTS` / `$N` / shell inline `!` + backtick command); `skill.ts` / `instruction` rendering; `subagent` tool, `subagent-depth.ts`, `subagent-job.ts` |
-| Tools and permissions | `tool.ts` / `tool/runtime.ts` execute and hooks; `tool/plugin/*` list and `model-policy.ts`; `permission.ts` / `permission/policy.ts` / `saved.ts`; `shell/{select,scan,parse,permissions}.ts`; `file-access.ts`; `env-secret.ts`; `managed-policy.ts`; `schema/src/config/policy.ts` |
+| Tools and permissions | `tool.ts` / `tool/runtime.ts` execute and hooks; `tool/plugin/*` list and `model-policy.ts`; `permission.ts` / `permission/policy.ts` / `saved.ts`; `shell.ts`, `tool/plugin/shell.ts` and `shell/{select,scan,parse,permissions}.ts`; `generate.ts` / `session/generate.ts` (stateless `Generate.text` and Code Mode `llm()`); `file-access.ts`; `env-secret.ts`; `managed-policy.ts`; `schema/src/config/policy.ts` |
 | Models and Providers | `schema/src/{provider,model,credential}.ts`; `provider.ts` package loading and timeout defaults; `model.ts` default model and merging; `model-resolver.ts`; `models-dev.ts` TTL 5 minutes; `credential.ts` OAuth refresh; `variant.ts`; `plugin/provider.ts` list; `packages/ai/src/route/*` and `provider-error.ts`; `model-retry.ts` backoff and limits |
 | Config and extensions | `config.ts` layering order; `config/discovery.ts` paths; `normalize.ts` migration table; `flag.ts` registry and `optInOnly` / `localOnly`; `plugin/hooks.ts` domains and hooks; `plugin/host.ts` Context; `mcp/*` lifecycle and protocol/pool defaults; `formatter/builtins.ts` |
 | Configuration handbook | every top-level key in `packages/schema/src/config.ts` and `config/*.ts`; `config/plugin/*` observers and defaults (`plugin/agent.ts`, `plugin/plan.ts`, `plugin/identity.ts`, `session/compaction.ts`, `tool-output.ts`, `image.ts`, `formatter.ts`, `websearch.ts`); example source `script/wellknown-server.ts` |
-| Server and client | `protocol/src/api.ts` groups and `openapi.json` counts; `server/src/{auth,pairing,event-feed}.ts` constants; `server/src/middleware/etag.ts` and `process.ts` (ETag/304, SSE gzip, keep-alive); `client/src/service*.ts` discovery files; `cli` command table; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`, `pty.ts` |
+| Server and client | `protocol/src/api.ts` groups and `openapi.json` counts (175 paths / 217 operations / 33 tags); `server/src/{auth,pairing,event-feed}.ts` constants; `server/src/middleware/etag.ts` and `process.ts` (ETag/304, SSE gzip, keep-alive); `client/src/service*.ts` discovery files; `cli` command table plus `cli/src/acp/*`, `cli/src/services/standalone.ts`; `automation.ts` trigger/action/result enums; `machine/*`, `worktree/*`; PTY: `core/src/pty.ts`, `pty/*`, `persistent-pty/*`, `server/src/handlers/pty*.ts`, `persistent-pty*.ts`, `process-daemon/*`; TUI: `tui/src/**`; Desktop: `desktop/{ARCHITECTURE.md,apps,features,crates,plugins}/**` |
 | Release diffs | Tag list and ranges (`git tag --sort=creatordate`, `git rev-list --count <old>..<new>`, `git diff --stat <old> <new> -- …`); record only architecture-relevant differences in `content/versions/NN-*.md`, maintaining the node overview and per-module impact index in `01-overview.md` |
 | Security & privacy | `server/src/{auth,middleware/authorization,cors,remote-access}.ts`, `cli/src/services/{service-config,remote-tunnel}.ts`, `core/src/{credential,env-secret,managed-policy,permission}.ts`, `machine/{identity,join,link}.ts`, `util/src/observability/otlp.ts`; data at rest/retention in `tool-output.ts`, `blob-store.ts`, `snapshot.ts`, `observability/logging.ts` |
 | Reference | Paths in `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts`; env vars in `core/src/config/discovery.ts` and `cli/src/env.ts`; commands in `cli/src/commands/commands.ts`; API counts in `protocol/src/api.ts` and `openapi.json`; error classification in `protocol/src/errors.ts` and `ai/src/schema/errors.ts` |

@@ -8,12 +8,12 @@ questions:
   - How do the Promise and Effect plugin APIs look, and what transform domains and hook callback fields are available?
   - How do I register a custom tool and reuse or wrap a Provider access package?
   - How do I call or test extensions with the CLI, curl, @opencode/client and the embedded @opencode/sdk?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Extension Development: Runnable Examples and API Reference
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Plugin API docs and implementation live in `packages/plugin/README.md`, `packages/plugin/src/{README.md,effect/README.md}`, `packages/plugin/src/promise/*` and `packages/plugin/src/effect/*`; tool schema in `packages/schema/src/tool.ts`; SDK/client in `packages/sdk/README.md` and `packages/client/README.md`. For background read [Plugin Extensions and MCP](open:extend-02-plugins-mcp) first.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Plugin API docs and implementation live in `packages/plugin/README.md`, `packages/plugin/src/{README.md,effect/README.md}`, `packages/plugin/src/promise/*` and `packages/plugin/src/effect/*`; tool schema in `packages/schema/src/tool.ts`; SDK/client in `packages/sdk/README.md` and `packages/client/README.md`. For background read [Plugin Extensions and MCP](open:extend-02-plugins-mcp) first.
 :::
 
 ## 1. Minimal Runnable Plugin (Promise API)
@@ -206,7 +206,7 @@ export default Plugin.define({
 | `session.prompt` | `sessionID`, `messageID`, `prompt`, `metadata?`, `delivery` | Before a message is queued (while assembling the queue item); may edit prompt, metadata, delivery. |
 | `session.compaction` / `session.generate` / `session.title` | Corresponding context and request fields; setting `result` on `compaction` skips model summarization; setting `result` on `title` supplies the title directly. | Auxiliary request and compaction-construction hooks (`kind` distinguishes `primary` / `compaction` / `title` / `generate`). |
 | `session.retry` | `sessionID`, `agent`, `model`, `error`, `attempt`, `decision` (`{ retry: boolean, delay?: number }`) | Retry decision; e.g. `{ retry: false }` when `attempt >= 3`. |
-| `session.experimental.model.resolve` / `session.model.request` / `session.http.request` / `session.http.response` | Respectively carry `model`, `baseURL`/`headers`, `request`/`response` and other mutable fields; `kind` marks the request purpose | Change model route before resolution, rewrite HTTP requests/responses (experimental). |
+| `session.experimental.model.resolve` / `session.model.request` / `session.http.request` / `session.http.response` | Respectively carry `model`, `baseURL`/`headers`, `request`/`response` and other mutable fields; `kind` marks the request purpose (since v2.6.5 `provider()` adds `User-Agent`/`x-opencode-project`/`x-opencode-client` and reuses this hook for stateless `Generate.text` / Code Mode `llm()`, whose scope only has `sessionID/agent/model/kind:"generate"`) | Change model route before resolution, rewrite HTTP requests/responses (experimental). |
 | `session.experimental.step` / `session.experimental.idle` / `session.fork` | `step` has `first` and `messages`; `idle` has `sessionID` and `background` list; `fork` has `sessionID` | Observation/injection points (`step` messages enter the step as user messages; `idle` can call `ctx.session.synthetic(...)` to continue). |
 | `session.experimental.ws.*` | `url` / `headers` / `frame` | WebSocket handshake and frame rewrites (experimental). |
 | `tool.execute.before` / `tool.execute.after` | `tool`, `info?`, `codemode`, `sessionID`, `agent`, `messageID`, `id`, `input`; `after` also has `status` and `result` / `error` | `before` is the only hook that can fail (throwing `Tool.Error` rejects; may change tool name and input); `after` observes results/errors. |

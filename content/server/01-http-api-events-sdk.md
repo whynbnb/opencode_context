@@ -8,7 +8,7 @@ questions:
   - HTTP API 有多少接口，客户端代码是怎么生成的？
   - /api/event 事件流的语义和限制是什么？
   - 本地服务如何鉴权、客户端如何发现它？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # HTTP API、事件流与 SDK
 
@@ -56,7 +56,7 @@ SDK 组合 Client、Core、Server（供嵌入与一体化使用）
 
 :::card API 规模
 - `protocol/src/api.ts` 用 `HttpApi.make("server")` 组合 33 个 `HttpApiGroup`。
-- v2.6.4 OpenAPI 含 175 条路径、217 个操作，其中 79 条在实验命名空间下。
+- v2.6.7 OpenAPI 仍含 175 条路径、217 个操作、33 个标签，其中 79 条路径（101 个操作）在实验命名空间下。
 :::
 
 :::card 生成链路
@@ -71,7 +71,7 @@ SDK 组合 Client、Core、Server（供嵌入与一体化使用）
 :::
 
 :::detail OpenAPI、客户端生成、命名约定与调试入口
-`protocol/src/api.ts` 用 `HttpApi.make("server")` 组合 33 个 `HttpApiGroup`：`session`、`message`、`permission`、`agent`、`model`、`provider`、`config`、`mcp`、`plugin`、`command`、`skill`、`fs`、`shell`、`pty`、`worktree`、`vcs`、`project`、`event`、`experimental` 等；v2.6.4 的 `openapi.json` 包含 **175 条路径、217 个操作**（其中 79 条在 `/api/experimental` 下），与 v2.6.0 持平。
+`protocol/src/api.ts` 用 `HttpApi.make("server")` 组合 33 个 `HttpApiGroup`：`session`、`message`、`permission`、`agent`、`model`、`provider`、`config`、`mcp`、`plugin`、`command`、`skill`、`fs`、`shell`、`pty`、`worktree`、`vcs`、`project`、`event`、`experimental` 等；v2.6.7 的 `openapi.json` 包含 **175 条路径、217 个操作**（其中 79 条路径 / 101 个操作在 `/api/experimental` 下），与 v2.6.0 持平；v2.6.6 仅扩展 `plugin.gui` 的 `include=files`/`revision` 查询与 `Plugin.GuiBundle.files/filesError`，计数未变。
 
 - **OpenAPI 生成**：`protocol/script/generate-openapi.ts` 调用 `OpenApi.fromApi(ClientApi)`，整理参数描述并稳定字段顺序后用 prettier 写出 `packages/protocol/openapi.json`；`bun run check:generated` 在 CI 检查是否过期。
 - **客户端生成**：`httpapi-codegen` 从 `ClientApi` 生成 `packages/client/src/promise/generated`、`effect/generated`、`cli-rs` 的 Rust 类型与客户端、`plugin` 的 operations 与类型定义等。实验性路由统一挂在 `client.experimental.*` 命名空间下；旧路径保留 `deprecatedClientPaths` 别名直到下一个小版本。
@@ -95,7 +95,7 @@ SDK 组合 Client、Core、Server（供嵌入与一体化使用）
 
 :::card 中间件与缓存校验
 - 中间件处理 Schema 错误、未预期异常、CORS 与请求追踪（脱敏查询凭据）。
-- v2.6.4 对配置/模型/agent 等缓冲 JSON GET/HEAD 生成弱 ETag 与 304。
+- v2.6.4 起对配置/模型/agent 等缓冲 JSON GET/HEAD 生成弱 ETag 与 304。
 :::
 
 :::detail 鉴权、配对、服务发现、中间件与 ETag
@@ -155,7 +155,7 @@ event 帧格式：data: {"id":"…","type":"…","created":…,"location":…,"d
 :::
 
 :::detail Handler 的典型形态
-以权限为例（`server/src/handlers/permission.ts`），handler 是 `HttpApiBuilder.group(Api, "server.permission", handlers => …)`：读取 `Permission.Service`、`Session.Service` 等 Core 服务，调用领域方法，再通过 `response()` / `locationErrors` 把领域结果与标签化错误映射成协议响应。会话、消息、模型、MCP、插件等所有 handler 都是同一模式——**HTTP 层只做参数解析、归属校验与错误映射，业务规则全部在 Core 服务里**，因此 CLI、TUI、桌面端、测试与插件拿到的语义完全一致。
+以权限为例（`server/src/handlers/permission.ts`），handler 是 `HttpApiBuilder.group(Api, "server.permission", handlers => …)`：读取 `Permission.Service`、`Session.Service` 等 Core 服务，调用领域方法，再通过 `response()` / `locationErrors` 把领域结果与标签化错误映射成协议响应。会话、消息、模型、MCP、插件等所有 handler 都是同一模式——**HTTP 层只做参数解析、归属校验与错误映射，业务规则全部在 Core 服务里**，因此 CLI、TUI、桌面端、测试与插件拿到的语义完全一致。v2.6.5 起 `session.permission.list` 在 Location 没有 live 实例时直接返回空数组，不启动空闲 Location（客户端会轮询整棵子代理树，含已删除 worktree）；v2.6.6 起 `plugin.gui` 接受 `include=files` 与 `revision` 查询，按条件返回 GUI 插件文件包。
 :::
 
 ## 6. 事件流与客户端的关系
@@ -173,5 +173,5 @@ event 帧格式：data: {"id":"…","type":"…","created":…,"location":…,"d
 
 :::detail 源码位置
 - 对应源码：`AGENTS.md`、`packages/protocol/src/{api,client,groups/*}.ts`、`packages/protocol/script/generate-openapi.ts`、`packages/server/src/{routes,handlers.ts,event-feed,auth,pairing,api}.ts`、`packages/client/src/*`、`packages/sdk/src/index.ts`、`packages/util/src/effect`、`packages/cli/src/commands/commands.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

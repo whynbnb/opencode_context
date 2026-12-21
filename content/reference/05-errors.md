@@ -8,12 +8,12 @@ questions:
   - 错误在每一层（@opencode/ai、ModelRetry、Step 恢复循环、HTTP API、CLI）分别怎么处理？
   - HTTP API 的各类错误状态码和 TaggedError 名称是什么？
   - opencode run 失败时的退出码与输出是什么？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 错误分类、HTTP 错误与退出行为
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。模型错误定义在 `packages/ai/src/schema/errors.ts` 与 `packages/ai/src/provider-error.ts`，重试在 `packages/core/src/model-retry.ts`，HTTP 错误在 `packages/protocol/src/errors.ts`，CLI 退出在 `packages/cli/src/index.ts` 与 `run/noninteractive.ts`。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。模型错误定义在 `packages/ai/src/schema/errors.ts` 与 `packages/ai/src/provider-error.ts`，重试在 `packages/core/src/model-retry.ts`，HTTP 错误在 `packages/protocol/src/errors.ts`，CLI 退出在 `packages/cli/src/index.ts` 与 `run/noninteractive.ts`。
 :::
 
 ## 1. `AIError.reason` 分类表
@@ -161,7 +161,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card 清理与信号
-- 无论成功失败，离开 `run` 前都会 `stopPersistentShells()` 静默取消本次启动的持久终端作业。
+- 无论成功失败，离开 `run` 前都会 `stopPersistentShells()` 以 `quiet` 取消本次启动的持久 Shell 作业（不是持久 PTY）。
 - 收到终止信号（130）且服务已终止时转换为 143。
 - 退出前关闭 stdout/stderr 流，避免管道输出被截断。
 :::
@@ -174,7 +174,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::detail CLI 错误与退出完整说明
 - **`opencode run` 非交互模式**：退出码由本次提示的结果决定——读取本次提示后的第一条空闲标记（若本次运行包含后台任务，则看整轮结果）；存在 `session.execution.failed` / `interrupted` 或失败结果时 `process.exitCode = 1`，并把错误按默认或 `--format json` 输出；成功则为 0。如果提示未被提升（`Prompt was not promoted`）或会话结束没有记录结果，报告 `unknown` 错误。
-- **持久 shell 清理**：无论成功失败，离开 `run` 前都会 `stopPersistentShells()` 以 `quiet` 方式取消本次启动的持久终端作业，避免残留后台进程。
+- **持久 shell 清理**：无论成功失败，离开 `run` 前都会 `stopPersistentShells()` 以 `quiet` 方式取消本次启动的持久 Shell 作业（`kind: "shell" && persistent: true` 的 Job，不是持久 PTY 终端），避免残留后台进程。
 - **进程退出与信号**：CLI 入口以 `process.exitCode` 汇总命令失败；收到终止信号（exit code 130）且服务已终止时转换为 143；退出前会先关闭 stdout/stderr 流，避免管道输出被截断。启动失败原因总是写到 stderr，供后台服务拉起方捕获。
 - **诊断入口**：`opencode debug config` 查看生效配置来源、`opencode debug agents` 列出 Agent、`opencode debug paths` 查看数据/配置/日志路径、`opencode debug heap-dump` 生成堆快照；日志见 [环境变量、目录与路径](open:reference-02-env-paths)。
 :::

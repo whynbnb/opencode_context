@@ -9,7 +9,7 @@ questions:
   - What are the override, append, and insertion rules for different models?
   - Which loading steps take the system prompt from a txt file to a provider request?
   - How do agent.system, identity, and the Code Mode parallel hint change the system array?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # System Prompt: A Section-by-Section Analysis of the Default Prompt and Its Loading Mechanism
 
@@ -121,14 +121,14 @@ The default prompt therefore depends only on the **fixed template + tool-name se
 
 ## 3. Dynamic Injection: Tool Guidance and the Code Mode Parallel Hint
 
-:::card Four conditional tool guidance lines
-- shell, write, edit, and question guidance appear only when that tool is in the snapshot.
+:::card Three conditional tool guidance lines
+- shell, write and edit guidance appear only when that tool is in the snapshot; since v2.6.5 no dynamic question guidance is injected.
 - Injection order is fixed regardless of the tools array order.
 :::
 
 :::card No leftover placeholder
-- When none of the four tools exists, the placeholder is replaced by an empty string.
-- The same render function expands placeholders in model override templates.
+- When none of the three tools exists, the placeholder is replaced by an empty string.
+- The same render function still expands placeholders in model override templates that have one; the Trinity template no longer does.
 :::
 
 :::card Code Mode parallel-line replacement
@@ -137,7 +137,7 @@ The default prompt therefore depends only on the **fixed template + tool-name se
 :::
 
 :::detail Tool guidance injection and parallel-line replacement
-### 3.1 The Four Conditional Guidance Lines in `${OPENCODE_TOOL_GUIDANCE}`
+### 3.1 The Three Conditional Guidance Lines in `${OPENCODE_TOOL_GUIDANCE}`
 
 `make(tools)` in `session/system-prompt.ts` simply calls `render(PROMPT, tools)`:
 
@@ -147,11 +147,10 @@ render(prompt, tools):
   if tools includes "shell":    instructions.push(SHELL_GUIDANCE)
   if tools includes "write":    instructions.push(WRITE_GUIDANCE)
   if tools includes "edit":     instructions.push(EDIT_GUIDANCE)
-  if tools includes "question": instructions.push(QUESTION_GUIDANCE)
   return prompt.replace("${OPENCODE_TOOL_GUIDANCE}", instructions.join("\n"))
 ```
 
-The injection order is fixed as `shell → write → edit → question`, independent of the order of the `tools` array. The exact text of the four guidance lines and what they mean:
+The injection order is fixed as `shell → write → edit`, independent of the order of the `tools` array. The exact text of the three guidance lines and what they mean:
 
 ```text
 shell:
@@ -163,21 +162,19 @@ write:
 
 edit:
 - Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.
-
-question:
-- When a decision or clarification genuinely needs the user's input, including at the end of a turn (such as choosing a direction, picking between plan options, or confirming an action that needs approval), use the `question` tool instead of asking in plain text. Do not ask unnecessary questions that you can resolve from the codebase or context.
 ```
+
+v2.6.5 (commit `5f11fd99a1`, reverting #71301) removes the dynamic `question` guidance: `session/system-prompt.ts` keeps only `shell`, `write` and `edit`; the Plan mode prompt in `plugin/plan.ts` returns to direct conversation; the `tool/plugin/question.ts` description returns to the older wording; `plugin/system-prompt/trinity.txt` drops the `${OPENCODE_TOOL_GUIDANCE}` placeholder and keeps the static line `- When the user's request is vague, use the question tool to clarify before reading files or making changes.` (98 lines / 7,961 bytes), so that template no longer receives dynamic tool guidance.
 
 | Tool present | Key points of the guidance | Design intent |
 | --- | --- | --- |
 | `shell` | Prefer dedicated tools; fall back to shell only when a dedicated tool cannot do the job; do not chain commands with separators like `echo "====";` | Reduce pointless shell calls and noisy output that pollutes the conversation |
 | `write` | Use `write` to create or wholly replace files; prefer `edit` for local modifications | Separate "create / whole-file rewrite" from "targeted patch" |
 | `edit` | Explains `oldString` / `newString` semantics, the default unique-match requirement, and `replaceAll` | Reduce failed edit calls caused by non-unique matches |
-| `question` | Use the `question` tool instead of plain-text questions when a user decision or clarification is genuinely needed (including at the end of a turn: choosing a direction or option, confirming an action that needs approval); do not ask what the codebase or context can answer | Route interactive decisions through a structured tool (the TUI can show a picker) and avoid stalling the flow with plain-text questions |
 
 - A line appears only when the **corresponding tool is present in this step's tool snapshot**; if a tool is filtered out by permissions, hidden by model policy (e.g. some models do not expose a given tool), or removed by a hook, its line disappears naturally.
-- If none of the four tools is present, `instructions.join("\n")` is the empty string, the placeholder line under `# Harness` becomes blank, and the placeholder itself never remains (`session-system-prompt.test.ts` asserts this).
-- The same `render(template, tools)` is also used for model-specific prompts (§4): any override file containing `${OPENCODE_TOOL_GUIDANCE}` is expanded by the same rules.
+- If none of the three tools is present, `instructions.join("\n")` is the empty string, the placeholder line under `# Harness` becomes blank, and the placeholder itself never remains (`session-system-prompt.test.ts` asserts this; the v2.6.5 revert also removed the question expectation).
+- The same `render(template, tools)` is also used for model-specific prompts (§4): override files that still contain `${OPENCODE_TOOL_GUIDANCE}` are expanded by the same rules; the Trinity template has no placeholder and receives no dynamic guidance.
 
 ### 3.2 The Code Mode Parallel Hint Replacement
 
@@ -277,7 +274,7 @@ There are 9 files under `plugin/system-prompt/` (plus an `AGENTS.md` maintenance
 | `gpt-6.2.txt` (71 / 8,112) | `gpt-6.2` family and the `gpt-latest` / `gpt-sol-latest` / `gpt-terra-latest` aliases, override | Harness, Completing the user's task, Communication, Intermediate Commentary, Final Answer, Getting Work Done, Working in codebases, Coding Style (a)–(g), Delegation, Destructive actions | The largest file. Adds "persist until the task is complete" (do not stop at a plan, request for confirmation, or suggested next step; stop only when blocked, when a user decision is needed, or when authorization is required); Communication uses a "write as a colleague would" standard (no invented jargon, process narration, contrastive framing, or unsolicited disclaimers; acknowledge mistakes plainly and correct them); Getting Work Done forbids inventing blocking rules, requires diagnosing and retrying when blocked, and treats user corrections as fix requests; Coding Style lists (a)–(g): verify via normal entry points, reuse existing logic, avoid unrequested tests/docs/artifacts, keep code readable, avoid unnecessary cyclomatic complexity and indirection; keeps Delegation and Destructive actions |
 | `gpt-astra.txt` (46 / 4,162) | Older/generic Astra models whose id contains both `gpt` and `astra`, override | Harness, Communication, Autonomy, Intermediate Commentary, Final Answer, Working in codebases, Delegation | Harness adds after the default four lines "do not use a skill based solely on keywords, superficial relevance, or its availability; avoid re-reading skills already available in the conversation"; Communication says state the main point early, avoid "X, not Y" contrastive framing, and do not introduce unprompted alternatives; Autonomy says infer intent and scope, bias toward action, keep progressing and ask for clarification when unclear, and treat "can you…" as a request for action; Working in codebases adds to the default two lines: do not add unsolicited warnings/disclaimers/approval flows for hypothetical risk, do not write tests for reversible low-impact changes, run appropriate tests and do not broaden testing without reason once they pass; keeps Delegation |
 | `gpt-astra-6.3.txt` (67 / 5,870) | `gpt-astra-latest` or models matching `gpt-<major>.<minor>-astra` with version ≥ 6.3, override | Harness, Personality (Writing style / Intermediate commentary / Final answer / Writing for others), Completing the user's task, Independent judgment, When to ask for permission, Working with the user, Delegation | The most divergent from the default prompt: adds Personality (curious, thoughtful, evidence-driven; writing style bans contrastive framing, invented terms, and canned transitions; do not put user-facing questions in commentary; the final answer is self-contained and repeats any relevant flaws or unguided decisions; when writing for others, separate background from audience-facing information); Completing the user's task stresses diagnosing and retrying after failures and not inventing blocking rules; Independent judgment says evaluate challenges on the merits and plainly correct mistakes; When to ask for permission says do not re-request already-authorized actions and user instructions outrank skills/external files; Working with the user treats new messages as steering and states "compaction does not end the task, continue from the summarized state"; keeps Delegation |
-| `trinity.txt` (98 / 7,878) | `id` contains `trinity` (Arcee), override | Opening, Tone and style, Proactiveness, Following conventions, Code style, Doing tasks, Tool usage policy, Code References | The closest to the classic CLI prompt: self-identifies as "opencode, an interactive CLI tool" and emphasizes minimal answers (fewer than 4 lines unless detail is requested, minimize output tokens, no emoji unless requested, example-driven concise replies); Proactiveness says answer first, act second, and do not add extra explanations unprompted; Following conventions says inspect codebase conventions and existing libraries first, never assume a dependency exists, and follow security best practices; Code style forbids adding any comments unless asked; Doing tasks gives a search → implement → verify workflow, requires running lint/typecheck when done, forbids committing unless asked, and includes `<system-update>` / `<background-result>` protocol notes plus tool usage policy (prefer subagent for file search, parallelize independent calls, avoid repeating the same call with the same arguments); includes the `${OPENCODE_TOOL_GUIDANCE}` placeholder; Code References asks for `file_path:line_number` when referencing code and includes examples |
+| `trinity.txt` (98 / 7,961) | `id` contains `trinity` (Arcee), override | Opening, Tone and style, Proactiveness, Following conventions, Code style, Doing tasks, Tool usage policy, Code References | The closest to the classic CLI prompt: self-identifies as "opencode, an interactive CLI tool" and emphasizes minimal answers (fewer than 4 lines unless detail is requested, minimize output tokens, no emoji unless requested, example-driven concise replies); Proactiveness says answer first, act second, and do not add extra explanations unprompted; Following conventions says inspect codebase conventions and existing libraries first, never assume a dependency exists, and follow security best practices; Code style forbids adding any comments unless asked; Doing tasks gives a search → implement → verify workflow, requires running lint/typecheck when done, forbids committing unless asked, and includes `<system-update>` / `<background-result>` protocol notes plus tool usage policy (prefer subagent for file search, parallelize independent calls, avoid repeating the same call with the same arguments); since v2.6.5 it drops the `${OPENCODE_TOOL_GUIDANCE}` placeholder and keeps a static `question` clarification line; Code References asks for `file_path:line_number` when referencing code and includes examples |
 | `meta.txt` (26 / 4,316) | `id` contains `muse` (Meta Muse family, including muse-ember), append | Behavior - Truthfulness, Behavior - Verification, Behavior - Preciseness, Tool Use - File Operations, Code Style - Comments | A "behavior constraint pack" appended at the end: Truthfulness (facts first, direct and objective, no emoji, never invent URLs, professional objectivity over flattery); Verification (verify by executing code/tests/sanity checks whenever possible; evidence before synthesis, read files in full when needed, state discrepancies with earlier claims, lay out hypotheses and investigation outcomes); Preciseness (remember and obey active user corrections and scope constraints; for diagnosis/log/test requests inspect all reachable candidate areas); File Operations (prefer `read`/`edit`/`write` over `cat`/`sed`/heredoc; read fully only when needed; derive `oldString` from current content with the smallest boundary and compare omitted lines; re-check after edits with preservation constraints; get numeric/rendered results from executed code, not mental math); Comments (never use comments for long chain-of-thought; keep thinking private) |
 | `meta-ember.txt` (7 / 845) | `id` contains `muse-ember`, after-first-line | Behavior - Scope, Communication - Final answer | Only two sections: Scope (a question or request for advice gets an answer, not a file change; when asked for a change, build the smallest one, pick the simplest option when a choice is open, and state the assumption in one line; do not add unrequested tests/docs/configuration/README; verify with existing tests or a one-off command and mention the rest as optional follow-ups in one line); Final answer (lead with the direct answer or outcome, keep the answer to about ten lines unless the user asks for depth, put detail in the code). Because it is inserted after the first line, the rest of the original prompt remains active |
 | `anthropic.txt` (2 / 300) | `id` contains `claude`, append | Code comments | A single commenting-style rule: match the surrounding comment density by default (add none where there are none), use comments sparingly and only where appropriate (such as behavior not obvious from the code itself), and treat user or project instructions as taking precedence over this guidance. Appended at the end; it does not replace the default prompt |
@@ -417,8 +414,8 @@ The `system` accepted by `ai.request` is a `SystemPart[]` (each part has `text` 
 **Q: Why does the default prompt not include AGENTS.md, the date, or the environment directly?**
 A: Those change with the directory, time, user, and configuration. Putting them into `system[0]` would rewrite the cached prefix on every change; modeled as instruction sources, their initial values live in the baseline (`system[2]`) while runtime changes only append a system update message through a hash diff (see [Instruction System](open:05-instructions)).
 
-**Q: Why is the `question` guidance injected only when the `question` tool exists?**
-A: Telling the model to call a tool that is not offered invites hallucinated calls. The tool snapshot is filtered by permissions (for example `general` denies `question`) and model policy, so the guidance must follow the final tool-name set instead of being hardcoded in the template.
+**Q: There used to be dynamic `question` guidance before v2.6.5; how is it handled now?**
+A: v2.6.5 (`5f11fd99a1`) reverted #71301: `render()` keeps only `shell`, `write` and `edit`; the `question` tool description returns to the older wording, and Plan mode returns to direct conversation. The Trinity template drops the placeholder and keeps a static `question` clarification line, so other templates with the placeholder still expand by tool set while Trinity receives no dynamic guidance.
 
 **Q: Why do custom `agent.system` prompts skip the model-specific prompts?**
 A: `agent.system` means "this agent fully takes over the system prompt". The Optimize rules assume the base prompt is OpenCode's default text and only adapt it safely for model families; custom text is the author's responsibility. Note that the Identity block and the worktree hint are still appended — they are runtime information injected by the harness.

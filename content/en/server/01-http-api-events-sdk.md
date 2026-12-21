@@ -8,7 +8,7 @@ questions:
   - How many endpoints does the HTTP API have, and how is client code generated?
   - What are the semantics and limits of the /api/event event stream?
   - How does the local server authenticate, and how do clients discover it?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # HTTP API, Event Streams, and SDK
 
@@ -56,7 +56,7 @@ After changing the public Protocol/Server HttpApi, you must run `bun run generat
 
 :::card API scale
 - `protocol/src/api.ts` composes 33 `HttpApiGroup`s with `HttpApi.make("server")`.
-- The v2.6.4 OpenAPI has 175 paths and 217 operations, of which 79 are under the experimental namespace.
+- The v2.6.7 OpenAPI still has 175 paths, 217 operations and 33 tags, of which 79 paths (101 operations) are under the experimental namespace.
 :::
 
 :::card Generation chain
@@ -71,7 +71,7 @@ After changing the public Protocol/Server HttpApi, you must run `bun run generat
 :::
 
 :::detail OpenAPI, client generation, naming conventions, and debug entry
-`protocol/src/api.ts` composes 33 `HttpApiGroup`s with `HttpApi.make("server")`: `session`, `message`, `permission`, `agent`, `model`, `provider`, `config`, `mcp`, `plugin`, `command`, `skill`, `fs`, `shell`, `pty`, `worktree`, `vcs`, `project`, `event`, `experimental`, etc.; the v2.6.4 `openapi.json` contains **175 paths and 217 operations** (of which 79 are under `/api/experimental`), the same counts as v2.6.0.
+`protocol/src/api.ts` composes 33 `HttpApiGroup`s with `HttpApi.make("server")`: `session`, `message`, `permission`, `agent`, `model`, `provider`, `config`, `mcp`, `plugin`, `command`, `skill`, `fs`, `shell`, `pty`, `worktree`, `vcs`, `project`, `event`, `experimental`, etc.; the v2.6.7 `openapi.json` contains **175 paths and 217 operations** (of which 79 paths / 101 operations are under `/api/experimental`), the same counts as v2.6.0; v2.6.6 only extends `plugin.gui` with the `include=files`/`revision` query and `Plugin.GuiBundle.files/filesError`, without changing the counts.
 
 - **OpenAPI generation**: `protocol/script/generate-openapi.ts` calls `OpenApi.fromApi(ClientApi)`, tidies parameter descriptions and stabilizes field order, then writes `packages/protocol/openapi.json` with prettier; `bun run check:generated` checks in CI whether it is stale.
 - **Client generation**: `httpapi-codegen` generates `packages/client/src/promise/generated`, `effect/generated`, the Rust types and client in `cli-rs`, and the operations and type definitions in `plugin`, etc., from `ClientApi`. Experimental routes are uniformly placed in the `client.experimental.*` namespace; old paths keep `deprecatedClientPaths` aliases until the next minor version.
@@ -95,7 +95,7 @@ After changing the public Protocol/Server HttpApi, you must run `bun run generat
 
 :::card Middleware and cache validation
 - Middleware handles Schema errors, unexpected exceptions, CORS, and request tracing (redacting query credentials).
-- v2.6.4 adds weak ETags and 304 responses for buffered JSON GET/HEAD of config/model/agent and related endpoints.
+- Since v2.6.4, buffered JSON GET/HEAD of config/model/agent and related endpoints get weak ETags and 304 responses.
 :::
 
 :::detail Authentication, pairing, service discovery, middleware, and ETags
@@ -155,7 +155,7 @@ sent first after connection is established: { "type": "server.connected", "data"
 :::
 
 :::detail Typical shape of a server handler
-Taking permission as an example (`server/src/handlers/permission.ts`), a handler is `HttpApiBuilder.group(Api, "server.permission", handlers => …)`: it reads Core services such as `Permission.Service` and `Session.Service`, invokes domain methods, and maps domain results and tagged errors into protocol responses through `response()` / `locationErrors`. All handlers — session, message, model, MCP, plugin, and so on — follow the same pattern: **the HTTP layer only does parameter parsing, ownership validation, and error mapping; all business rules live in Core services**, so CLI, TUI, desktop, tests, and plugins get exactly the same semantics.
+Taking permission as an example (`server/src/handlers/permission.ts`), a handler is `HttpApiBuilder.group(Api, "server.permission", handlers => …)`: it reads Core services such as `Permission.Service` and `Session.Service`, invokes domain methods, and maps domain results and tagged errors into protocol responses through `response()` / `locationErrors`. All handlers — session, message, model, MCP, plugin, and so on — follow the same pattern: **the HTTP layer only does parameter parsing, ownership validation, and error mapping; all business rules live in Core services**, so CLI, TUI, desktop, tests, and plugins get exactly the same semantics. Since v2.6.5 `session.permission.list` returns an empty array immediately when the Location has no live instance instead of booting an idle Location (clients poll whole subagent trees, including deleted worktrees); since v2.6.6 `plugin.gui` accepts `include=files` and `revision` query parameters to conditionally return the GUI plugin file bundle.
 :::
 
 ## 6. Relationship Between Event Streams and Clients
@@ -173,5 +173,5 @@ On startup, clients subscribe to `/api/event` to receive real-time updates such 
 
 :::detail Source locations
 - Corresponding source: `AGENTS.md`, `packages/protocol/src/{api,client,groups/*}.ts`, `packages/protocol/script/generate-openapi.ts`, `packages/server/src/{routes,handlers.ts,event-feed,auth,pairing,api}.ts`, `packages/client/src/*`, `packages/sdk/src/index.ts`, `packages/util/src/effect`, `packages/cli/src/commands/commands.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

@@ -8,12 +8,12 @@ questions:
   - 本地服务的鉴权方式和调试调用入口是什么？
   - 怎样用 @opencode/client 或 @opencode/sdk 发请求、开会话？
   - OpenAPI 与各语言客户端是如何从同一份定义生成的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # HTTP API 与 SDK 速查
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。权威定义在 `packages/protocol/src/api.ts` 与 `packages/protocol/openapi.json`；客户端生成与调用方式见 `packages/client` 与 `packages/sdk`。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。权威定义在 `packages/protocol/src/api.ts` 与 `packages/protocol/openapi.json`；客户端生成与调用方式见 `packages/client` 与 `packages/sdk`。
 :::
 
 ## 1. 分组与规模
@@ -76,8 +76,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | 会话与消息 | `/api/session`、`/api/session/{sessionID}/...` | `session.list` / `session.create` / `session.get` / `session.remove` / `session.update` / `session.fork` / `session.switchAgent` / `session.switchModel` / `session.prompt` / `session.command` / `session.shell` / `session.compact` / `session.revert.*` / `session.context` / `session.diff` / `session.inbox.*` / `session.interrupt` / `session.view` |
 | 权限、表单与事件 | `/api/permission/...`、`/api/session/{sessionID}/permission`、`/api/form`、`/api/event` | `permission.request.list`、`permission.saved.list`、`session.permission.reply`、`event.subscribe`（SSE 事件流） |
 | 模型与 Provider | `/api/model`、`/api/provider`、`/api/agent`、`/api/config` | `model.list`、`model.default`、`provider.list`、`provider.get`、`agent.list`、`config.get`、`config.shells` |
-| 文件、终端与版本控制 | `/api/fs`、`/api/shell`、`/api/pty`、`/api/vcs`、`/api/worktree` | `fs.read` / `fs.list` / `fs.find`、`shell.create` / `shell.remove`、`pty.create` / `pty.update`、`vcs.status` / `vcs.diff` / `vcs.init`、`worktree.create` |
-| 集成、凭据与扩展 | `/api/integration`、`/api/credential`、`/api/mcp`、`/api/plugin` | `integration.list` / `integration.connect.*`、`credential.create` / `credential.remove`、`mcp.list`、`plugin.list` / `plugin.check` / `plugin.update` |
+| 文件、终端与版本控制 | `/api/fs`、`/api/shell`、`/api/pty`、`/api/vcs`、`/api/worktree` | `fs.read` / `fs.list` / `fs.find`、`shell.create` / `shell.remove`、`pty.create` / `pty.update`（含 `/api/pty/:ptyID/connect-token` 与 WebSocket `/api/pty/:ptyID/connect`）、`vcs.status` / `vcs.diff` / `vcs.init`、`worktree.create`；持久 PTY 在 `/api/experimental/persistent-pty/*`，详见 [PTY 与持久终端](open:server-03-pty) |
+| 集成、凭据与扩展 | `/api/integration`、`/api/credential`、`/api/mcp`、`/api/plugin` | `integration.list` / `integration.connect.*`、`credential.create` / `credential.remove`、`mcp.list`、`plugin.list` / `plugin.check` / `plugin.update`、`plugin.gui`（v2.6.6 起支持 `include=files` 与 `revision` 条件返回 GUI 文件包） |
 | 服务与调试 | `/api/info`、`/api/pair`、`/auth/connect/{code}`、`/api/debug` | `server.info`、`server.pair`、`server.connect`、`debug.heapDump`、`debug.location.list` |
 | 实验性能力 | `/api/experimental/...` | 统计与导入导出、持久终端、会话上下文用量（`experimental.session.contextUsage`）、MCP 增删改与连接、配置更新、生成（文本/图片/语音）、语音会话、usage limits 等 |
 

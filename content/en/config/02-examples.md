@@ -9,7 +9,7 @@ questions:
   - How do I connect an OpenAI-compatible gateway or custom model and override its context window, prices and reasoning variants?
   - How do I tune compaction, tool output, media and cache warming?
   - How do I configure MCP, plugins, a company identity and experimental switches?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Configuration Cookbook: Examples for Common Scenarios
 
@@ -616,7 +616,7 @@ A model can declare its own variants (`variants`) and request settings; a varian
 :::card Formatting and LSP
 - With no `formatter` config, no formatter is enabled; `true` enables built-in formatters whose tools are installed.
 - The object form overrides by name; `$FILE` in `command` is replaced by the written file path.
-- `lsp` has similar fields to formatter; in v2.6.4 the LSP runtime is still a TODO.
+- `lsp` has similar fields to formatter; in v2.6.7 the core LSP runtime is still a TODO.
 :::
 
 :::card Environment and client behavior
@@ -650,7 +650,7 @@ A model can declare its own variants (`variants`) and request settings; a varian
 ```
 
 - With no `formatter` config, no formatter is enabled; `true` enables every built-in formatter whose tool is installed; the object form overrides by name (`$FILE` in `command` is replaced by the written file's path, `disabled: true` disables a built-in formatter). A boolean value in a lower-priority document resets every earlier setting for the same key.
-- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; in v2.6.4 core the LSP runtime still exists as a TODO, and the config aligns with future and client-side capabilities.
+- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; in v2.6.7 core the LSP runtime still exists as a TODO, and the config aligns with future and client-side capabilities.
 - `worktree.directory` resolves relative to the project's primary checkout and supports `~/`; `watcher.ignore` is appended to the Location watcher's ignore list.
 - `enterprise.url` configures the enterprise sharing service; `share` (`manual` / `auto` / `disabled`) remains in the schema, but v2.6.x core no longer consumes it (the `session.share` keybind is marked "session sharing was removed").
 :::

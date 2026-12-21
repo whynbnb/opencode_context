@@ -7,12 +7,12 @@ questions:
   - Which global flags and shortcut aliases does the root opencode command support?
   - What are the common flags of run, serve, mini, stats, api, debug and other subcommands?
   - Which behaviours affect exit codes, logs or persistent terminal cleanup?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # CLI Command Reference
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Commands are defined in `packages/cli/src/commands/commands.ts`; exit handling lives in `packages/cli/src/index.ts` and `packages/cli/src/run/noninteractive.ts`.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Commands are defined in `packages/cli/src/commands/commands.ts`; exit handling lives in `packages/cli/src/index.ts` and `packages/cli/src/run/noninteractive.ts`.
 :::
 
 ## 1. Root Command and Global Flags
@@ -29,7 +29,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card Global connection and permissions
-- `--standalone` uses an in-process private server; `--server <url|host>` connects to a given server.
+- `--standalone` spawns a private child process `serve --stdio --port 0` (random Basic password + stdin lease); `--server <url|host>` connects to a given server.
 - `--auto` auto-approves permissions not explicitly denied (hidden aliases such as `--yolo`).
 - `--print-logs` also writes logs to stderr.
 :::
@@ -37,7 +37,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card Aliases and discovery
 - `update` is an alias of `upgrade`; `login` is a hidden alias of `auth login`.
 - Without `--server`, the CLI discovers or launches the background service via `service.json` in the state directory.
-- `--standalone` runs entirely in-process and shares no background service.
+- `--standalone` spawns a private `opencode serve --stdio --port 0` child process and shares no background service (not in-process).
 :::
 
 :::detail Root command flags and notes
@@ -49,13 +49,13 @@ Without a subcommand it launches the TUI client; it accepts one directory argume
 | `-c`, `--continue` | Continue the last session. |
 | `-s`, `--session <id>` | Continue a given session ID, creating it if it does not exist. |
 | `-p`, `--prompt <text>` | Start with a prompt already filled in. |
-| `--standalone` | Run with a private server inside this process instead of the background service (global flag on most subcommands). |
+| `--standalone` | Spawn a private `serve --stdio --port 0` child process instead of the background service (global flag on most subcommands). |
 | `--server <url\|host>` | Connect to the given server URL instead of the auto-discovered background service (global flag). |
 | `--auto` | Auto-approve permissions that are not explicitly denied (global flag; hidden aliases `--yolo`, `--dangerously-skip-permissions`). |
 | `--print-logs` | Also write logs to stderr (global flag; server logs require `--standalone`). |
 
 - **Aliases**: `update` is an alias of `upgrade`; `login` is a hidden alias of `auth login`.
-- **Service discovery**: without `--server`, the CLI finds or launches the background service through `service.json` in the state directory; `--standalone` runs entirely in-process and does not share the background service. Discovery and auth details live in [Auth and Local Service Discovery](open:server-01-http-api-events-sdk).
+- **Service discovery**: without `--server`, the CLI finds or launches the background service through `service.json` in the state directory; `--standalone` spawns a private `serve` child process whose lifecycle is bound by the stdin pipe and shares no background service. Discovery and auth details live in [Auth and Local Service Discovery](open:server-01-http-api-events-sdk). `--server` defaults to `http://` for loopback and `https://` for other bare hosts, with a 5s health check classifying auth/transport/incompatible errors.
 :::
 
 ## 2. Command Map
@@ -77,7 +77,7 @@ Without a subcommand it launches the TUI client; it accepts one directory argume
 
 :::card Debug and interop
 - `api` calls the server by OpenAPI id; `debug` provides diagnostic tools.
-- `acp` is the Agent Client Protocol server; `upgrade` and `uninstall` handle installs.
+- `acp` is the Agent Client Protocol server (`--login` only runs the login flow); see [ACP Server](open:server-04-acp); `upgrade` and `uninstall` handle installs.
 :::
 
 :::detail Full command map
@@ -86,7 +86,7 @@ Without a subcommand it launches the TUI client; it accepts one directory argume
 | Sessions and runs | `run`, `mini`, `models`, `stats`, `reload`, `session list / delete / export / import` | Non-interactive execution, minimal interactive UI, model listing, usage statistics, config reload and session management. |
 | Service and pairing | `serve`, `service start / restart / status / stop / get / set / unset`, `pair` | Start the HTTP server, manage the background service and its settings (such as the password), print one-time pairing links. |
 | Accounts and integrations | `auth list / login / logout / export / import / switch`, `mcp list / add / auth / logout`, `plugin list / add / check / update / remove`, `machine add / list / remove / update` | Manage integration credentials, MCP servers, plugin packages and remote machines. |
-| Debug and interop | `api`, `debug agents / config / heap-dump / paths`, `acp`, `upgrade`, `uninstall` | Call the server by OpenAPI id, debugging and troubleshooting tools, Agent Client Protocol server, upgrade and uninstall. |
+| Debug and interop | `api`, `debug agents / config / heap-dump / paths`, [acp](open:server-04-acp), `upgrade`, `uninstall` | Call the server by OpenAPI id, debugging and troubleshooting tools, Agent Client Protocol server, upgrade and uninstall. |
 :::
 
 ## 3. Frequent Subcommands and Flags

@@ -7,7 +7,7 @@ questions:
   - What does session history look like in the database?
   - Which tables are actually modified when writing a message?
   - Why doesn't deleting a session require manual cleanup table by table?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Event Stream and Projection: How Sessions Persist
 
@@ -51,13 +51,13 @@ Bus.publish(sessionEvent)
 ## 2. Session tables after projection
 
 :::card Session and message tables
-- `session_v2` stores the session header, cumulative usage, and staged revert.
+- `session_v2` stores the session header, cumulative usage, staged revert and the durable wake doorbell.
 - `session_message` stores all history message rows visible to the model.
 - `session_part` splits assistant content so streaming updates only modify the changed row.
 :::
 
 :::card Input and attachment tables
-- `session_inbox` stores enqueued but not yet delivered inputs, control items, and synthetic items.
+- `session_inbox` stores enqueued but not yet delivered inputs, control items and synthetic items; `wake_on_restart` is deprecated and waking is carried by `session_v2.doorbell`.
 - `session_asset` indexes attachments and media, pointing to `blob_v2` or external paths.
 - Instruction state tables hold values, hashes, and epoch state of the instruction system.
 :::
@@ -67,10 +67,10 @@ The tables in the database schema (`database/schema.gen.ts`) that are directly r
 
 | Table | Primary key / key columns | Purpose |
 | --- | --- | --- |
-| `session_v2` | `id`, `project_id`, `parent_id`, `fork_session_id`, `directory`, `agent`, `model`, `revert`, `permission`, `time_*`, `cost`, `tokens_*` | Session header and cumulative usage; `parent_id` points to the parent session (subagent); `revert` stores the staged revert |
+| `session_v2` | `id`, `project_id`, `parent_id`, `fork_session_id`, `directory`, `agent`, `model`, `revert`, `permission`, `time_*`, `cost`, `tokens_*`, `doorbell` | Session header and cumulative usage; `parent_id` points to the parent session (subagent); `revert` stores the staged revert; `doorbell` (boolean, default false, partial index `session_v2_doorbell_idx`) records a durable wake that owes a drain (v2.6.5, migration `20261218030000_session_doorbell`, 79 migrations total) |
 | `session_message` | `id`, `session_id`, `type`, `seq`, `data` (JSON) | All message rows in model-visible history: `user` / `assistant` / `compaction` / `shell` / `synthetic`, etc.; `(session_id, seq)` is unique |
 | `session_part` | `(message_id, ordinal)`, `type`, `call_id`, `data` | Splits assistant content such as text / reasoning / tool into separate rows so streaming updates only modify the row that changed; on by default, falls back to rewriting the whole message when `experimental.part_rows: false` |
-| `session_inbox` | `id`, `session_id`, `type`, `payload`, `delivery`, `wake_on_restart`, `enqueued_seq` | Inputs, control items, and synthetic items that are enqueued but **not yet delivered**; on delivery the corresponding row is deleted and written into `session_message` |
+| `session_inbox` | `id`, `session_id`, `type`, `payload`, `delivery`, `wake_on_restart`, `enqueued_seq` | Inputs, control items and synthetic items that are enqueued but **not yet delivered**; on delivery the corresponding row is deleted and written into `session_message`; `wake_on_restart` is deprecated (retained for downgrade compatibility) and old markers migrate to the session doorbell on startup |
 | `session_asset` | `id`, `session_id`, `message_id`, `seq`, `position`, `blob_id` | Session attachment/media index, pointing to `blob_v2` or external paths |
 | `instruction_state` / `instruction_entry` / `instruction_blob` associated with `session_v2` | — | Values, hashes, and epoch state of the instruction system (see [Instruction System](open:05-instructions)) |
 
@@ -105,11 +105,11 @@ The tables in the database schema (`database/schema.gen.ts`) that are directly r
 | `session.created` | Insert into `session_v2`; on conflict throw `SessionAlreadyProjected` (idempotency guard) |
 | `session.agent.selected` / `session.model.selected` | Update `session_v2.agent` / `model` |
 | `session.moved` | Update `directory`, `path`, `project_id`, `workspace_id` |
-| `session.inbox.enqueued` | Insert a `session_inbox` row (`payload` encoded by type) |
+| `session.inbox.enqueued` | Insert a `session_inbox` row (`payload` encoded by type); when `wake: true`, `SessionDoorbell.ring` runs in the same commit transaction (steer also rings on commit, queue does not) |
 | `session.inbox.delivered` | Within the **same transaction**, delete the inbox row and insert/update the `session_message` row |
-| `session.inbox.cancelled` / `session.inbox.delivery.changed` | Delete the inbox row (and release blob references) / update only `delivery` (without changing `wake_on_restart`) |
+| `session.inbox.cancelled` / `session.inbox.delivery.changed` | Delete the inbox row (and release blob references) / update only `delivery` |
 | `session.message.*` / `session.part.*` | Insert or rewrite `session_message` and `session_part` (streaming updates use incremental row writes) |
-| `session.revert.staged` / `cleared` / `committed` | Write/clear `session_v2.revert`; `committed` deletes messages and inbox rows at and after the revert point |
+| `session.revert.staged` / `cleared` / `committed` | Write/clear `session_v2.revert`; `committed` deletes messages and inbox rows at and after the revert point and clears `doorbell` to false (new work rings again) |
 | `session.usage.recorded` | Accumulate `session_v2.cost` and `tokens_*` |
 | `session.forked` | Copy source session messages to the new session in batches of 500 (preserving `fork_session_id` / `fork_boundary`) |
 | `session.deleted` | Release the session's blob references and Code Mode REPL bindings, then delete `session_v2` (foreign keys `ON DELETE CASCADE` clear message, part, inbox, and asset rows) |
@@ -169,7 +169,7 @@ The real-time view of session state (busy or not, recent errors, usage) is provi
 
 :::card Transactional consistency and recovery
 - `inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop midway.
-- The executor can recover after a restart using `wake_on_restart`.
+- The executor recovers after a restart using `session_v2.doorbell` and the claim (the old `wake_on_restart` is migrated by `transferWakeOnRestart` and cleared; see [v2.6.5](open:versions-06-v2-6-5)).
 :::
 
 :::card Replayability and clear cascades
@@ -179,7 +179,7 @@ The real-time view of session state (busy or not, recent errors, usage) is provi
 
 :::detail Design rationale
 - **Single write entry point**: any state change must first become an event; plugins, HTTP, automation, and the UI all go through the same projection path, so "somewhere did a direct UPDATE and skipped projection" cannot happen.
-- **Transactional consistency**: `session.inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop in an intermediate state; after a restart the executor can recover using `wake_on_restart`.
+- **Transactional consistency**: `session.inbox.delivered` deletes the inbox row and writes the message row together, so a crash cannot stop in an intermediate state; after a restart the executor recovers using `session_v2.doorbell`/claim (since v2.6.5 `session_inbox.wake_on_restart` is deprecated and startup migration turns old markers into the doorbell). `SessionDoorbell` (`session/doorbell.ts`) operations `ring/peek/take/claimAndTake/silence/abandon/listRinging` and executor `wake`/`poke` semantics are in [v2.6.4 → v2.6.5](open:versions-06-v2-6-5).
 - **Replayability and auditability**: events are the sole write entry point, and projection tables such as `session_message` are materialized views optimized for reads; `fork` copies `session_message`, `stats` reads the message table and the `event` table (compaction usage), and `EventLogger` listens to the live bus events. When `events.persist` is enabled, the `event` table also retains full durable event payloads for historical log reads and replay.
 - **Clear cascades**: foreign keys plus explicit resource release (blob, REPL) make delete and fork behavior predictable.
 :::
@@ -188,5 +188,5 @@ The real-time view of session state (busy or not, recent errors, usage) is provi
 
 :::detail Source locations
 - Corresponding source: `packages/core/src/bus.ts`, `packages/schema/src/session-event.ts`, `packages/core/src/session/projector.ts`, `session/sql.ts`, `session/store.ts`, `database/schema.gen.ts`, `session.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

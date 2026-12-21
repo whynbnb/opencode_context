@@ -8,7 +8,7 @@ questions:
   - allow / ask / deny 规则的优先级是怎样的？
   - 「Allow always」保存了什么，为什么有些目录或命令还会再问？
   - 环境密钥与受保护路径是如何防泄漏的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Shell 与权限引擎
 
@@ -104,8 +104,8 @@ Permission.assert(input)
 
 :::card Shell 选择与生命周期
 - `shell` 配置优先，否则读取 `/etc/shells` 或平台默认。
-- `fish` 与 `nu` 被显式禁止；主流 shell 用登录模式。
-- 持久 PTY 支持重启后接管，输出捕获保留 7 天。
+- `fish` 与 `nu` 在 Shell 工具的兼容模式（`priority: "compat"`）下被 `deny` 过滤；主流 shell 用登录模式。
+- Shell 工具不是 PTY：它运行非交互 pipe/子进程，输出捕获保留 7 天；交互式终端见 [PTY 与持久终端](open:server-03-pty)。
 :::
 
 :::card 非交互环境默认值
@@ -129,7 +129,7 @@ Permission.assert(input)
 :::detail Shell 选择、环境与解析细节
 `shell` 工具的权限请求由 `shell/permissions.ts` 的 `requests()` 生成，核心是 `ShellParse.scan(command, program, cwd)`：
 
-- **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表显式禁止 `fish` 与 `nu`（`deny: true`，不兼容约定的 shell 语法/钩子），`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 服务本身负责进程生命周期：持久 PTY 守护进程让命令在服务重启后仍可接管，输出捕获文件保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。持久终端创建时若未显式给 `command`，会按会话所在位置解析配置的 shell，失败保持 `$SHELL` 回退（v2.6.3 起）。
+- **Shell 选择**（`shell/select.ts`）：`shell` 配置优先；否则读取 `/etc/shells`（Windows 走 `pwsh → powershell → Git Bash → COMSPEC`）。`META` 表把 `fish` 与 `nu` 标为 `deny: true`（不兼容约定的 shell 语法/钩子），仅在 `priority: "compat"`（Shell 工具）时被过滤；交互式普通/持久 PTY 使用 `priority: "config"`，不会因该 `deny` 被过滤。`bash/dash/ksh/sh/zsh` 使用登录模式，PowerShell 系列单独处理。`Shell` 工具运行的是**非交互命令**：本地有 `opencode-pty` 守护进程时经 `create_pipe`（pipe，无终端），否则本地/远程子进程；输出捕获文件在 `<data>/shell/<projectID>/` 保留 7 天（见 [后台任务、回退与数据保留](open:session-02-jobs-revert-retention)）。Shell 工具的 `persistent: true` 是持久 Shell 作业标记（`ShellPersistent`），不是持久 PTY；持久终端创建时若未显式给 `command`，会按会话所在位置解析配置的 shell，失败回退 `$SHELL` 体系（v2.6.3 起）。完整 PTY/持久终端/守护进程与 handoff 见 [PTY 与持久终端](open:server-03-pty)。
 - **非交互环境默认值**（`NON_INTERACTIVE_ENV`，v2.6.4）：管道驱动的 shell 命令注入 `TERM=dumb`、`NO_COLOR=1`、`COLORTERM=""`、`PAGER=cat`、`GIT_PAGER=cat`、`GH_PAGER=cat`、`GIT_TERMINAL_PROMPT=0`、`GIT_EDITOR=false`、`GIT_SEQUENCE_EDITOR=false`、`DEBIAN_FRONTEND=noninteractive`、`CARGO_TERM_PROGRESS_WHEN=never`、`PIP_NO_INPUT=1`、`PIP_PROGRESS_BAR=off`、`OPENCODE_TERMINAL=1`，避免分页器、交互提示、ANSI 样式与进度条挂起或污染输出；交互式 PTY 保持自己的终端设置。
 - **扫描结果**：解析器把命令拆成各子命令（`&&`、`||`、`;`、管道等）与重定向/目录参数，生成：
   - 目录请求：命令参数中解析出的目录若落在项目目录之外，产生 `external_directory` 请求（资源为目标目录）；
@@ -211,5 +211,5 @@ Permission.assert(input)
 
 :::detail 源码位置
 - 对应源码：`packages/schema/src/permission.ts`、`core/permission.ts`、`permission/policy.ts`、`permission/saved.ts`、`shell.ts`、`shell/{select,scan,parse,permissions}.ts`、`file-access.ts`、`filesystem/protected.ts`、`env-secret.ts`、`env-secret/redact.ts`、`managed-policy.ts`、`server/handlers/permission.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

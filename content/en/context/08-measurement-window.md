@@ -7,7 +7,7 @@ questions:
   - How is context size estimated?
   - When is automatic compaction triggered?
   - How are the context usage buckets in the UI calculated?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Measurement and Budgeting: Token Estimation, Window Limits, and Context Usage Analysis
 
@@ -415,7 +415,7 @@ The UI can use these numbers to draw "how far it is from auto-compaction".
 | `calculateCeiling` / `summaryRoom` / `inputWindow` | `session/compaction.ts` L1354–1382 |
 | `hasMeasuredPrompt` / `measuredPrompt` | `session/compaction.ts` L1384–1406 |
 | `due` | `session/compaction.ts` L596–605 |
-| Output limit `outputLimit` | `session/model-request.ts` L106–114 |
+| Output limit `outputLimit` | `session/model-request.ts` L105–113 |
 | Context usage `get` / `raw` | `session/context-usage.ts` L807–1033 |
 | Usage calibration `attributeEpoch` | `session/context-usage.ts` L595–788 |
 | Classification rules | `session/context-usage-classify.ts` |

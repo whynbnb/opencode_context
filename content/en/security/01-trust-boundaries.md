@@ -8,12 +8,12 @@ questions:
   - Which switches and policies govern remote access, paired devices and remote machines?
   - Which boundaries are enforced by the permission engine, and where do we rely on user judgement (e.g. --auto, plugins and MCP)?
   - How are secrets, credentials and config protected or redacted on disk and in outputs?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Trust Boundaries and Access Control
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). This chapter strings the security mechanisms scattered across server, tools, session and config modules into one trust-boundary map, linking back to the original chapters for details; data at rest and privacy are in the next chapter [Data at Rest and Privacy](open:security-02-data-privacy).
+> Reference source: OpenCode v2.6.7 (`adc7011828`). This chapter strings the security mechanisms scattered across server, tools, session and config modules into one trust-boundary map, linking back to the original chapters for details; data at rest and privacy are in the next chapter [Data at Rest and Privacy](open:security-02-data-privacy).
 :::
 
 ## 1. Assets and Trust-Boundary Overview
@@ -70,7 +70,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::card Short-lived tickets
 - Media/file URLs use a separate key-signed ticket bound to the exact path with TTL 3600 seconds; it cannot act as a session credential and is revoked by password rotation.
-- WebSocket upgrades (PTY, persistent PTY, MCP client, browser stream tunnel) use one-time short-lived tickets instead of putting the password in the URL.
+- WebSocket upgrades (PTY, persistent PTY, MCP client, browser stream tunnel) use one-time tickets with a 60s TTL (issued with `x-opencode-ticket: 1` + Origin check) instead of putting the password in the URL; the PTY terminal API is not gated by the Shell tool permission engine.
 :::
 
 :::card Tokens and redirects
@@ -88,7 +88,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Paired sessions | Browsers/devices exchange a one-time pairing code for a session cookie; the cookie is HMAC-SHA256 signed with a password-derived key, `Max-Age` 400 days (RFC 6265bis cap); **rotating the password immediately revokes all paired sessions and media tickets**. |
 | Pairing code | `ServerPairing.issue()` creates a 16-byte random code cached with TTL **5 minutes** and single use; `opencode pair` prints one-time links (`--remote` uses the remote tunnel, `--url` picks an external address). |
 | Media and file tickets | Media URLs cannot carry headers, so they use a separate key-signed ticket bound to the exact path with TTL **3600 seconds**; it cannot act as a session credential and is revoked by password rotation too. |
-| WebSocket upgrade tickets | PTY, persistent PTY, MCP client and browser stream tunnel upgrades pass the `authorization` middleware with dedicated one-time, short-lived tickets rather than putting the password in the URL. |
+| WebSocket upgrade tickets | PTY, persistent PTY, MCP client and browser stream tunnel upgrades pass the `authorization` middleware with one-time, 60s-TTL tickets (`crypto.randomUUID()`, capacity 10,000, atomically consumed via `Cache.invalidateWhen`); ordinary PTY binds `ptyID + directory + workspaceID`, persistent PTY binds only `ptyID`; issuance needs `x-opencode-ticket: 1` to force a CORS preflight and checks Origin, and the upgrade handler checks Origin again. |
 
 - Middleware order and auth exemptions live in `packages/server/src/middleware/authorization.ts`; tunnel/machine WebSocket handshakes verify their own tickets or keys inside their handlers.
 - **Tokens and redirects**: the `auth_token` query parameter and the Basic header are both parsed as credentials; the logging middleware redacts request targets so credentials in queries do not reach logs (see [Auth and Local Service Discovery](open:server-01-http-api-events-sdk)).
@@ -137,7 +137,9 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::detail Browser boundary details
 - **Allowed origins by default**: `http://localhost:*`, `http://127.0.0.1:*`, `oc://renderer*`, `tauri://localhost`, `http(s)://tauri.localhost`, HTTPS subdomains of `*.opencode.ai`, and same-Host origins; other origins must be added via `serve --cors <origin>` (repeatable) or service config `cors`.
 - **CORS headers**: middleware exposes `etag` and `vary` for browser cache validation (weak ETag/304 since v2.6.4); CORS only controls whether a browser may read cross-origin responses — **it never replaces authentication**.
-- **WebSocket cross-site protection**: upgrade handlers for PTY, MCP, browser tunnel and others check Origin (`isAllowedRequestOrigin`) and rely on dedicated tickets; the custom header forces a preflight, preventing cross-site pages from opening terminals directly.
+- **WebSocket cross-site protection**: upgrade handlers for PTY, MCP, browser tunnel and others check Origin (`isAllowedRequestOrigin`) and rely on dedicated tickets; the custom header `x-opencode-ticket: 1` forces a preflight, preventing cross-site pages from opening terminals directly. Connect URLs with a ticket are exempted from credential checks in pre-routing and the `authorization` middleware, and the handler atomically consumes the ticket; no ticket still requires normal auth, and RemoteAccess `pair: deny` also covers PTY/WS.
+- **PTY terminal API boundary**: creating ordinary/persistent PTY terminals is protected only by service auth, ticket/Origin and RemoteAccess policy — it is **not** gated by the model `shell` tool permission engine; any client with service credentials or a valid ticket can spawn terminal commands directly. Terminal output/replay/snapshot also bypasses `EnvSecret.redactor` (only `shell` tool output is redacted when `env_secrets` is on); see [PTY and Persistent Terminals](open:server-03-pty).
+- **MCP OAuth and GUI plugin boundaries**: MCP OAuth sends a server's configured `headers` only to **same-origin** requests (`init.headers` overrides configured headers; cross-origin requests never receive them; `loggedFetch` in `oauth.ts`, v2.6.5); GUI plugin `plugin.gui?include=files` reads only the local plugin folder with `realpath` containment, ignores `.git/node_modules/target`, uses fatal UTF-8 decoding and limits of depth 16 / 512 files / 2 MiB per file / 16 MiB total, returning `filesError` on overflow; local GUI plugin folders are watched (ignoring `.git/node_modules/target`) to emit `plugin.updated`.
 :::
 
 ## 5. Tool Permissions and Approvals

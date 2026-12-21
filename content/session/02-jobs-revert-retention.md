@@ -7,7 +7,7 @@ questions:
   - 工具调用后台化之后，结果怎么回到会话？
   - Undo/Redo 在持久层改了什么？
   - 大文件、媒体和 shell 输出存在哪里、留多久？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 后台任务、回退与数据保留
 
@@ -26,7 +26,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::
 
 :::card 完成通知与结算
-- 任务结束时通过 `notificationID` 对应的合成消息唤醒父会话。
+- 任务结束时通过 `notificationID` 对应的合成消息唤醒父会话；入队时带 `wake: true` 在同一提交事务内响铃 doorbell，`completeBackground(notificationID)` 不再转移 `wake_on_restart`。
 - 父会话忙碌时可跨空闲轮次保持结算；已被 `wait` 取走结果的任务不重复通知。
 - 进程内已完成任务只保留最近 25 个。
 :::
@@ -59,7 +59,7 @@ type Info = {
 
 - **恢复描述（Recovery）**：`shell`（命令）、`subagent`（父子会话 ID 与描述）、`codemode`（运行 ID）、`path` 等；任务写入 `job` 表以便服务重启后恢复，`pendingBackground` / `runningBackground` / `unacknowledgedBackground` 暴露未结算状态。
 - **阻塞与后台化**：`block` 让调用方阻塞等待；`background` / `backgroundAll` 把正在运行的工作转入后台，释放当前 Step；`BlockingParent` 标记"会话级后台请求"，让嵌套等待各自保留超时。
-- **完成通知**：任务结束时更新为 `completed/error/cancelled`，通过 `notificationID` 对应的合成消息唤醒父会话；`completeBackground(notificationID)` 结算并删除通知行。父会话忙碌时，结算可以 `hold` 跨过空闲轮次；被等待（`wait`）取走结果的任务不再重复发通知（`collectors` / `delivered`）。
+- **完成通知**：任务结束时更新为 `completed/error/cancelled`，通过 `notificationID` 对应的合成消息唤醒父会话；v2.6.5 起合成通知入队带 `wake: true`，在发布事件事务内 `SessionDoorbell.ring`（`resume: false` 除外），`completeBackground(notificationID)` 只结算并删除通知行，不再接收 `wakeParent` 或写 `session_inbox.wake_on_restart`。父会话忙碌时，结算可以 `hold` 跨过空闲轮次；被等待（`wait`）取走结果的任务不再重复发通知（`collectors` / `delivered`）；revert 中的会话由 doorbell 静音保护。
 - **保留上限**：进程内已完成的任务只保留最近 `COMPLETED_LIMIT = 25` 个，更老的从内存表驱逐（持久行与通知另按结算状态清理）。
 - **子代理报表**：`SubagentReport.prepare` 通过 `SessionBackground.outstanding` 检查子代理是否还有未完成的非持久后台工作（普通 shell、孙代理等）；`Job.prepareSubagentReport` 把后台 Job 标记为已报告，`Job.recordSubagentReport` 只把结果写入 `job` 表的 outbox 行。真正的父会话合成报告（`<background-result kind="subagent">`，有未完成工作时 `state="running"` 并附等待列表）由 `SubagentCompletion.deliver` 通过 `sessions.synthetic` 写入（见 [执行生命周期](open:04-step-lifecycle)）。
 :::
@@ -90,7 +90,7 @@ Undo 的持久层分三步，`session/revert.ts` 负责文件，projector 负责
 | --- | --- | --- | --- |
 | **stage**（`/undo`） | `SessionRevert.stage` | 读取回退点之后每个 assistant 消息的 `snapshot.start`，把这些文件恢复到 `start` 树；对比前后得到 `files` diff | 发 `session.revert.staged` → projector 写 `session_v2.revert = { messageID, snapshot, files }`；`repl.forget(sessionID)` 丢弃 REPL 绑定 |
 | **clear**（`/redo`） | `SessionRevert.clear` | 用记录下的 `snapshot` 与 `files` 把文件恢复回 stage 前 | 发 `session.revert.cleared` → `revert = null`；`repl.forget` |
-| **commit**（发送新输入或 `/compact` 时） | `SessionRevert.commit` | 文件不再变动 | 发 `session.revert.committed` → 删除 `seq >= boundary` 的 `session_message`（含 compaction checkpoint）与 `enqueued_seq >= boundary` 的 `session_inbox` 行，清空 `revert`，并回滚指令状态（`InstructionState.rewind`；见 [指令系统](open:05-instructions)） |
+| **commit**（发送新输入或 `/compact` 时） | `SessionRevert.commit` | 文件不再变动 | 发 `session.revert.committed` → 删除 `seq >= boundary` 的 `session_message`（含 compaction checkpoint）与 `enqueued_seq >= boundary` 的 `session_inbox` 行，清空 `revert`、清 `doorbell`（v2.6.5），并回滚指令状态（`InstructionState.rewind`；见 [指令系统](open:05-instructions)） |
 
 要点：
 
@@ -175,5 +175,5 @@ Undo 的持久层分三步，`session/revert.ts` 负责文件，projector 负责
 
 :::detail 源码位置
 - 对应源码：`packages/core/src/job.ts`、`packages/core/src/job/*`、`session/revert.ts`、`session/projector.ts`、`snapshot.ts`、`blob-store.ts`、`session/blob.ts`、`kv.ts`、`tool-output.ts`、`shell.ts`、`file-retention.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

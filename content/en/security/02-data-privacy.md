@@ -8,12 +8,12 @@ questions:
   - How long are tool output, logs, Blobs, snapshots and session data kept, and how are they cleaned?
   - What data leaves the machine (model Provider, MCP, WebSearch, OTLP telemetry), and is it on by default?
   - How do I redact data for backup, export and sharing debug output, and what survives deletion?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Data at Rest and Privacy
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Directory defaults live in [Environment Variables, Directories and Paths](open:reference-02-env-paths); access-control boundaries in [Trust Boundaries and Access Control](open:security-01-trust-boundaries).
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Directory defaults live in [Environment Variables, Directories and Paths](open:reference-02-env-paths); access-control boundaries in [Trust Boundaries and Access Control](open:security-01-trust-boundaries).
 :::
 
 ## 1. Where Data Lands
@@ -26,7 +26,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 
 :::card Files and caches
 - `<config>/` holds `opencode.json(c)`, `AGENTS.md`, agents/commands/skills/plugin definitions and similar.
-- `<data>/tool-output/` and `<data>/shell/<project ID>/` hold oversized tool and Shell output, kept 7 days.
+- `<data>/tool-output/` holds oversized tool output, and `<data>/shell/<project ID>/` holds only Shell tool (non-interactive pipe/subprocess) output captures, both kept 7 days; persistent PTY terminals do not write capture files and keep replay/screen only in daemon memory.
 - `<data>/blobs/<sha256>` holds content-addressed objects; `<data>/snapshot/` holds local revert snapshots; `<data>/repos/` holds reference clone caches.
 :::
 
@@ -47,12 +47,13 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Sessions, messages, events and projection tables | `<data>/opencode.db` (SQLite, POSIX mode `0600`) | Session history, messages, Inbox, Jobs, usage and cost, permission requests and saved grants, KV, credentials (`credential` table), environment secrets (`env_secret` table when the flag is on), Blob metadata all live in this DB; WAL and `-wal` / `-shm` companions share the directory. |
 | Config and Markdown definitions | `<config>/` (default `~/.config/opencode`) | `opencode.json(c)`, `AGENTS.md`, `agents/`, `commands/`, `skills/`, `plugin/` and so on; may contain gateway URLs, `{env:VAR}` references and non-sensitive settings. |
 | Full tool output | `<data>/tool-output/` | Full text of oversized tool output (over the default 2000 lines / 50 KiB), named `tool_<id>`, kept for 7 days. |
-| Shell output captures | `<data>/shell/<project ID>/` | Shell/persistent terminal output capture files, kept for 7 days. |
+| Shell output captures | `<data>/shell/<project ID>/` | `sh_*.out` captures for the Shell tool only (non-interactive commands), kept 7 days; persistent PTYs are not included. |
 | Content-addressed Blobs | `<data>/blobs/<sha256>` | Media attachments and externalized session objects; `blob_v2` / `blob_ref_v2` tables record size, MIME and references. |
 | Revert snapshots | `<data>/snapshot/<project>/<worktree hash>/` | Git snapshot repositories for Undo/Redo, existing only in local environments with `snapshots` enabled. |
 | Reference repository cache | `<data>/repos/` | Clone cache for configured `references` local directories/Git repositories. |
 | Logs | `<data>/log/opencode-<channel>.log` (default `opencode-local.log`) | Appended by all processes; trimmed hourly over 50 MiB keeping about 25 MiB; `--print-logs` mirrors to stderr. |
 | Service discovery and config | `<state>/service*.json` (default `~/.local/state/opencode/`, mode `0600`) | Holds service URL, pid, service password and the random route when remote access is on. |
+| Persistent PTY runtime and handoff | `<state>/pty/<uuid>/`, `/tmp/opencode-pty-<uid>/` (or `OPENCODE_PTY_SOCKET_DIR`), `<state>/service.json.pty-handoff` | Daemon registration/lock/socket (dir `0700`, socket `0600`; Windows named-pipe ACL) and the handoff sidecar (0600); persistent terminal replay stays in daemon memory and is not written to `<data>/shell/`. |
 | Machine identity key | `<state>/machine/home-key` | Ed25519 private seed; every paired remote machine trusts this key. |
 | Plugin npm cache and managed binaries | `<cache>/npm/`, `<cache>/bin/` | Cache of auto-installed plugin packages and OpenCode-managed executables. |
 

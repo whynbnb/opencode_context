@@ -8,7 +8,7 @@ questions:
   - 模型目录 models.dev 与内置 Provider 插件是怎么合并的？
   - 凭据、OAuth 登录与模型解析的流程是什么？
   - 模型变体（variant）改了请求的哪些部分？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Provider 与模型解析：目录、凭据和变体
 
@@ -53,7 +53,7 @@ type Provider.Info = {
 ```
 
 - **Provider 包加载**（`Provider.loadPackage`）：`package` 可以是内置的 `@opencode/ai/providers/*` 入口、`file://` 模块、已安装包，或任意 npm 包；找不到时调用 `npm.add(root)` 自动安装后再 `resolveModule` 加载。包导出 `model(modelID, settings)`，返回 `@opencode/ai` 的 `LanguageModel`（图片/视频等媒体模型走同一入口的媒体子路径）。
-- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:11-caching-providers)）；`GithubCopilotPlugin` 在 v2.6.4 起支持图像模型（`type: "image"` 路由到 Images API，自动选模与标题小模型只从聊天模型里挑）。
+- **内置 Provider 插件**（`plugin/provider.ts`，约 37 个）：`OpencodePlugin`、`OpenAIPlugin`、`ChatGPTPlugin`、`Anthropic` 相关、`GoogleVertexPlugin`、`AmazonBedrockPlugin`、`AzurePlugin`、`GithubCopilotPlugin`、`OpenRouterPlugin`、`OllamaPlugin`、`LMStudioPlugin`、`BifrostPlugin`、`PortkeyPlugin`、`ModalPlugin` 等，各自注册 provider、集成方式（key / env / oauth / command）、模型目录与专属变换；例如 `openai-context-caps` 与 `claude-context-caps` 会按登录方式与模型族改写上下文上限（见 [缓存与 Provider 适配](open:11-caching-providers)）；`GithubCopilotPlugin` 在 v2.6.4 起支持图像模型（`type: "image"` 路由到 Images API，自动选模与标题小模型只从聊天模型里挑）；v2.6.5 起 Google AI plan 的默认模型从 `gemini-4-hydrogen` 改为 `gemini-helium`（用户已配置默认时不覆盖），OpenCode provider 内置目录 `packages/ai/src/providers/catalog/opencode.json`（及 ai-rs 镜像）新增 `gemini-helium`、`glm-5.3-fast`、`kimi-k3.1-pro-fast`、`muse-ember-1.1` 并给 `gemini-4-neon` 增加 `structuredOutput`（`models-dev/snapshot.txt` 未变）。
 - **`Provider.Settings`**（也是 `Agent.request.settings` 与模型 settings 的公共字段）：`timeout`、`headerTimeout`、`chunkTimeout`、`compaction`（`summary` / `native`）、`cache`（`ttl`、`warming`）、`transport`（`http` / `websocket`）、`encoding`（`zstd` / `gzip` / `none`）、`tls`（mTLS 证书），其余键全部原样传给 provider 包（如 `baseURL`、`apiKey`、`region`）。超时默认值：总超时 `timeout` 未设；响应头超时 `300s`（`gemini` / `deepseek` 族为 `600s`）；chunk 超时 `900s`。
 :::
 
@@ -167,5 +167,5 @@ ModelResolver.Service.resolve(session/agent 选中的 Ref → prepare(selected, 
 
 :::detail 源码位置
 - 对应源码：`packages/schema/src/{provider,model,credential}.ts`、`core/provider.ts`、`core/model.ts`、`core/model-resolver.ts`、`core/models-dev.ts`、`core/credential.ts`、`core/integration.ts`、`core/variant.ts`、`plugin/models-dev.ts`、`plugin/provider.ts`、`plugin/provider/{openai-context-caps,claude-context-caps}.ts`、`config/plugin/provider.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

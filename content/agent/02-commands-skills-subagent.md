@@ -7,7 +7,7 @@ questions:
   - 自定义斜杠命令怎么写、参数怎么替换？
   - 技能（SKILL.md）从哪里发现、什么时候进入上下文？
   - 子代理如何派生、深度限制与回报机制是什么？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Commands、Skills 与子代理编排
 
@@ -158,5 +158,5 @@ $1 … $9         按空白分割的第 N 个参数（保留引号内空格与 [
 
 :::detail 源码位置
 - 对应源码：`packages/core/src/command.ts`、`plugin/command.ts`、`config/plugin/command.ts`、`skill.ts`、`skill/*`、`config/plugin/skill*.ts`、`plugin/skill.ts`、`tool/plugin/{subagent,skill}.ts`、`session/subagent-*.ts`、`session/subagent-depth.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

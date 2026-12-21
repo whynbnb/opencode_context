@@ -34,12 +34,12 @@ questions:
 │   ├── context/              # 模块：上下文机制（01-overview … 13-reference）
 │   ├── session/              # 模块：会话与存储
 │   ├── agent/                # 模块：代理与技能
-│   ├── tools/                # 模块：工具与权限
+│   ├── tools/                # 模块：工具与权限（工具注册、Shell 与权限引擎）
 │   ├── model/                # 模块：模型与 Provider
 │   ├── extend/               # 模块：配置与扩展
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
-│   ├── server/               # 模块：服务与客户端
-│   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能；05-milestones 为前身/v0/v1/v2 时间线）
+│   ├── server/               # 模块：服务与客户端（HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI、Desktop）
+│   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能；01-overview、02/03/04、06/07/08 版本章节与 05-milestones 时间线）
 │   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
 │   ├── security/             # 模块：安全与隐私（信任边界与访问控制、数据落盘与隐私）
 │   ├── meta/                 # 模块：文档维护（kind: meta，仅保留在仓库并参与校验，不渲染进公开文档）
@@ -136,7 +136,7 @@ summary: 一句话摘要…         # 卡片 / 章节头 / 搜索结果，必须
 tags: [关键词, 关键词]
 questions:                   # 本章回答的问题；演示页「按问题找答案」取 context 模块的问题
   - 问题一？
-source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.json 的 source 更新
+source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.json 的 source 更新
 ---
 ```
 
@@ -238,11 +238,11 @@ source: OpenCode v2.6.4 (a448ad5c1c)   # 技术模块必填，随 doc.config.jso
 | 上下文机制 | `session/compaction.ts` 常量与 `SUMMARY_TEMPLATE` / `deliver` / `flatten`；`context.ts` 指令排序与 subagent 过滤；`model-request.ts` 输出上限与媒体预算；`history.ts` 边界；`instructions/*` 与 `instruction-state.ts`；`tool-output.ts`；`media-limit.ts`；`context-usage*.ts`；`plugin/provider/*-context-caps.ts`；`runner/prompt/system.txt` 与 `session/system-prompt.ts`；`plugin/optimize.ts` 与 `plugin/system-prompt/*.txt`（匹配规则、模板与合并模式）；`plugin/identity.ts`（`# Your Model`）；`tool/plugin/opencode.ts`（worktree 提示）；`plugin/provider/claude-agent/*`（Claude Code 提示词路径）；`packages/schema/src/config/{compaction,flag}.ts` |
 | 会话与存储 | `session-event.ts` 事件清单；`projector.ts` 的 `projectSession` 分支；`sql.ts` 表结构；`revert.ts`；`job.ts`；`blob-store.ts`；`kv.ts`；`database.ts` / `migration`；保留期常量（7 天、`COMPLETED_LIMIT = 25`） |
 | 代理与技能 | `schema/src/agent.ts` 字段与默认值；`plugin/agent.ts` 内置 agent；`agent.ts` 默认选择顺序；`config/plugin/agent.ts` 加载与权限展开；`command.ts` + `config/plugin/command.ts`（`$ARGUMENTS` / `$N` / shell 内联 `!` + 反引号命令）；`skill.ts` / `instruction` 渲染；`subagent` 工具、`subagent-depth.ts`、`subagent-job.ts` |
-| 工具与权限 | `tool.ts` / `tool/runtime.ts` 的 execute 与钩子；`tool/plugin/*` 列表与 `model-policy.ts`；`permission.ts` / `permission/policy.ts` / `saved.ts`；`shell/{select,scan,parse,permissions}.ts`；`file-access.ts`；`env-secret.ts`；`managed-policy.ts`；`schema/src/config/policy.ts` |
+| 工具与权限 | `tool.ts` / `tool/runtime.ts` 的 execute 与钩子；`tool/plugin/*` 列表与 `model-policy.ts`；`permission.ts` / `permission/policy.ts` / `saved.ts`；`shell.ts`、`tool/plugin/shell.ts` 与 `shell/{select,scan,parse,permissions}.ts`；`generate.ts` / `session/generate.ts`（无状态 `Generate.text` 与 Code Mode `llm()`）；`file-access.ts`；`env-secret.ts`；`managed-policy.ts`；`schema/src/config/policy.ts` |
 | 模型与 Provider | `schema/src/{provider,model,credential}.ts`；`provider.ts` 包加载与超时默认值；`model.ts` 默认模型与合并；`model-resolver.ts`；`models-dev.ts` TTL 5 分钟；`credential.ts` OAuth 刷新；`variant.ts`；`plugin/provider.ts` 列表；`packages/ai/src/route/*` 与 `provider-error.ts`；`model-retry.ts` 的退避与上限 |
 | 配置与扩展 | `config.ts` 层叠顺序；`config/discovery.ts` 路径；`normalize.ts` 迁移表；`flag.ts` registry 与 `optInOnly` / `localOnly`；`plugin/hooks.ts` 域与钩子；`plugin/host.ts` Context；`mcp/*` 生命周期与 protocol/pool 默认值；`formatter/builtins.ts` |
 | 配置手册 | `packages/schema/src/config.ts` 与 `config/*.ts` 全部顶层键；`config/plugin/*` 观察器与默认值（`plugin/agent.ts`、`plugin/plan.ts`、`plugin/identity.ts`、`session/compaction.ts`、`tool-output.ts`、`image.ts`、`formatter.ts`、`websearch.ts`）；示例来源 `script/wellknown-server.ts` |
-| 服务与客户端 | `protocol/src/api.ts` 分组与 `openapi.json` 计数；`server/src/{auth,pairing,event-feed}.ts` 常量；`server/src/middleware/etag.ts` 与 `process.ts`（ETag/304、SSE gzip、keep-alive）；`client/src/service*.ts` 发现文件；`cli` 命令表；`automation.ts` 触发/动作/结果枚举；`machine/*`、`worktree/*`、`pty.ts` |
+| 服务与客户端 | `protocol/src/api.ts` 分组与 `openapi.json` 计数（175 路径 / 217 操作 / 33 标签）；`server/src/{auth,pairing,event-feed}.ts` 常量；`server/src/middleware/etag.ts` 与 `process.ts`（ETag/304、SSE gzip、keep-alive）；`client/src/service*.ts` 发现文件；`cli` 命令表与 `cli/src/acp/*`、`cli/src/services/standalone.ts`；`automation.ts` 触发/动作/结果枚举；`machine/*`、`worktree/*`；PTY：`core/src/pty.ts`、`pty/*`、`persistent-pty/*`、`server/src/handlers/pty*.ts`、`persistent-pty*.ts`、`process-daemon/*`；TUI：`tui/src/**`；Desktop：`desktop/{ARCHITECTURE.md,apps,features,crates,plugins}/**` |
 | 版本差异 | tag 列表与区间（`git tag --sort=creatordate`、`git rev-list --count <old>..<new>`、`git diff --stat <old> <new> -- …`）；只把与架构模块相关的差异写入 `content/versions/NN-*.md`，并在 `01-overview.md` 维护节点总览与按模块影响索引 |
 | 安全与隐私 | `server/src/{auth,middleware/authorization,cors,remote-access}.ts`、`cli/src/services/{service-config,remote-tunnel}.ts`、`core/src/{credential,env-secret,managed-policy,permission}.ts`、`machine/{identity,join,link}.ts`、`util/src/observability/otlp.ts`；数据落盘/保留见 `tool-output.ts`、`blob-store.ts`、`snapshot.ts`、`observability/logging.ts` |
 | 参考手册 | `util/src/global-roots.ts` / `util/src/global.ts` / `cli/src/database-path.ts` 路径；`core/src/config/discovery.ts` 与 `cli/src/env.ts` 环境变量；`cli/src/commands/commands.ts` 命令；`protocol/src/api.ts` 与 `openapi.json` 计数；`protocol/src/errors.ts` 与 `ai/src/schema/errors.ts` 错误分类 |

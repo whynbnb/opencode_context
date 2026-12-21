@@ -7,7 +7,7 @@ questions:
   - What is the package structure and request execution flow of @opencode/ai?
   - How are errors returned by models classified into overflow, rate limit, or ordinary failure?
   - What is the retry backoff strategy and quota?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # @opencode/ai Request Channel and Retry
 
@@ -139,6 +139,8 @@ Failure reasons also carry the `http` status code, `retryAfterMs`, rate limit de
 :::detail Usage, quota, cost, and cache policy
 - **Usage**: each `StreamEvent`'s `step-finish` / `finish` carries `usage` (input, output, reasoning, cache read/write tokens, and derived values such as `contextSizedTokens`). The session runner aggregates usage into `session.usage.recorded`, and projection accumulates it into `session_v2.cost` and `tokens_*` (see [Event Stream and Projection](open:session-01-event-store)).
 - **Quota errors keep the usage window** (v2.6.4): the `claude-agent` `QuotaExceeded` error carries the rejected window JSON (`body`, e.g. `{ status: "rejected", rateLimitType: "five_hour", resetsAt }`), which `toSessionError` writes into `response.body` so plugins and UIs do not have to parse message text.
+- **Claude Agent bare tool names** (v2.6.5): `query-options.ts` sets `toolAliases` for tools (when `ToolNames.short(name)` does not start with `mcp__opencode__`, map to `PREFIX + short`), and `session.ts` rewrites top-level assistant `tool_use.name` values back to original names before `emit`, using the rewritten names to decide whether OpenCode tools were called.
+- **Retries for stateless generation** (v2.6.5): `Generate.text` (HTTP `generate.text` and Code Mode `llm()`) uses `ModelRetry.retryOneShot` (`ONE_SHOT_RETRIES = 3`, retrying only failures known not to have run; `ContentFilter` never retries; `x-should-retry` takes precedence).
 - **Cost**: `estimateCost` in `ai/cost.ts` estimates from the `Cost` of the model on the `@opencode/ai` route (`overrides` / `multipliers`, cache write price can be tiered by `cacheTTL`) and this call's usage, writing the result to the stream event's `usage.cost`; the session layer's `session/usage.ts` uses `Model.Info.cost` as fallback billing: selects the context price tier by `contextTokens` (`tier.type === "context"` and exceeding `tier.size`), computes by input / output / reasoning and cache read/write (a single cache write price), with the provider-reported `usage.cost` taking priority.
 - **Cache policy**: `cache-policy.ts` defaults to `"auto"`: places cache breakpoints (`CacheHint`) at the last tool definition, the first and last system segments, and the tail of the conversation, reusing the tool/system/project prefix while keeping the most recent conversation prefix reusable during long tool loops; `"none"` disables automatic breakpoints but keeps hand-written hints. Differences in breakpoint capability between Anthropic-style gateways and Qwen are handled by `gatewayCache` / `QWEN` (e.g. Gemini uses only the last breakpoint, so the auto policy must account for not rebuilding the cache every step). Cache TTL is read by `requestTTL(request)` from `request.cache.ttl`; in `session/model-request.ts` it is written from the model's `cache.ttl` (variants cannot set cache).
 :::
@@ -161,5 +163,5 @@ Failure reasons also carry the `http` status code, `retryAfterMs`, rate limit de
 
 :::detail Source locations
 - Corresponding source: `packages/ai/src/{index,ai,effect,promise-api,effect-api}.ts`, `packages/ai/src/route/{client,executor,send,auth,transport/*}.ts`, `packages/ai/src/protocols/*`, `packages/ai/src/providers/*`, `packages/ai/src/provider-error.ts`, `packages/ai/src/cache-policy.ts`, `packages/core/src/model-retry.ts`, `packages/core/src/session/runner/retry.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

@@ -7,12 +7,12 @@ questions:
   - 这份文档反复出现的 Boundary、Anchor、Epoch、Projection 分别是什么意思？
   - Provider、Integration、Credential、Identity 之间是什么关系？
   - 想快速查某个术语的详细解释，应该去读哪一章？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 术语表：中英对照与概念索引
 
 :::detail 范围与源码依据
-> 对照源码：OpenCode v2.6.4（`a448ad5c1c`）。每条只给一句话定义；“详见”直达展开讲解的章节。术语按模块归组，中英文共用同名章节。
+> 对照源码：OpenCode v2.6.7（`adc7011828`）。每条只给一句话定义；“详见”直达展开讲解的章节。术语按模块归组，中英文共用同名章节。
 :::
 
 ## 1. 会话、存储与组织
@@ -167,7 +167,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 ## 5. 源码索引
 
 :::detail 源码位置
-- 术语出处：本仓库各模块正文（每条「详见」直达）与 `sample/opencode` v2.6.4 源码
+- 术语出处：本仓库各模块正文（每条「详见」直达）与 `sample/opencode` v2.6.7 源码
 - 跨模块 schema 与核心实现：`packages/schema/src/*.ts`、`packages/core/src/{session,permission,credential,env-secret,tool-output,snapshot,blob-store,compaction}*`、`packages/server/src/{auth,cors,remote-access}.ts`、`packages/ai/src/{provider-error,schema/errors}.ts`
 - 术语一致性：维护术语表时同步更新中英文行，并核对各章中的常量与字段名
 :::

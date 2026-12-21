@@ -7,7 +7,7 @@ questions:
   - Why avoid rewriting a prefix that has already been sent?
   - Why does Claude's 1M window compact at 367k?
   - How do plugins rewrite OpenAI's window caps?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Prompt Cache Affinity Design and Provider Limit Adaptation
 
@@ -207,7 +207,7 @@ hook(event):
 - Only the main request of a persistent runner and the compaction request of native compaction `compactNatively` can use stateful WebSocket (`webSocket: "session"`);
 - Idle timeout `SessionModelTransport.IDLE_TIMEOUT_MS = 30 minutes` (or the model's `chunkTimeout`);
 - Both ws and HTTP hook families (`session.http.request/response`, `session.experimental.ws.handshake/send/receive`) are provided, and the actual route decides which channel is used;
-- The `session.model.request` hook can rewrite the final request's `baseURL` and `headers` (`model-request.ts` L561–574).
+- The `session.model.request` hook can rewrite the final request's `baseURL` and `headers` (`provider()` in `model-request.ts` L637–657; since v2.6.5 `provider()` also adds `User-Agent`/`x-opencode-project`/`x-opencode-client`, while stateless `Generate.text`/Code Mode `llm()` carry only a one-off `x-opencode-session` plus those three headers, without session affinity or parent headers).
 :::
 
 ## 3. When the Cache (Deliberately) Invalidates
@@ -243,9 +243,9 @@ hook(event):
 | --- | --- |
 | Instruction ordering and design comment | `session/context.ts` L251–272 |
 | Summary/precompute cache strategy | `session/compaction.ts` (multiple comments and `precompute`/`next`) |
-| Affinity and session headers | `session/affinity.ts`, `session/model-request.ts` L521–540 |
+| Affinity and session headers | `session/affinity.ts`, `session/model-request.ts` L541–557 |
 | Cache TTL parsing | `session/usage.ts` L9–24 |
-| Model-specific state replay | `session/runner/to-llm-message.ts` L243–331, `session/history.ts` L36–91 |
+| Model-specific state replay | `session/runner/to-llm-message.ts` L243–331, `session/history.ts` L29–91 |
 | Signature learning | `session/thinking-signature.ts` |
 | OpenAI caps | `plugin/provider/openai-context-caps.ts` |
 | Claude caps | `plugin/provider/claude-context-caps.ts` |

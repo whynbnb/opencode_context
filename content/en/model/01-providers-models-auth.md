@@ -8,7 +8,7 @@ questions:
   - How are the models.dev model catalog and built-in provider plugins merged?
   - What is the flow for credentials, OAuth sign-in, and model resolution?
   - Which parts of a request do model variants change?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Provider and Model Resolution: Catalog, Credentials, and Variants
 
@@ -53,7 +53,7 @@ type Provider.Info = {
 ```
 
 - **Provider package loading** (`Provider.loadPackage`): `package` can be a built-in `@opencode/ai/providers/*` entry, a `file://` module, an installed package, or any npm package; if not found, it calls `npm.add(root)` to auto-install and then loads via `resolveModule`. The package exports `model(modelID, settings)`, returning an `@opencode/ai` `LanguageModel` (image/video and other media models go through the media subpath of the same entry).
-- **Built-in provider plugins** (`plugin/provider.ts`, about 37): `OpencodePlugin`, `OpenAIPlugin`, `ChatGPTPlugin`, `Anthropic`-related, `GoogleVertexPlugin`, `AmazonBedrockPlugin`, `AzurePlugin`, `GithubCopilotPlugin`, `OpenRouterPlugin`, `OllamaPlugin`, `LMStudioPlugin`, `BifrostPlugin`, `PortkeyPlugin`, `ModalPlugin`, etc., each registering providers, integration methods (key / env / oauth / command), model catalogs, and dedicated transforms; for example `openai-context-caps` and `claude-context-caps` rewrite context limits by sign-in method and model family (see [Caching and Provider Adaptation](open:11-caching-providers)); since v2.6.4 `GithubCopilotPlugin` supports image models (`type: "image"` routes to the Images API, and account auto-pick and the title small model only choose among chat models).
+- **Built-in provider plugins** (`plugin/provider.ts`, about 37): `OpencodePlugin`, `OpenAIPlugin`, `ChatGPTPlugin`, `Anthropic`-related, `GoogleVertexPlugin`, `AmazonBedrockPlugin`, `AzurePlugin`, `GithubCopilotPlugin`, `OpenRouterPlugin`, `OllamaPlugin`, `LMStudioPlugin`, `BifrostPlugin`, `PortkeyPlugin`, `ModalPlugin`, etc., each registering providers, integration methods (key / env / oauth / command), model catalogs, and dedicated transforms; for example `openai-context-caps` and `claude-context-caps` rewrite context limits by sign-in method and model family (see [Caching and Provider Adaptation](open:11-caching-providers)); since v2.6.4 `GithubCopilotPlugin` supports image models (`type: "image"` routes to the Images API, and account auto-pick and the title small model only choose among chat models); since v2.6.5 the Google AI plan default model moves from `gemini-4-hydrogen` to `gemini-helium` (user-configured defaults are not overwritten), and the OpenCode provider built-in catalog `packages/ai/src/providers/catalog/opencode.json` (plus the ai-rs mirror) adds `gemini-helium`, `glm-5.3-fast`, `kimi-k3.1-pro-fast`, `muse-ember-1.1` and adds `structuredOutput` to `gemini-4-neon` (`models-dev/snapshot.txt` is unchanged).
 - **`Provider.Settings`** (also the common fields of `Agent.request.settings` and model settings): `timeout`, `headerTimeout`, `chunkTimeout`, `compaction` (`summary` / `native`), `cache` (`ttl`, `warming`), `transport` (`http` / `websocket`), `encoding` (`zstd` / `gzip` / `none`), `tls` (mTLS certificates); all remaining keys are passed through to the provider package unchanged (such as `baseURL`, `apiKey`, `region`). Timeout defaults: total timeout `timeout` unset; response header timeout `300s` (`600s` for `gemini` / `deepseek` families); chunk timeout `900s`.
 :::
 
@@ -167,5 +167,5 @@ Resolution failures use tagged errors: `VariantUnavailableError`, `UnsupportedPa
 
 :::detail Source locations
 - Corresponding source: `packages/schema/src/{provider,model,credential}.ts`, `core/provider.ts`, `core/model.ts`, `core/model-resolver.ts`, `core/models-dev.ts`, `core/credential.ts`, `core/integration.ts`, `core/variant.ts`, `plugin/models-dev.ts`, `plugin/provider.ts`, `plugin/provider/{openai-context-caps,claude-context-caps}.ts`, `config/plugin/provider.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

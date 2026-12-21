@@ -8,12 +8,12 @@ questions:
   - How is the local service authenticated, and what is the debugging call entry point?
   - How do I send requests or create sessions with @opencode/client or @opencode/sdk?
   - How are OpenAPI and every language client generated from one definition?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # HTTP API and SDK Reference
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). The authoritative definition lives in `packages/protocol/src/api.ts` and `packages/protocol/openapi.json`; client generation and usage are in `packages/client` and `packages/sdk`.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). The authoritative definition lives in `packages/protocol/src/api.ts` and `packages/protocol/openapi.json`; client generation and usage are in `packages/client` and `packages/sdk`.
 :::
 
 ## 1. Groups and Scale
@@ -76,8 +76,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | Sessions and messages | `/api/session`, `/api/session/{sessionID}/...` | `session.list` / `session.create` / `session.get` / `session.remove` / `session.update` / `session.fork` / `session.switchAgent` / `session.switchModel` / `session.prompt` / `session.command` / `session.shell` / `session.compact` / `session.revert.*` / `session.context` / `session.diff` / `session.inbox.*` / `session.interrupt` / `session.view` |
 | Permissions, forms and events | `/api/permission/...`, `/api/session/{sessionID}/permission`, `/api/form`, `/api/event` | `permission.request.list`, `permission.saved.list`, `session.permission.reply`, `event.subscribe` (SSE event stream) |
 | Models and providers | `/api/model`, `/api/provider`, `/api/agent`, `/api/config` | `model.list`, `model.default`, `provider.list`, `provider.get`, `agent.list`, `config.get`, `config.shells` |
-| Files, terminals and VCS | `/api/fs`, `/api/shell`, `/api/pty`, `/api/vcs`, `/api/worktree` | `fs.read` / `fs.list` / `fs.find`, `shell.create` / `shell.remove`, `pty.create` / `pty.update`, `vcs.status` / `vcs.diff` / `vcs.init`, `worktree.create` |
-| Integrations, credentials and extensions | `/api/integration`, `/api/credential`, `/api/mcp`, `/api/plugin` | `integration.list` / `integration.connect.*`, `credential.create` / `credential.remove`, `mcp.list`, `plugin.list` / `plugin.check` / `plugin.update` |
+| Files, terminals and VCS | `/api/fs`, `/api/shell`, `/api/pty`, `/api/vcs`, `/api/worktree` | `fs.read` / `fs.list` / `fs.find`, `shell.create` / `shell.remove`, `pty.create` / `pty.update` (with `/api/pty/:ptyID/connect-token` and WebSocket `/api/pty/:ptyID/connect`), `vcs.status` / `vcs.diff` / `vcs.init`, `worktree.create`; persistent PTY lives under `/api/experimental/persistent-pty/*`, see [PTY and Persistent Terminals](open:server-03-pty) |
+| Integrations, credentials and extensions | `/api/integration`, `/api/credential`, `/api/mcp`, `/api/plugin` | `integration.list` / `integration.connect.*`, `credential.create` / `credential.remove`, `mcp.list`, `plugin.list` / `plugin.check` / `plugin.update`, `plugin.gui` (since v2.6.6 supports `include=files` and `revision` conditional GUI file bundles) |
 | Server and debugging | `/api/info`, `/api/pair`, `/auth/connect/{code}`, `/api/debug` | `server.info`, `server.pair`, `server.connect`, `debug.heapDump`, `debug.location.list` |
 | Experimental capabilities | `/api/experimental/...` | stats and import/export, persistent terminals, session context usage (`experimental.session.contextUsage`), MCP CRUD and connect, config update, generation (text/image/speech), voice sessions, usage limits and more |
 

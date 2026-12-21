@@ -7,12 +7,12 @@ questions:
   - 关键常量的默认值是多少？
   - 有哪些必须记住的不变量？
   - 有没有一页纸的全流程伪代码？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 参考：常量、不变量、全流程伪代码与源码索引
 
 :::detail 范围与源码依据
-> 本章是速查手册。常量均摘自 OpenCode v2.6.4（`sample/opencode`，提交 `a448ad5c1c`）；升级源码后请逐项核对本章常量。
+> 本章是速查手册。常量均摘自 OpenCode v2.6.7（`sample/opencode`，提交 `adc7011828`）；升级源码后请逐项核对本章常量。
 :::
 
 ## 1. 常量速查
@@ -51,6 +51,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `UNKNOWN_WINDOW` | `200_000` | 同上 |
 | `SUMMARY_OUTPUT_FLOOR` | `32_000` | 同上 |
 | `SHRINK_STEPS` | `[0.85, 0.7, 0.5, 0.35]` | 同上 |
+| 空响应续跑上限 | 最近 3 条 user/assistant 全为空 `stop` 即失败（最多 2 次续跑，`{ type: "empty-response" }`） | `session/runner/llm.ts` L517–538 |
 | `TRANSCRIPT_LEVELS` | `[0, 1, 2, 3, 4]`（完整 / 截输出 / 去输出 / 仅用户 / 省略） | 同上 |
 | `TRANSCRIPT_CLIP` | `2_000` 字符（首尾各 1000） | 同上 |
 | `IMAGE_TOKEN_ESTIMATE` | `1_500` | 同上 |
@@ -113,7 +114,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `TITLE` 最小推理变体优先级 | `none` → `minimal` → `low`（`low` 仅当排序低于当前变体） | `session/context.ts` |
 | 续写次数上限 | 最近 3 条全是 assistant `finish == "length"` 即失败（即最多 2 次续写） | `session/runner/llm.ts` |
 | 通用重试 | 初始 + 最多 10 次（`Timeout` 最多 3 次；不可达网络另有 1 小时预算），抖动指数退避 | `model-retry.ts` |
-| 默认 `maxTokens`（title/generate） | 不设置；compaction 不设 `WINDOW_HEADROOM` | `session/model-request.ts` L493–499 |
+| 默认 `maxTokens`（title/generate） | 不设置；compaction 不设 `WINDOW_HEADROOM` | `session/model-request.ts` L505–518 |
 :::
 
 ## 2. 关键不变量（Invariants）

@@ -8,7 +8,7 @@
 
 - 唯一入口：**[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - 只覆盖 **2.0+ 架构**；版本差异模块另附一条历史时间线（前身、v0、v1）作为背景，架构事实仍以 2.0+ 为准。
-- 当前对照源码：`opencode v2.6.4`（提交 `a448ad5c1c`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`），更早的 tag 忽略；发展时间线单独梳理前身、v0 与 v1 阶段作为历史背景。
+- 当前对照源码：`opencode v2.6.7`（提交 `adc7011828`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`、`v2.6.5`、`v2.6.6`、`v2.6.7`），更早的 tag 忽略；发展时间线单独梳理前身、v0 与 v1 阶段作为历史背景。
 
 ## 模块地图（同一 HTML 内的视图）
 
@@ -17,12 +17,12 @@
 | 01 | 上下文机制 | `#/m/context` + 演示 `#/demo` | 13 章：总览、请求解剖、消息投影、执行生命周期、指令系统、系统提示词逐段分析与加载机制、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考；6 个互动组件 |
 | 02 | 会话与存储 | `#/m/session` | 持久事件与事务内投影、会话表、Inbox、Job 后台任务、Undo/Redo 回退、内容寻址 Blob、KV 与数据保留 |
 | 03 | 代理与技能 | `#/m/agent` | Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报 |
-| 04 | 工具与权限 | `#/m/tools` | 工具注册/执行管线/模型策略快照、内置工具、Code Mode、Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略 |
+| 04 | 工具与权限 | `#/m/tools` | 工具注册/执行管线/模型策略快照、内置工具、Code Mode（含无状态 `llm()`）、Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略 |
 | 05 | 模型与 Provider | `#/m/model` | Provider 接入包与内置插件、models.dev 目录、模型 Ref/变体、凭据/OAuth/身份、@opencode/ai 协议适配、错误分类与重试 |
 | 06 | 配置与扩展 | `#/m/extend` | 3 章：配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件、MCP 生命周期与连接池、Formatter；扩展开发入门（最小可运行插件、Effect 写法、变换域与钩子回调速查、自定义工具与 Provider 包示例、HTTP/`@opencode/client`/`@opencode/sdk` 调用与调试） |
 | 07 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
-| 08 | 服务与客户端 | `#/m/server` | 依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE、CLI/TUI/Desktop、远程机器、worktree、自动化 |
-| 09 | 版本差异 | `#/m/versions` | 5 章：tag 节点总览与按模块影响索引、`v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4` 的差异与新功能（只保留与架构模块相关的部分），并附一条从前身、v0、v1 到 v2 的可视化功能里程碑时间线 |
+| 08 | 服务与客户端 | `#/m/server` | 6 章：依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE；CLI 与后台服务、远程机器、worktree、自动化；PTY 与持久终端（守护进程/票据/handoff）；ACP 协议服务器；TUI 架构（Solid + OpenTUI）；Desktop 架构（Rust/Rune） |
+| 09 | 版本差异 | `#/m/versions` | 8 章：tag 节点总览与按模块影响索引、`v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4`、`v2.6.4 → v2.6.5`、`v2.6.5 → v2.6.6`、`v2.6.6 → v2.6.7` 的差异与新功能（只保留与架构模块相关的部分），并附一条从前身、v0、v1 到 v2 的可视化功能里程碑时间线（第 5 章） |
 | 10 | 参考手册 | `#/m/reference` | 6 章：中英术语表、环境变量/目录/配置发现、CLI 命令与参数速查、HTTP API 路由与 `@opencode/client`/`@opencode/sdk` 示例、`AIError`/HTTP 错误分类与重试/退出行为，以及按现象梳理的故障排查手册 |
 | 11 | 安全与隐私 | `#/m/security` | 2 章：信任边界与访问控制（回环服务鉴权、配对/远程隧道、远程机器、CORS、工具权限、密钥/凭据脱敏、插件与 MCP 信任）；数据落盘、保留清理、外发数据（Provider/MCP/遥测）、导出脱敏与备份清理建议 |
 
@@ -44,7 +44,7 @@
 8. **打印**：模块视图整页打印时卡片与所有折叠的详细内容都会自动展开；演示视图打印前自动展开组件内折叠细节。
 9. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个演示组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
 10. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 15 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
-11. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引；模块内还附一条可视化功能里程碑时间线，覆盖前身（初代 Go agent / TermAI）、与 Crush 的分流、TypeScript 重写、v0、v1 与 v2。
+11. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4 → v2.6.5 → v2.6.6 → v2.6.7`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引；模块内还附一条可视化功能里程碑时间线，覆盖前身（初代 Go agent / TermAI）、与 Crush 的分流、TypeScript 重写、v0、v1 与 v2。
 12. **全站搜索 `Ctrl/⌘+K` 或顶栏「全站搜索」按钮**：覆盖全部章节标题与正文的搜索浮层（中英文各自索引），按相关度排序（标题命中优先），结果带高亮关键词的上下文片段，支持空格分隔多关键词，`↑`/`↓` 选择、`Enter` 在当前页面直达对应章节/小节锚点、`Esc` 关闭；旁边的输入框（`/`）仍只过滤当前视图（模块卡片、章节卡片、速查卡与本地目录）。
 13. **阅读路径、连续翻章与问题索引**：首页落地页按角色给出阅读路径（首次上手、架构通读、配置与权限管理员、扩展开发者、升级与维护、安全与隐私评审）并直接链接到章节；每章底部都有「上一章 / 下一章」（按全站阅读顺序，快捷键 `[` / `]`）；首页还有按模块分组、可折叠的全站问题索引，所有章节问题同样可被全站搜索命中。悬停小节标题可点右侧按钮复制本节深链（`.anchor-copy`）；按 `?` 打开快捷键面板（`/`、`Ctrl/⌘+K`、`[`、`]`、`t`、`Esc`）。
 
@@ -81,8 +81,10 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
 │   ├── 00-cheatsheet.md  # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
 │   ├── context/          # 01-overview.md … 13-reference.md
-│   ├── session/ agent/ tools/ model/ extend/ config/ server/   # 各 2 章（extend 为 3 章：含扩展开发入门）
-│   ├── versions/         # 版本差异：01-overview … 04-v2-6-4（以 git tag 为节点）+ 05-milestones 时间线
+│   ├── session/ agent/ model/ extend/ config/   # 各 2 章（extend 为 3 章：含扩展开发入门）
+│   ├── tools/            # 2 章：工具注册与 Shell/权限引擎
+│   ├── server/           # 6 章：HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI 架构、Desktop 架构
+│   ├── versions/         # 版本差异：01-overview … 04-v2-6-4、06-v2-6-5 … 08-v2-6-7（以 git tag 为节点）+ 05-milestones 时间线
 │   ├── reference/        # 参考手册：术语表 + 环境变量/路径 + CLI + HTTP API/SDK + 错误 + 故障排查（6 章）
 │   ├── security/         # 安全与隐私：信任边界 + 数据落盘/隐私（2 章）
 │   ├── meta/01-maintenance.md  # 仅供维护者，不渲染进文档
@@ -93,7 +95,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 
 ## 范围、限制与归属
 
-- **范围**：架构分析只覆盖 **OpenCode 2.0+**（1.x 及更早版本不在架构分析范围内）；正文事实对照 `opencode v2.6.4`（提交 `a448ad5c1c`）。版本差异以 git tag 为分析节点、从 `v2.6.0` 起，只列与架构模块相关的变化（桌面端、性能、CI、站点与数据看板细节默认不逐条记录，除非用来解释架构边界）。`content/versions/05-milestones.md` 的发展时间线是历史附录，把前身、v0 与 v1 作为背景纳入视野。
+- **范围**：架构分析只覆盖 **OpenCode 2.0+**（1.x 及更早版本不在架构分析范围内）；正文事实对照 `opencode v2.6.7`（提交 `adc7011828`）。版本差异以 git tag 为分析节点、从 `v2.6.0` 起，只列与架构模块相关的变化（桌面端、性能、CI、站点与数据看板细节默认不逐条记录，除非用来解释架构边界）。`content/versions/05-milestones.md` 的发展时间线是历史附录，把前身、v0 与 v1 作为背景纳入视野。
 - **定位**：这是一份**原理导向的架构说明书**，只配少量使用说明（速查卡、配置配方、参考手册）；刻意不写成安装或操作手册——安装方式与平台要求不在范围内，任务型操作步骤只保留在速查卡里。
 - **可验证性**：`node build.mjs` 会校验中英标题结构一致、章节 `source:` 与 `doc.config.json` 对齐、每个技术模块章节都有「源码索引 / Source Index」小节、`json` / `jsonc` 代码块语法、`open:` 链接、继续看映射与标题锚点。配置片段与代码示例只做语法校验与源码对照，不在 CI 中对真实 OpenCode 服务执行。
 - **归属与许可**：这是**非官方文档**；OpenCode 是独立项目，由其作者维护并采用 MIT 许可（见其上游 `LICENSE`）。项目名称与商标归各自所有者。`sample/opencode/` 下的本地对照源码已在 `.gitignore` 中忽略，不随本仓库分发。文档内容、生成器与站点代码采用 [`LICENSE`](LICENSE) 中的 MIT 许可。
@@ -101,7 +103,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ## 长期维护
 
 - **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——拉取 tag，以 `doc.config.json` 记录的 tag 为起点逐个对比新 tag（`git diff <旧tag> <新tag>`），在 `content/versions/` 按 tag 记录与架构模块相关的差异与新增功能，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`source.tag`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
-- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.4 (a448ad5c1c)` 且与 `doc.config.json` 对齐）；每个 `##` 小节用简洁的 `:::card` 摘要卡片 + 默认折叠的 `:::detail` 承载源码级内容；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与 `:::card` / `:::detail` 指令序列均与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题与指令结构、源码元数据与 JSONC 代码块语法。
+- **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.7 (adc7011828)` 且与 `doc.config.json` 对齐）；每个 `##` 小节用简洁的 `:::card` 摘要卡片 + 默认折叠的 `:::detail` 承载源码级内容；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与 `:::card` / `:::detail` 指令序列均与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题与指令结构、源码元数据与 JSONC 代码块语法。
 - **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
 - **新增互动组件**：在 `content/00-demo.md` 与 `content/en/00-demo.md` 的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
 - **双语同步**：英文源与中文源在文件名、标题层级、`:::card` / `:::detail` 指令布局、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。

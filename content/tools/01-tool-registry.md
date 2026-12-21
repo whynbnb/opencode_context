@@ -7,7 +7,7 @@ questions:
   - 工具是怎么注册和更新的？内置工具有哪些？
   - 一次工具调用的校验、钩子与错误归一化流程是什么？
   - 每个 Step 的工具快照是怎么裁剪出来的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 工具注册、执行与快照
 
@@ -148,6 +148,7 @@ type Tool.Info = {
 - **嵌套调用可见性**：Code Mode 里一次 `execute` 内部调用的工具拥有自己的 `CallID`，但权限请求通过 `Permission.nested(call, parent)` 归到外层调用行上显示；`execute.before` 的 outcome 在挂起恢复后直接复用，不重复触发。
 - **Code Mode 工具目录**：`options.codemode` 决定工具在 `execute` 沙箱里的签名（可用 `pinned: true` 常驻目录，或自定义 `description/input/output` 缩短签名）；`snapshot()` 生成 `codeModeCatalog`，由 `CodeModeTool` 构造成 `tools.<path>(...)` 目录。没有 `codemode` 选项的工具默认也进入目录，但 `codemode: false` 的（如 `subagent`）不会。
 - **持久 REPL 提示**（v2.6.4）：`execute` 在持久 REPL 模式下提示模型把中间结果留在变量里、只返回下一步决策需要的内容，避免大结果直接进入对话上下文。
+- **Code Mode `llm()` 与 `agent()` 指南**（v2.6.5）：`llm(prompt, { schema?, system?, model?, label?, retries? })` 改用无状态 `Generate.text`（不读会话历史；有 `schema` 时强制调用 `respond` 工具并在 provider 拒绝具名 `tool_choice` 时回退 `auto` + 提示；未指定 `#variant` 优先 `low → minimal → none`；`retries` 0–3 且用量/速率限制后不再调用；`ModelRetry.retryOneShot`）；`agent.start()` 句柄的 `jobs()` 返回 `{ id, kind: "shell" | "codemode", title, command?, status: "running", startedAt }`，worker 随脚本结束关闭（`10fc81a94d` 指南澄清）。
 :::
 
 ## 4. 工具快照：这一步模型能看到什么
@@ -199,5 +200,5 @@ snapshot(policy, { mode, services, api, agents, tools })
 
 :::detail 源码位置
 - 对应源码：`packages/schema/src/tool.ts`、`packages/core/src/tool.ts`、`tool/runtime.ts`、`tool/model-policy.ts`、`tool/plugin/*`、`codemode/tool.ts`、`session/context.ts`、`session/runner/step.ts`
-- 源码位置：`sample/opencode/`（对照 tag v2.6.4，提交 `a448ad5c1c`）
+- 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

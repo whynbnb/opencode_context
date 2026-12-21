@@ -7,7 +7,7 @@ questions:
   - 每一步发给模型的请求到底包含什么？
   - AGENTS.md 和系统提示按什么顺序拼接？
   - maxTokens 是怎么算出来的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 请求解剖：System、Tools 与 Messages 如何装配
 
@@ -105,7 +105,7 @@ load(selection):
 :::
 
 :::card 工具引导与模型特化
-- `shell`、`write`、`edit`、`question` 按当前工具集注入引导语。
+- `shell`、`write`、`edit` 按当前工具集注入引导语；v2.6.5 起不再为 `question` 注入动态引导。
 - Code Mode 开启且存在 `execute` 时替换并行工具调用提示。
 - `session.context` 钩子按模型特化并插入模型身份段。
 :::
@@ -135,11 +135,10 @@ system = [
 | `shell` | 优先专用工具、回退 shell；不要用 `echo "====";` 这类分隔符串联命令 |
 | `write` | 用 write 创建/整体替换，局部修改优先 edit |
 | `edit` | 解释 `oldString`/`newString`、唯一匹配、`replaceAll` |
-| `question` | 真正需要用户决策时用 `question` 工具而不是纯文本提问 |
 
 此外，当 `full_codemode` 开启且工具集中存在 `execute` 时，`model-request.ts` 会把系统提示中的"并行工具调用"一行替换成 Code Mode 并行提示（`CODEMODE_PARALLEL_LINE`），告诉模型每次 `execute` 都是一整个模型回合，应在一个脚本里批量完成。
 
-上面只是 `baseTranscript` 产出的原始两段。`SessionModelRequest.prepare` 触发 `session.context` 钩子时，`OptimizePlugin` 会按模型把 `system[0]` 替换或追加为模型特化提示词，`IdentityPlugin` 在 `system[0]` 之后插入 `# Your Model`（原指令基线后移为 `system[2]`），本地环境下还可能向末尾追加 worktree 提示。默认提示词的逐段分析、模型匹配规则与完整加载链见 [系统提示词](open:06-system-prompt)。
+上面只是 `baseTranscript` 产出的原始两段。`SessionModelRequest.prepare` 触发 `session.context` 钩子时，`OptimizePlugin` 会按模型把 `system[0]` 替换或追加为模型特化提示词，`IdentityPlugin` 在 `system[0]` 之后插入 `# Your Model`（原指令基线后移为 `system[2]`），本地环境下还可能向末尾追加 worktree 提示。v2.6.5（`5f11fd99a1`）回退了 `question` 的动态引导，`render()` 只保留 `shell`/`write`/`edit` 三条。默认提示词的逐段分析、模型匹配规则与完整加载链见 [系统提示词](open:06-system-prompt)。
 
 > 注意：基础提示词只取决于**工具名集合**（以及 `full_codemode` 开关），同一组工具的所有会话得到完全相同的字节，这使它成为最稳定的 prompt-cache 前缀。
 
@@ -240,12 +239,11 @@ messages = input.messages.flatMap(message =>
 2. 用 hooks 的返回对象重建 system / messages / options / tools
 3. 若 full_codemode 且存在 execute 工具 → replaceCodeModeParallel(system)
 4. 拆分 generation options 与 provider native options
-5. ai.request({ model, http: { headers: 会话亲和头, fetch }, affinity, cache: { ttl }, system, messages, tools, toolChoice, ... })
+5. ai.request({ model, http: { headers: 会话亲和头, fetch }, affinity, cache: { ttl }, system, messages, tools, ... })
 6. unsupportedParts(messages, capabilities, provider, api)   // 模型不支持的媒体替换为文字说明
 7. boundMedia(messages, mediaLimits?.bounds(session.id, model))  // 媒体字节/数量预算裁剪
-8. session.model.request 钩子（baseURL / headers 可被改写）
-9. 若存在 http.request / http.response 钩子 → 包一层 http 拦截器
-10. 若 webSocket == "session" 且模型 transport == websocket → ws 拦截器（handshake/send/receive 钩子）
+8. provider(scope, session.projectID, base)  // 触发 session.model.request 钩子并加入 User-Agent/x-opencode-project/x-opencode-client；有 http.request/http.response 钩子时包一层 http 拦截器
+9. 若 webSocket == "session" 且模型 transport == websocket → ws 拦截器（handshake/send/receive 钩子）
 ```
 
 ### 5.1 输出上限拟合 `outputLimit`
@@ -271,20 +269,24 @@ outputLimit(limit, inputTokens, headroom = 0):
 ### 5.2 请求头与亲和性
 
 ```ts
+// ai.request 的会话亲和头（model-request.ts 的 base）
 headers = {
   "x-opencode-session-id": session.id,
   "x-opencode-parent-session-id": parentID?,          // 子代理
   "x-session-affinity": affinity, "X-Session-Id": affinity,
   "x-parent-session-id": parentID?,
+  "x-opencode-session": affinity,
+}
+// SessionModelRequest.provider() 在触发 session.model.request 钩子时注入
+providerHeaders = {
   "User-Agent": App.useragent,
   "x-opencode-project": session.projectID,
-  "x-opencode-session": affinity,
   "x-opencode-client": app.name,
 }
 affinity = session.parentID ?? session.fork?.sessionID ?? session.id   // 见 session/affinity.ts
 ```
 
-`affinity` 让**子代理共享父会话的缓存路由、fork 共享源会话的路由**。`ai.request` 的 `affinity` 字段仅当形如 `ses_<64 hex>` 时才取后 64 位；`cache.ttl` 来自模型配置（未配置则不传）。
+`affinity` 让**子代理共享父会话的缓存路由、fork 共享源会话的路由**。`ai.request` 的 `affinity` 字段仅当形如 `ses_<64 hex>` 时才取后 64 位；`cache.ttl` 来自模型配置（未配置则不传）。v2.6.5 起三个身份头（`User-Agent` / `x-opencode-project` / `x-opencode-client`）不再放进基础 `ai.request`，而由共享的 `SessionModelRequest.provider()` 在触发 `session.model.request` 时统一加入，`Generate.text`（HTTP `generate.text` 与 Code Mode `llm()`）也复用该 `provider()`；无状态请求只带一次性 `x-opencode-session` + 这些 provider 注入头，不带会话亲和头与父会话头（父会话 ID 只作为 `model.request` 钩子的 scope 字段）。
 :::
 
 ## 6. 装配时序图
@@ -331,9 +333,10 @@ runStep:
 | --- | --- |
 | `select` / `load` / 指令排序 | `packages/core/src/session/context.ts` L185–299 |
 | 基础提示词模板 | `packages/core/src/session/runner/prompt/system.txt`、`session/system-prompt.ts` |
-| `baseTranscript` | `packages/core/src/session/model-request.ts` L116–146 |
-| `outputLimit` | `packages/core/src/session/model-request.ts` L106–114 |
-| `prepare` 管线 | `packages/core/src/session/model-request.ts` L464–669 |
+| `baseTranscript` | `packages/core/src/session/model-request.ts` L135–157 |
+| `outputLimit` | `packages/core/src/session/model-request.ts` L105–113 |
+| `prepare` 管线 | `packages/core/src/session/model-request.ts` L480–690 |
+| `provider()` / 身份头与 HTTP 钩子 | `packages/core/src/session/model-request.ts` L637–690 |
 | 模型解析与标题模型 | `packages/core/src/session/runner/model.ts`、`session/context.ts` `selectTitle` |
 | 会话亲和 | `packages/core/src/session/affinity.ts` |
 :::

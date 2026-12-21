@@ -7,7 +7,7 @@ questions:
   - How do I set compaction.buffer?
   - Which experimental flags affect context?
   - Where do I look when context goes wrong?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Config, Flags, Events, and Observability
 

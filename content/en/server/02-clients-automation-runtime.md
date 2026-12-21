@@ -8,7 +8,7 @@ questions:
   - What is the relationship between TUI and Desktop, and how is each implemented?
   - What can automation (scheduled/event-triggered) do?
   - How do remote machines, worktrees, and persistent terminals work?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Clients, Automation, and Runtime Forms
 
@@ -22,7 +22,7 @@ By default, OpenCode 2.x places its capabilities in a **local background service
 
 :::card Global entry and flags
 - The root command takes a directory, continue/session/prompt arguments, and enters the TUI client by default.
-- `--standalone` uses a private in-process service; `--server` connects to a specified server.
+- `--standalone` spawns a private child process `serve --stdio --port 0` (random Basic password + stdin lease); `--server` connects to a specified server (loopback defaults to http, other hosts to https).
 - `--auto` automatically approves permissions not explicitly denied.
 :::
 
@@ -30,7 +30,7 @@ By default, OpenCode 2.x places its capabilities in a **local background service
 - Service: `serve` and `service` management (secrets such as passwords are redacted).
 - Session and model: `run`, `mini`, `models`, `stats`, `session`, etc.
 - Auth and integration: `auth`, `pair`, `mcp`, `plugin`, `machine`.
-- Debug and interop: `api`, `acp`, `debug`, `upgrade`, `uninstall`.
+- Debug and interop: `api`, [acp (ACP protocol server)](open:server-04-acp), `debug`, `upgrade`, `uninstall`.
 :::
 
 :::card On-demand loading
@@ -41,7 +41,7 @@ By default, OpenCode 2.x places its capabilities in a **local background service
 :::detail Global flags, subcommand table, and dynamic import
 The root `opencode` command can take a directory, `-c/--continue`, `-s/--session`, `-p/--prompt` to directly continue a session or send a prompt, and enters the TUI client by default; global flags include:
 
-- `--standalone`: use a private service within the current process (do not connect to the background service);
+- `--standalone`: spawns a private child process `opencode serve --stdio --port 0`, writes a random 32-byte Basic password and uses the stdin pipe as a lease (does not connect to the background service, and is not an in-process service);
 - `--server <url|host>`: connect to the specified server instead of the auto-discovered background service;
 - `--auto`: automatically approve permissions that have not been explicitly denied (hidden aliases `--yolo` / `--dangerously-skip-permissions`).
 
@@ -52,7 +52,7 @@ Subcommands cover the full surface of operations and integration:
 | Service | `serve` (including `--service` background mode), `service start/restart/status/stop/get/set/unset` (secrets such as passwords use `service set`, and are redacted in logs) |
 | Session and model | `run` (non-interactive execution), `mini`, `models`, `stats`, `reload`, `session list/delete/export/import` |
 | Auth and integration | `auth list/login/logout/export/import/switch`, `pair`, `mcp list/add/auth/logout`, `plugin list/add/check/update/remove`, `machine add/list/remove/update` |
-| Debug and interop | `api` (call the service by OpenAPI operation ID or `METHOD path`), `acp` (run as an Agent Client Protocol server), `debug agents/config/heap-dump/paths`, `upgrade`, `uninstall` |
+| Debug and interop | `api` (call the service by OpenAPI operation ID or `METHOD path`), [acp (run as an Agent Client Protocol server)](open:server-04-acp), `debug agents/config/heap-dump/paths`, `upgrade`, `uninstall` |
 
 CLI commands dynamically import specific handlers on demand via `Runtime.handlers`, so the startup path only loads modules needed for the current command; the discovery/launch logic for `service.json` lives in `packages/client/src/service*.ts` and `cli/src/services/service-config.ts` (see [HTTP API, Event Streams, and SDK](open:server-01-http-api-events-sdk)).
 :::
@@ -60,20 +60,20 @@ CLI commands dynamically import specific handlers on demand via `Runtime.handler
 ## 2. TUI and Desktop
 
 :::card TUI
-- A Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`.
-- Routes are split into home and session; it supports feature plugins, theme tokens, and keybindings.
-- Commands such as `/undo`, `/redo`, `/compact` ultimately turn into Core/HTTP calls.
+- A Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`; routes are home, session and plugin.
+- Supports feature plugins, slots, theme tokens and keybindings; commands such as `/undo`, `/redo`, `/compact` ultimately turn into Core/HTTP calls.
+- Full architecture: [TUI Architecture](open:server-05-tui).
 :::
 
 :::card Desktop
 - An independent Rust/Rune workspace containing the native desktop app, a WebGPU browser version, and the Windows installer bootstrap.
-- Organized into four layers by progressive disclosure: plugins, features, crates, apps.
-- Discovers the local service via `service.json` and supports multiple servers and remote machines.
+- Organized into four layers by progressive disclosure: plugins, features, crates, apps; discovers the local service via `service.json` and supports multiple servers and remote machines.
+- Full architecture: [Desktop Architecture](open:server-06-desktop).
 :::
 
 :::detail TUI and Desktop implementation
-- **TUI** (`packages/tui`): a Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`; routes are split into home and session, and the `feature-plugins` directory hosts feature plugins for home / prompt / sidebar / system as well as storybook test entries; it supports feature plugins, theme tokens, and keybinding configuration. Commands such as `/undo`, `/redo`, `/compact` in the TUI ultimately turn into Core/HTTP calls (for example, `/undo` calls `revert.stage` and waits for idle).
-- **Desktop** (`packages/desktop`, OpenCode Rune): an independent Rust/Rune workspace containing the native desktop app, a WebGPU browser version, and the Windows installer bootstrap. It is organized into four layers by "progressive disclosure": `plugins/` (built-in Psychoscript JS plugins, hot-reloadable), `features/` (mutually independent Rust feature crates such as composer-input, files, history, inbox, mcp, review, settings, subagents, terminal-surface, workspace-tools…), `crates/` (kernel/UI foundation, storage, session timeline `session-view`, terminal, HTTP/SSE client `opencode-kit`, plugin runtime and contracts), and `apps/` (desktop / web / installer and other hosts). It discovers the local service via `service.json` and supports multiple servers and remote machines.
+- **TUI** (`packages/tui`): a Solid app based on `@opentui/solid` that connects to the server with `@opencode/client`; routes are `home`, `session` and `plugin`, and the `feature-plugins` directory hosts feature plugins for home / prompt / sidebar / system as well as storybook test entries (enabled only with `OPENCODE_STORY`); it supports feature plugins, slots, theme tokens, keybindings and optimistic updates. Commands such as `/undo`, `/redo`, `/compact` in the TUI ultimately turn into Core/HTTP calls (for example, `/undo` calls `revert.stage` and waits for idle). See [TUI Architecture](open:server-05-tui).
+- **Desktop** (`packages/desktop`, OpenCode Rune): an independent Rust/Rune workspace containing the native desktop app, a WebGPU browser version, and the Windows installer bootstrap. It is organized into four layers by "progressive disclosure": `plugins/` (built-in Psychoscript JS plugins, hot-reloadable), `features/` (mutually independent Rust feature crates such as composer-input, files, history, inbox, mcp, review, settings, subagents, terminal-surface, workspace-tools…), `crates/` (kernel/UI foundation, storage, session timeline `session-view`, terminal, HTTP/SSE client `opencode-kit`, plugin runtime and contracts), and `apps/` (desktop / web / installer and other hosts). It discovers the local service via `service.json` and supports multiple servers and remote machines. See [Desktop Architecture](open:server-06-desktop).
 :::
 
 ## 3. Remote Machines and Workspaces
@@ -90,15 +90,15 @@ CLI commands dynamically import specific handlers on demand via `Runtime.handler
 :::
 
 :::card PTY and Push
-- Ordinary PTY retains at most 2 MiB output per terminal and the 25 most recent exits.
-- Persistent PTY is managed by a daemon and can be reattached after a server restart.
-- `push` sends notifications after the plugin hook edits or drops them, and cleans up after they are handled.
+- Ordinary PTY is a Location-scoped in-memory terminal service: about 2 MiB of output per terminal (JS string units) and the 25 most recent exits; each reconnect requests a fresh 60s one-time ticket.
+- Persistent PTY is managed by the machine-level `opencode-pty` daemon (2 MiB byte replay, controller/observer); only an explicit handoff (120s window) can carry terminals across a server restart.
+- `push` sends notifications after the plugin hook edits or drops them, and cleans up after they are handled; see [PTY and Persistent Terminals](open:server-03-pty) for details.
 :::
 
 :::detail Remote machines, Workspace/Worktree, PTY, and Push
 - **Machine** (`packages/core/src/machine/*`, `machines` flag): abstracts another paired computer as a `Machine`, providing encrypted transport (Noise / X25519 handshake, Iroh binding), multiplexing, and a worker protocol; tool paths can be written as `gpu:/work/train.py` to resolve and execute on the remote machine, and the `machine` tool handles port forwarding. HTTP endpoints such as `machine.file.*` / `machine.link` / `machine.update` are exposed to clients; permission evaluation incorporates the remote machine's path case rules into `Permission.evaluateOptions` (see [Shell and Permission Engine](open:tools-02-shell-permissions)).
 - **Workspace / Worktree**: the `workspace` table records remote/workspace bindings; the `worktree` service creates managed Git worktrees for projects (`Worktree.Service` validates the source directory, target directory, and policy, and records them in the `worktree` table), letting one project run multiple isolated branch sessions at once.
-- **PTY and persistent terminals**: `pty` manages ordinary terminal buffers (at most 2 MiB of output retained per terminal, and the 25 most recent exits); `persistent-pty` hands terminals to a daemon and provides them to clients via reconnectable tokens, so running terminals can be reattached after a server restart (`persistent-pty/{id}/connect`, `/snapshot`, etc.); when created without a `command`, the configured shell is resolved for the session's Location (falling back to `$SHELL` on failure, since v2.6.3); when `opencode run` exits it cancels the persistent shell jobs it started with `quiet` (v2.6.4).
+- **PTY and persistent terminals**: `pty` is a Location-scoped in-memory terminal service (each connection asks for a 60s one-time `ticket`, `/api/pty` + WebSocket, about 2 MiB JS string output buffer and 25 retained exits); `persistent-pty` is managed by the standalone Rust daemon `opencode-pty` (`/api/experimental/persistent-pty/*`, 2 MiB byte replay, controller/observer, `takeover` and 20s keepalive), and only an explicit handoff (`.pty-handoff` sidecar / `OPENCODE_PTY_HANDOFF`, 120s ticket window) lets a new server take over running terminals; when `command` is omitted, the configured shell is resolved for the session's Location (falling back to the `$SHELL` chain on failure, since v2.6.3); when `opencode run` exits it cancels the **persistent shell jobs** it started with `quiet` (not persistent PTYs, v2.6.4). See [PTY and Persistent Terminals](open:server-03-pty) for responsibilities, tickets, daemon protocol and the Shell-tool boundary.
 - **Push**: the `push` module supports sending notifications to phones and other devices (the `push` plugin hook can edit or drop notifications before sending); `PushWatcher` starts with the server and subscribes to bus events (form creation, permission requests, session delivery, etc.), and on each event sends it after passing through the `push.send` hook for editing or dropping, and clears notifications when a permission is answered, a form is handled, or a session is archived/deleted.
 :::
 
@@ -176,5 +176,5 @@ Therefore, when troubleshooting, you can locate issues layer by layer along this
 
 :::detail Source locations
 - Corresponding source: `packages/cli/src/{index,commands/commands}.ts`, `cli/src/commands/handlers/*`, `packages/tui/src/{app.tsx,index.tsx,feature-plugins/*}`, `packages/desktop/ARCHITECTURE.md`, `packages/core/src/{automation,machine,worktree,pty,persistent-pty,push}.ts`, `packages/schema/src/automation.ts`
-- Source location: `sample/opencode/` (checked against tag v2.6.4, commit `a448ad5c1c`)
+- Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

@@ -75,5 +75,5 @@ The Agent chooses the model, permissions and instructions; plugins, MCP and conf
 :::
 
 :::card Server and clients are the shell
-TUI, Desktop, CLI and automation are all clients of the local server, sharing one HTTP API and event stream.
+TUI, Desktop, CLI, ACP and automation are all clients of the local server, sharing one HTTP API and event stream; [PTY and Persistent Terminals](open:server-03-pty), [TUI Architecture](open:server-05-tui) and [Desktop Architecture](open:server-06-desktop) expand the client and terminal surfaces.
 :::

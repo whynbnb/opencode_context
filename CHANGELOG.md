@@ -4,6 +4,19 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.17.0] - 2026-12-21
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（基线同步 v2.6.4 → v2.6.7 并新增 ACP / PTY / TUI / Desktop 架构章节）:
+  - **版本同步**：新增 `content/versions/06-v2-6-5.md`、`07-v2-6-6.md`、`08-v2-6-7.md`（中英镜像），分别覆盖 v2.6.5（441 提交：空 stop 响应续跑、首字 delta 立即发布、持久 doorbell、无状态 Code Mode `llm()`、question 引导回退、Claude 工具别名、Google AI 默认 Gemini Helium、MCP OAuth 同源 headers、权限列表不启动空闲 Location、配置编辑空操作、5 组 Tear 模型）、v2.6.6（61 提交：GUI 插件支持 Web/远程服务器，`Plugin.GuiFile`、16 层/512 文件/2 MiB/16 MiB 限制与 `revision` 条件返回）与 v2.6.7（125 提交：本地 GUI 插件目录监听任意文件修改并刷新 revision）。重写 `versions/01-overview`（节点链到 v2.6.7、影响索引、v2.6.7 后 `origin/dev` 247 提交与 13 条架构备注）；同步 `versions/05-milestones` 的基线与链接；修正 `versions/04` 的版本规模措辞。
+  - **新增章节（每章卡片优先 + 可折叠详细，中英镜像）**：
+    - `content/server/03-pty.md`：PTY 三层执行面、普通 PTY 内存会话/2 MiB 缓冲/WebSocket 与 60 秒一次性票据、持久 PTY 守护进程 `opencode-pty`/controller-observer/协议 v9/120 秒 handoff、Shell 工具非 PTY 的 pipe/子进程与持久 Shell 作业、安全与保留。
+    - `content/server/04-acp.md`：`opencode acp` 入口与私有 standalone 服务、stdio NDJSON（32 MiB 上限）、协议方法与能力协商、会话 new/load/resume/fork/list/close/delete 与回放、模型/effort/mode 配置项、slash 命令、prompt 事件折叠、工具/diff/权限/elicitation、additionalDirectories 与 MCP、并发取消/5 秒 drain、Rust `cli-rs/crates/acp` 与 P-WIRE 偏差。
+    - `content/server/05-tui.md`：Solid + OpenTUI 客户端入口与三种连接形态（含 `--standalone` 私有子进程）、30+ Provider 树、home/session/plugin 路由与会话标签、键位与 slash、`createClientConnection`/`createData` 事件同步与乐观更新、时间线与交互流、TUI 插件与 Slot/Client MCP、持久终端/编辑器/剪贴板/媒体/主题、测试与性能。
+    - `content/server/06-desktop.md`：OpenCode Rune 的 Rust/Rune 架构（四层渐进披露/三车道/76 workspace members/18 内置插件）、native 与 wasm32 宿主差异、`opencode-kernel`/`opencode-runtime`/Tick 四阶段、`opencode-kit`/多服务器/本地 sidecar、会话与 `opencode-storage`/`session-view`、UI/主题/i18n、Psychoscript 插件契约与宿主分层、终端/浏览器/MCP Apps/Office 引擎、更新/诊断/性能工程。
+  - **现有章节同步**：全站技术章节 `source:` 与源码位置升级为 `OpenCode v2.6.7 (adc7011828)`；`context/06` 与 `context/02` 移除 question 动态引导并更新 Trinity 模板/字节数、行号与 `provider()` 头部说明；`context/04` 加入空响应续跑与 `EmptyResponse`；`session/01`/`02` 写入持久 doorbell、`wake_on_restart` 弃用、revert 清铃与 `completeBackground` 变化；`server/01` 更新 OpenAPI 计数（仍 175/217/33）与 `plugin.gui`/权限列表说明；`server/02` 修正 `--standalone` 子进程、TUI 路由/Desktop 链接与 PTY 口径；`tools/01`/`02` 补 Code Mode `llm()` 与 Shell 工具/PTY 分界；`extend/01`/`02`/`03` 补 GUI 插件文件包/目录监听、MCP OAuth 同源 headers 与 `provider()`；`model/01`/`02` 补 Gemini Helium/内置目录、Claude 工具别名与 `retryOneShot`；`security/01`/`02` 补 PTY 票据/终端 API 边界、OAuth/GUI 插件边界与 Shell 输出文件区分；`reference/01`–`06`、`config/02`、`agent/01` 同步基线版本与 PTY/ACP 链接；`README` 中英、`00-start`、维护指南（检查清单/目录说明）与 `doc.config.json` 模块文案同步。
+  - `docVersion` 升至 `4.17.0`（`updated: 2026-12-21`，`source: 2.6.7 / adc7011828 / v2.6.7`；公开文档 11 个模块、48 章、约 390 分钟；`docs/index.html` 重新生成约 4972 KiB）。
+
 ## [4.16.0] - 2026-12-18
 
 - **source**: opencode `v2.6.4` (`a448ad5c1c`)

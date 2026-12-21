@@ -7,12 +7,12 @@ questions:
   - What was OpenCode's predecessor, and why did Crush and OpenCode become two separate lines?
   - What were the key feature milestones in the v1 era?
   - What are the core architecture changes from v1 to v2?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # OpenCode Feature Milestone Timeline: Predecessor, v0, v1 and v2
 
 :::detail Scope and source
-> This chapter is a historical appendix to the Release Diffs module, extending the timeline before **v2.0** as requested: it covers OpenCode's predecessor, the early Go versions and the whole v1 era. The architecture analysis in this documentation still focuses on **2.0+**; the facts below are checked against the git history of `sample/opencode` (tags, commits and dates) and official release notes, with untagged commits used only to explain transition points. The current baseline remains `v2.6.4` (`a448ad5c1c`).
+> This chapter is a historical appendix to the Release Diffs module, extending the timeline before **v2.0** as requested: it covers OpenCode's predecessor, the early Go versions and the whole v1 era. The architecture analysis in this documentation still focuses on **2.0+**; the facts below are checked against the git history of `sample/opencode` (tags, commits and dates) and official release notes, with untagged commits used only to explain transition points. The current baseline is `v2.6.7` (`adc7011828`).
 :::
 
 ## 1. Timeline Overview
@@ -32,7 +32,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card v2 era
 - On 2026-09-11 `v2.0.0` delivered the service-oriented rewrite; OpenCode 2.0 officially launched on 2026-10-12.
 - `v2.1–v2.4` added persistent terminals, shared MCP connections, background subagents by default, desktop browser and video generation.
-- On 2026-12-17 `v2.6.0` moved desktop and Web to Rune; `v2.6.4` on 2026-12-18 is the current docs baseline.
+- On 2026-12-17 `v2.6.0` moved desktop and Web to Rune; `v2.6.4` on 2026-12-18 landed tool-output truncation and other fixes; `v2.6.7` on 2026-12-20 is the current docs baseline.
 :::
 
 :::timeline
@@ -51,7 +51,8 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 - 2026-10-12 | v2.0 | OpenCode 2.0 official launch | The official OpenCode 2.0 notes shipped; the v1.19 maintenance line continued, with v1.19.1 stopping session sharing on Oct 15.
 - 2026-10 ~ 11 | v2.1–v2.4 | Capability expansion | Persistent terminals and TUI todos (v2.1), shared MCP connections and scripted worktree runs (v2.2), background subagents on by default (v2.3), built-in desktop browser, automations and video generation (v2.4).
 - 2026-12-17 | v2.6.0 | Native desktop and Web on Rune | Desktop moved from Electron to Rust/Rune, with desktop and Web sharing the same native UI; v2.6.1 and v2.6.3 followed with fixes.
-- 2026-12-18 | v2.6.4 | Docs baseline | The latest tag `a448ad5c1c`: head/tail tool-output truncation, audio and image context for transcription, weak HTTP ETag and SSE optimizations; all body facts are checked against this version.
+- 2026-12-18 | v2.6.4 | Context and model fixes | Head/tail tool-output truncation, audio and image context for transcription, weak HTTP ETag and SSE optimizations.
+- 2026-12-20 | v2.6.7 | Docs baseline | The latest tag `adc7011828`: v2.6.5–v2.6.7 bring empty-response continuation, the durable doorbell, stateless `llm()`, GUI plugin Web/remote files and folder watching; all body facts are checked against this version.
 :::
 
 ## 2. Predecessor and v0: Go Prototype, Split and TypeScript Rewrite
@@ -173,7 +174,7 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 :::card v2 feature milestones
 - `v2.0.0` (2026-09-11) service-oriented rewrite; OpenCode 2.0 officially launched on 2026-10-12.
 - `v2.1–v2.4` persistent terminals, shared MCP connections, background subagents by default, desktop browser and video generation.
-- `v2.5` one connection per remote MCP server and stricter `plugin.use`; `v2.6.0` desktop/Web on Rune and auto-compaction matching providers; `v2.6.4` is the current baseline.
+- `v2.5` one connection per remote MCP server and stricter `plugin.use`; `v2.6.0` desktop/Web on Rune and auto-compaction matching providers; `v2.6.7` is the current baseline.
 :::
 
 :::detail v2 details and milestone table
@@ -196,26 +197,27 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 | `v2.4.0` | 2026-11-23 | Built-in desktop browser, Automations, video generation, new TUI look |
 | `v2.5.0` | 2026-12-09 | One connection per remote MCP server, Copilot Auto tiers, home search across the server, stricter `plugin.use` policy |
 | `v2.6.0` | 2026-12-17 | Desktop and Web move to Rust/Rune (Electron → Rune), auto-compaction matching official providers, two levels of subagents by default, MCP server skills and gateways |
-| `v2.6.4` | 2026-12-18 | Current baseline: head/tail tool-output truncation, audio and image context for transcription, weak HTTP ETag / SSE compression / keep-alive; see [v2.6.0 → v2.6.4](open:versions-04-v2-6-4) |
+| `v2.6.4` | 2026-12-18 | Head/tail tool-output truncation, audio and image context for transcription, weak HTTP ETag / SSE compression / keep-alive; see [v2.6.0 → v2.6.4](open:versions-04-v2-6-4) |
+| `v2.6.5–v2.6.7` | 2026-12-19 ~ 12-20 | Current baseline: empty-response continuation, durable doorbell, stateless `llm()`, GUI plugin Web/remote files and local folder watching; see [Release Node Overview](open:versions-01-overview) |
 :::
 
 ## 5. How to Use This Timeline with the Docs
 
 :::card Reading paths by goal
 - Only want the current architecture: start at [Context Overview](open:01-overview); the timeline only explains "why it looks like this today".
-- Following v2.6.x details: start at [Release Node Overview](open:versions-01-overview) and read the three diff chapters, each keeping only architecture-relevant diffs.
+- Following v2.6.x details: start at [Release Node Overview](open:versions-01-overview) and read the diff chapters by tag (`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4 → v2.6.5 → v2.6.6 → v2.6.7`), each keeping only architecture-relevant diffs.
 :::
 
 :::card Migration assessment and scope
 - Assessing v1 → v2 migration: read the architecture changes in §4.1 and incompatibilities in §3.1 first, then cross-check Config, HTTP API and SDK, and Security and Trust Boundaries.
-- `v0.x`/`v1.x` milestones are historical background; for executable facts, trust the `v2.6.4` 2.x chapters.
+- `v0.x`/`v1.x` milestones are historical background; for executable facts, trust the `v2.6.7` 2.x chapters.
 :::
 
 :::detail Reading paths (original)
 - **Only want the current architecture**: start directly at [Context Overview](open:01-overview); this timeline only explains "why it looks like this today" and does not replace the 2.0+ module analysis.
-- **Following v2.6.x details**: start at [Release Node Overview](open:versions-01-overview) and read the three diff chapters: [v2.6.0 → v2.6.1](open:versions-02-v2-6-1), [v2.6.1 → v2.6.3](open:versions-03-v2-6-3) and [v2.6.3 → v2.6.4](open:versions-04-v2-6-4); each section keeps only architecture-relevant diffs.
+- **Following v2.6.x details**: start at [Release Node Overview](open:versions-01-overview) and read the diff chapters by tag: [v2.6.0 → v2.6.1](open:versions-02-v2-6-1), [v2.6.1 → v2.6.3](open:versions-03-v2-6-3), [v2.6.3 → v2.6.4](open:versions-04-v2-6-4), [v2.6.4 → v2.6.5](open:versions-06-v2-6-5), [v2.6.5 → v2.6.6](open:versions-07-v2-6-6) and [v2.6.6 → v2.6.7](open:versions-08-v2-6-7); each section keeps only architecture-relevant diffs.
 - **Assessing a v1 → v2 migration**: read the architecture changes in §4.1 and incompatibilities in §3.1 first, then cross-check [Configuration System](open:extend-01-config), [HTTP API and SDK](open:reference-04-http-api) and [Security and Trust Boundaries](open:security-01-trust-boundaries).
-- **Scope note**: the `v0.x`/`v1.x` milestones are historical background; v1 plugin hooks, config fields and APIs do not represent the current 2.x implementation. For executable facts, trust the 2.x chapters at `v2.6.4`.
+- **Scope note**: the `v0.x`/`v1.x` milestones are historical background; v1 plugin hooks, config fields and APIs do not represent the current 2.x implementation. For executable facts, trust the 2.x chapters at `v2.6.7`.
 :::
 
 ## 6. Source Index
@@ -224,6 +226,6 @@ source: OpenCode v2.6.4 (a448ad5c1c)
 - Reference repository: the full git history of `sample/opencode` (local reference, not distributed with this repository)
 - Predecessor and v0: `git -C sample/opencode log --reverse` (starting at `4b0ea68d7a`), `git -C sample/opencode show v0.0.1:README.md`, `git -C sample/opencode tag --sort=creatordate` (`v0.0.1`, `v0.1.0`, `v0.15.31`)
 - v1: `git -C sample/opencode log --oneline v1.0.0..v1.19.6`, `git -C sample/opencode show v1.0.0:packages/tui/go.mod` (the old Go package was still in the tree), `git -C sample/opencode log --oneline --grep="Effect-native core event system"`
-- v2: `git -C sample/opencode log --oneline v2.0.0..v2.6.4`, `git -C sample/opencode show -s v2.0.0`, plus the per-tag comparisons in `content/versions/02-v2-6-1.md` through `04-v2-6-4.md` in this repository
+- v2: `git -C sample/opencode log --oneline v2.0.0..v2.6.7`, `git -C sample/opencode show -s v2.0.0`, plus the per-tag comparisons in `content/versions/02-v2-6-1.md`, `03-v2-6-3.md`, `04-v2-6-4.md`, `06-v2-6-5.md`, `07-v2-6-6.md` and `08-v2-6-7.md` in this repository
 - Note: GitHub release notes and the official 2.0 blog calibrate external nodes such as the official launch; verifiable repository facts (tag dates, commit IDs, file trees and CHANGELOG) take precedence.
 :::

@@ -7,7 +7,7 @@ questions:
   - 工具输出太大时模型看到什么？
   - 图片太多或模型不支持图片怎么办？
   - 为什么截图不会每次都把历史撑爆？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 工具输出与媒体：截断、降级与自适应预算
 
@@ -325,11 +325,11 @@ clearSession(sessionID)   // 压缩完成后清空该会话的会话级学习值
 | --- | --- |
 | 统一工具输出截断与落盘 | `packages/core/src/tool-output.ts` |
 | 附件入库与图片规范化 | `packages/core/src/session/prompt.ts` |
-| `unsupportedParts` / `replaceMedia` | `packages/core/src/session/model-request.ts` L148–325 |
-| `boundMedia` / `bound` / `measureMedia` | `packages/core/src/session/model-request.ts` L327–434 |
+| `unsupportedParts` / `replaceMedia` | `packages/core/src/session/model-request.ts` L330 / L249 |
+| `boundMedia` / `bound` / `measureMedia` | `packages/core/src/session/model-request.ts` L375 / L412 / L362 |
 | 学习式媒体限制 | `packages/core/src/session/media-limit.ts` |
 | 媒体统计常量 | `packages/core/src/session/compaction.ts` L178–184（估算侧） |
-| 媒体恢复接线 | `packages/core/src/session/runner/llm.ts` L433–444、`runner/step.ts` L252–297 |
+| 媒体恢复接线 | `packages/core/src/session/runner/llm.ts` L441 附近、`runner/step.ts` L267 附近 |
 | 工具侧分页 | `packages/core/src/tool/read-filesystem.ts`、`tool/plugin/read.ts`、`tool/plugin/grep.ts` |
 | 配置 | `packages/schema/src/config/media.ts`、`config/tool_output`（见 `config/plugin/observers.ts`） |
 :::

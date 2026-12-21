@@ -8,7 +8,7 @@ questions:
   - provider 拒绝或断流时会发生什么？
   - 为什么输出超长还能自动续写？
   - 子代理的上下文是怎么隔离和回报的？
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # 执行生命周期：Drain、Step 与恢复分支
 
@@ -135,7 +135,7 @@ advanceToStep():
 :::card 结果分派
 - 完成时按需继续下一步或回到空闲边界。
 - 重试不消耗 step 配额，也不重新投递用户输入。
-- 输出超长插入续写提示；溢出压缩每步最多一次。
+- 输出超长插入续写提示；空 stop 响应自动续跑（最多 2 次，连续 3 条空 stop 失败）；溢出压缩每步最多一次。
 :::
 
 :::detail runStep 主循环与结果分派
@@ -230,6 +230,11 @@ runStep(first, stepNumber, interruption, stopReason):
                 "Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
         })
         assistantMessageID = 新 ID
+        continue
+
+      EmptyResponse:               // v2.6.5：finish == "stop" 但没有可见输出
+        // 最近 3 条 user/assistant 全是空 stop → fail StepFailedError({ type:"empty-response" })
+        // 否则发布 CONTINUE_AFTER_EMPTY_RESPONSE 合成提示，换新 assistant ID，继续循环
         continue
 
       Compacted:
@@ -465,10 +470,10 @@ subagent({ agent, description, prompt, model?, sessionID? }):
 :::detail 源码位置
 | 内容 | 位置 |
 | --- | --- |
-| `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L91–306 |
-| `runStep` 主循环与恢复标志 | `session/runner/llm.ts` L309–529 |
+| `drain` / `advanceToStep` / `loadContext` | `session/runner/llm.ts` L97 起 / L115 / L298 |
+| `runStep` 主循环与恢复标志 | `session/runner/llm.ts` L315–557（`continueOutputLimit` L486、`continueEmptyResponse` L517–538） |
 | 遗留压缩/工具结算 | `session/runner/llm.ts` L531–585 |
-| `attempt` 流处理与错误分类 | `session/runner/step.ts` L81–441 |
+| `attempt` 流处理与错误分类 | `session/runner/step.ts` L82 起（`EmptyResponse` 判定 L434） |
 | 重试策略 | `session/runner/retry.ts`、`packages/core/src/model-retry.ts` |
 | 模型解析 | `session/runner/model.ts` |
 | 手动压缩入口 | `session/session.ts` `Session.compact` |

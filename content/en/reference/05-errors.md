@@ -8,12 +8,12 @@ questions:
   - How does each layer (@opencode/ai, ModelRetry, the Step recovery loop, HTTP API, CLI) handle an error?
   - What are the HTTP API status codes and TaggedError names?
   - What are the exit code and output when opencode run fails?
-source: OpenCode v2.6.4 (a448ad5c1c)
+source: OpenCode v2.6.7 (adc7011828)
 ---
 # Error Classification, HTTP Errors and Exit Behaviour
 
 :::detail Scope and source
-> Reference source: OpenCode v2.6.4 (`a448ad5c1c`). Model errors are defined in `packages/ai/src/schema/errors.ts` and `packages/ai/src/provider-error.ts`, retry in `packages/core/src/model-retry.ts`, HTTP errors in `packages/protocol/src/errors.ts`, and CLI exit in `packages/cli/src/index.ts` and `run/noninteractive.ts`.
+> Reference source: OpenCode v2.6.7 (`adc7011828`). Model errors are defined in `packages/ai/src/schema/errors.ts` and `packages/ai/src/provider-error.ts`, retry in `packages/core/src/model-retry.ts`, HTTP errors in `packages/protocol/src/errors.ts`, and CLI exit in `packages/cli/src/index.ts` and `run/noninteractive.ts`.
 :::
 
 ## 1. AIError.reason Classification
@@ -161,7 +161,7 @@ Protocol-layer errors carry `httpApiStatus` and are mapped to JSON error respons
 :::
 
 :::card Cleanup and signals
-- Whether it succeeds or fails, `run` calls `stopPersistentShells()` quietly before leaving.
+- Whether it succeeds or fails, `run` calls `stopPersistentShells()` with `quiet` before leaving to cancel the persistent Shell jobs it started (not persistent PTY terminals).
 - A termination signal (130) with the service terminated maps to 143.
 - stdout/stderr streams are ended before exiting to avoid truncating pipe output.
 :::
@@ -174,7 +174,7 @@ Protocol-layer errors carry `httpApiStatus` and are mapped to JSON error respons
 
 :::detail Full notes on CLI errors and exit behaviour
 - **`opencode run` non-interactive mode**: the exit code is decided by this prompt's outcome — read the first idle marker after this prompt (or the whole turn's outcomes when background jobs belong to this run); when `session.execution.failed` / `interrupted` or a failed outcome exists, `process.exitCode = 1` and the error is printed in default or `--format json` form; success exits 0. If the prompt was not promoted (`Prompt was not promoted`) or the session ended without recording an outcome, an `unknown` error is reported.
-- **Persistent shell cleanup**: whether it succeeds or fails, `run` calls `stopPersistentShells()` before leaving to cancel persistent terminal jobs it started quietly, avoiding leftover background processes.
+- **Persistent shell cleanup**: whether it succeeds or fails, `run` calls `stopPersistentShells()` before leaving to cancel the persistent Shell jobs it started (`kind: "shell" && persistent: true` Jobs, not persistent PTY terminals) with `quiet`, avoiding leftover background processes.
 - **Process exit and signals**: the CLI entry aggregates command failures through `process.exitCode`; receiving a termination signal (exit code 130) with the service terminated maps to 143; stdout/stderr streams are ended before exiting to avoid truncating pipe output. Startup failure reasons always go to stderr so the background service launcher can capture them.
 - **Diagnostics**: `opencode debug config` shows effective config sources, `opencode debug agents` lists agents, `opencode debug paths` shows data/config/log paths, and `opencode debug heap-dump` produces a heap snapshot; logs are described in [Environment Variables, Directories and Paths](open:reference-02-env-paths).
 :::
