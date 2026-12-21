@@ -7,6 +7,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 - **Chinese / English**: the `EN` / `中文` button in the top bar switches between Chinese and English in place (same HTML, no reload, hash unchanged); English content is mirrored under `content/en/`. See [Reading modes](#reading-modes-single-page-routing) item 10 and [Long-term maintenance](#long-term-maintenance).
 - Single entry point: **[`docs/index.html`](docs/index.html)** (double-click to open in a browser; no external dependencies, no network required).
 - **Runtime lab**: a dedicated visual view (`#/lab`) inside the same single page demos background jobs, subagents and shell through four interactive benches, with deep-dive chapters added under Sessions & Storage, Agents & Skills and Tools & Permissions.
+- **Prompt injection & cache contract**: the last chapter of Context Management traces AGENTS.md discovery watching and hot reload, date/environment instruction injection, and the Provider cache breakpoint/contract that keeps prefixes stable.
 - Covers the **2.0+ architecture only**; the Release Diffs module additionally contains a historical milestone timeline (predecessor, v0, v1) for context, while architecture facts remain 2.0+.
 - Reference source: `opencode v2.6.7` (commit `adc7011828`), kept locally at `sample/opencode/` and ignored by `.gitignore` — not distributed with this repository. Release diffs use git tags as analysis nodes, starting at `v2.6.0` (`v2.6.1`, `v2.6.3`, `v2.6.4`, `v2.6.5`, `v2.6.6`, `v2.6.7`; earlier tags ignored); the milestone timeline separately covers the predecessor, v0 and v1 eras as historical background.
 
@@ -14,7 +15,7 @@ A long-lived static documentation project: **single-page interactive HTML** (gen
 
 | # | Module | Route | Content |
 | --- | --- | --- | --- |
-| 01 | Context Management | `#/m/context` + demo `#/demo` | 13 chapters: overview, request anatomy, message projection, execution lifecycle, instructions, system prompt analysis and loading mechanism, tool output and media, measurement and budget, summary compaction, background/native compaction, caching and provider adaptation, config and observability, quick reference; 6 interactive widgets |
+| 01 | Context Management | `#/m/context` + demo `#/demo` | 14 chapters: overview, request anatomy, message projection, execution lifecycle, instructions, system prompt analysis and loading mechanism, tool output and media, measurement and budget, summary compaction, background/native compaction, caching and provider adaptation, config and observability, quick reference, prompt injection & cache preservation (AGENTS.md hot reload, date/environment injection, Provider cache breakpoints and contract); 6 interactive widgets |
 | 02 | Sessions & Storage | `#/m/session` | 3 chapters: durable events and in-transaction projection, session tables, Inbox; the full Job lifecycle (registry, durable rows, block / background / wait, synthetic notices, doorbell, restart recovery, cancellation); Undo/Redo revert, content-addressed Blobs, KV and data retention |
 | 03 | Agents & Skills | `#/m/agent` | 3 chapters: Agent fields and built-in roles, config/Markdown loading and permission merging, slash-command templates, SKILL.md skills, subagent dispatch and reporting; the SubagentJob cycle, `state="running"` reports, post-compaction `<subagents>` list, follow-ups and cancellation |
 | 04 | Tools & Permissions | `#/m/tools` | 3 chapters: tool registration/execution pipeline/model-policy snapshots, built-in tools, Code Mode (including stateless `llm()`); shell parsing, permission rule layering, approvals and saved grants, external directories/secret protection, managed policies; the shell tool execution flow (non-interactive environment, timeout-to-background, persistent shells, output capture and truncation) |
@@ -82,7 +83,7 @@ Bilingual build validation: `content/en/` must mirror the Chinese root files and
 │   ├── 00-demo.md        # interactive context demo view (layout: demo, with :::widget)
 │   ├── 00-lab.md         # runtime lab view: background jobs, subagents, shell (layout: lab, with :::widget)
 │   ├── 00-cheatsheet.md  # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
-│   ├── context/          # 01-overview.md … 13-reference.md
+│   ├── context/          # 01-overview.md … 14-prompt-injection-cache.md
 │   ├── session/ agent/ model/ extend/ config/   # session/agent 3 chapters each (background jobs / subagents); model/extend/config 2/3/2 chapters
 │   ├── tools/            # 3 chapters: tool registration, Shell/permission engine, Shell execution
 │   ├── server/           # 6 chapters: HTTP API/SSE, clients & automation, PTY & persistent terminals, ACP, TUI architecture, Desktop architecture

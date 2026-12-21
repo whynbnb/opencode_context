@@ -17,7 +17,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail Scope and source
-> Corresponding source: `session/context.ts` (instruction ordering comment), `session/compaction.ts`, `session/model-request.ts`, `session/affinity.ts`, `session/usage.ts`, `session/thinking-signature.ts`, `session/history.ts`, `plugin/provider/openai-context-caps.ts`, `plugin/provider/claude-context-caps.ts`, `plugin/optimize.ts`, `plugin/host.ts` (`session.model.request` and other hooks)
+> Corresponding source: `session/context.ts` (instruction ordering comment), `session/compaction.ts`, `session/model-request.ts`, `session/affinity.ts`, `session/usage.ts`, `session/thinking-signature.ts`, `session/history.ts`, `plugin/provider/openai-context-caps.ts`, `plugin/provider/claude-context-caps.ts`, `plugin/optimize.ts`, `plugin/warming.ts`, `packages/ai/src/cache-policy.ts`, `packages/ai/src/protocols/utils/cache.ts`, `packages/ai/src/schema/options.ts`, `plugin/host.ts` (`session.model.request` and other hooks)
 
 Many details of OpenCode's context maintenance that look like "over-engineering" serve the same goal: **make the prefix of each step's request byte-for-byte identical to the previous step as much as possible, thereby hitting the provider's prompt cache; at the same time, rewrite the prefix only when necessary and at minimal cost.**
 :::
@@ -49,6 +49,12 @@ Many details of OpenCode's context maintenance that look like "over-engineering"
 - `toLLMMessages` drops partial output so retries never carry content the provider cannot accept.
 :::
 
+:::card Provider cache breakpoints
+- Default `auto` places `CacheHint`s on the last tool, the first/last system parts, and the last message; manual hints count against a default cap of 4.
+- Only endpoints with `capabilities.cache.explicit` receive inline markers; OpenAI-style routes use `prompt_cache_key` and request-level TTL.
+- See [Prompt Injection and Cache Preservation](open:14-prompt-injection-cache) for the full breakpoint policy, TTL, and cache contract.
+:::
+
 :::detail Prefix layout, instruction ordering, and cache strategy
 A request's stable prefix is arranged from top to bottom as:
 
@@ -72,7 +78,7 @@ The order of `Instructions.combine` in `SessionContext.select` is intentionally 
 
 When an instruction source changes at runtime:
 
-- The baseline (system[1]) is **not modified** — changing it would rewrite the prefix of the entire request;
+- The baseline (`system[2]`, after the identity part is inserted) is **not modified** — changing it would rewrite the prefix of the entire request;
 - Changes are rendered as a `system` update message **appended at the tail of history**; the model reads in chronological order "some context has changed, the following is the new value";
 - Only when compaction lands (the epoch advances) does `initial_values ← current_values`, and the baseline is updated to the new value all at once after the new boundary; compaction also discards old update notifications and old history, so there is no case where "the prefix quietly changes mid-session."
 
@@ -250,5 +256,7 @@ hook(event):
 | OpenAI caps | `plugin/provider/openai-context-caps.ts` |
 | Claude caps | `plugin/provider/claude-context-caps.ts` |
 | Model prompt optimization | `plugin/optimize.ts`, `plugin/system-prompt/*.txt` |
+| Provider cache breakpoint policy and protocol lowering | `packages/ai/src/cache-policy.ts`, `packages/ai/src/protocols/utils/cache.ts`, `protocols/anthropic-messages.ts`, `protocols/utils/bedrock-cache.ts`, `protocols/openai-chat.ts` |
+| Cache keep-alive | `plugin/warming.ts` |
 | WebSocket transport | `session/model-transport.ts` |
 :::

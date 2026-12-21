@@ -8,6 +8,7 @@
 
 - 唯一入口：**[`docs/index.html`](docs/index.html)**（直接双击用浏览器打开即可，无外部依赖、无需网络）。
 - **运行时实验台**：同一单页内的独立可视化视图（`#/lab`），用 4 个互动沙盘演示后台任务、子代理与 Shell；会话与存储、代理与技能、工具与权限模块下新增对应细化章节。
+- **提示词注入与缓存契约**：上下文机制最后一章串起 AGENTS.md 的发现监听与热更新、日期/环境等指令注入，以及保持缓存前缀稳定的 Provider 断点与缓存契约。
 - 只覆盖 **2.0+ 架构**；版本差异模块另附一条历史时间线（前身、v0、v1）作为背景，架构事实仍以 2.0+ 为准。
 - 当前对照源码：`opencode v2.6.7`（提交 `adc7011828`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`、`v2.6.5`、`v2.6.6`、`v2.6.7`），更早的 tag 忽略；发展时间线单独梳理前身、v0 与 v1 阶段作为历史背景。
 
@@ -15,7 +16,7 @@
 
 | # | 模块 | 路由 | 内容 |
 | --- | --- | --- | --- |
-| 01 | 上下文机制 | `#/m/context` + 演示 `#/demo` | 13 章：总览、请求解剖、消息投影、执行生命周期、指令系统、系统提示词逐段分析与加载机制、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考；6 个互动组件 |
+| 01 | 上下文机制 | `#/m/context` + 演示 `#/demo` | 14 章：总览、请求解剖、消息投影、执行生命周期、指令系统、系统提示词逐段分析与加载机制、工具输出与媒体、度量预算、总结式压缩、后台/原生压缩、缓存与 Provider 适配、配置与可观测性、速查参考、提示词注入与缓存保持（AGENTS.md 热更新、日期/环境注入、Provider 缓存断点与契约）；6 个互动组件 |
 | 02 | 会话与存储 | `#/m/session` | 3 章：持久事件与事务内投影、会话表、Inbox；Job 完整生命周期（注册表、持久行、block / background / wait、合成通知、doorbell、重启恢复与取消）；Undo/Redo 回退、内容寻址 Blob、KV 与数据保留 |
 | 03 | 代理与技能 | `#/m/agent` | 3 章：Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报；SubagentJob 周期、`state="running"` 回报、压缩后的 `<subagents>` 列表、续聊与取消 |
 | 04 | 工具与权限 | `#/m/tools` | 3 章：工具注册/执行管线/模型策略快照、内置工具、Code Mode（含无状态 `llm()`）；Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略；Shell 工具执行全流程（非交互环境、超时转后台、持久 Shell、输出捕获与截断） |
@@ -83,7 +84,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
 │   ├── 00-lab.md         # 运行时实验台：后台任务、子代理、Shell（layout: lab，含 :::widget）
 │   ├── 00-cheatsheet.md  # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
-│   ├── context/          # 01-overview.md … 13-reference.md
+│   ├── context/          # 01-overview.md … 14-prompt-injection-cache.md
 │   ├── session/ agent/ model/ extend/ config/   # session/agent 各 3 章（后台任务 / 子代理）；model/extend/config 为 2/3/2 章
 │   ├── tools/            # 3 章：工具注册、Shell/权限引擎、Shell 执行
 │   ├── server/           # 6 章：HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI 架构、Desktop 架构

@@ -4,6 +4,17 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.19.0] - 2026-12-21
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（新增「提示词注入与缓存保持」细化章节，并补齐指令系统与缓存章节的细节）:
+  - **新增章节（卡片优先 + 可折叠详细，中英镜像）**：
+    - `content/context/14-prompt-injection-cache.md` / `content/en/context/14-prompt-injection-cache.md`：串起提示词注入全链路——`prepareContext` 重读与提交、`system` 数组写入者（baseTranscript / Optimize / Identity / OpenCodeTools / prepare / `applyCachePolicy`）与注入通道对比；AGENTS.md / CLAUDE.md 的全局、项目祖先与配置 `instructions` 发现顺序、512 KiB 上限、`core/cwd-instructions` 覆盖条件与 read 工具 synthetic 补充发现；`ConfigInstructionPlugin` 文件监听、100ms 防抖、`discovery.reload()`、`config.updated` 重抓 URL、`renderUpdate` 的 unified diff/全文选择、事件投影与 `epoch_start` 历史过滤、fork/revert 与无操作静默；`core/date` 的 `toDateString()` 本地时区格式与跨日增量、`<env>`/`core/temp-dir` 各场景文案、MCP/技能/引用/机器/`api/<key>` 等 14 个源的渲染与更新语义；会话侧冻结基线、AI 层 `applyCachePolicy` 的 auto 断点/4 断点预算/显式能力与网关判定、Anthropic/Bedrock/OpenAI 降级与 TTL、`prompt_cache_key`/亲和/保活与 `prompt-cache.tear.ts` 的五条缓存契约及允许重建场景；常见误解与排障。
+  - **现有章节补充**：
+    - `content/context/05-instructions.md`、`content/context/11-caching-providers.md`（中英镜像）：补上日期 `date.toDateString()` 格式、`core/cwd-instructions` 覆盖条件、`system[2]` 基线位置说明、Provider 缓存断点摘要与指向新章节的深挖卡片；源码列表/索引补充 `config/plugin/instruction.ts`、`cache-policy.ts`、`protocols/utils/cache.ts`、`plugin/warming.ts` 等。
+    - `content/00-start.md`、`README.md` / `README.zh-CN.md`、`content/meta` 中英维护指南同步 14 章与目录范围；`doc.config.json` 更新 `docVersion: 4.19.0`、`updated: 2026-12-21`、上下文模块文案与标签。
+  - 公开文档更新为 11 个模块、52 章、约 426 分钟；`docs/index.html` 重新生成约 5419 KiB。
+
 ## [4.18.0] - 2026-12-21
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

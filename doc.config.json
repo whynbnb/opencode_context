@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
-  "docVersion": "4.18.0",
+  "docVersion": "4.19.0",
   "updated": "2026-12-21",
   "source": {
     "name": "opencode",
@@ -17,13 +17,14 @@
       "title": "上下文机制",
       "eyebrow": "Module 01 · Context",
       "tagline": "每一步重新装配上下文：请求、投影、预算、压缩与缓存。",
-      "description": "大模型上下文如何从持久化历史重新装配出来：请求解剖、消息投影、执行生命周期、指令增量、系统提示词逐段分析与加载机制、工具输出与媒体、度量预算、总结式压缩、后台与原生压缩、缓存亲和与 Provider 适配。带 6 个可动手的互动演示。",
+      "description": "大模型上下文如何从持久化历史重新装配出来：请求解剖、消息投影、执行生命周期、指令增量、系统提示词逐段分析与加载机制、提示词注入与缓存契约（AGENTS.md 热更新、日期与环境注入、Provider 缓存断点）、工具输出与媒体、度量预算、总结式压缩、后台与原生压缩、缓存亲和与 Provider 适配。带 6 个可动手的互动演示。",
       "tags": [
         "请求装配",
         "压缩",
         "缓存",
         "投影",
-        "系统提示词"
+        "系统提示词",
+        "指令注入"
       ],
       "demo": true,
       "relations": [
@@ -456,13 +457,14 @@
         "title": "Context Management",
         "eyebrow": "Module 01 · Context",
         "tagline": "Re-assembling context at every step: request, projection, budget, compaction and cache.",
-        "description": "How LLM context is re-assembled from persisted history: request anatomy, message projection, step lifecycle, incremental instructions, system prompt analysis and loading mechanism, tool output and media, measurement and budget, summary compaction, background and native compaction, cache affinity and provider adaptation. Includes 6 hands-on interactive demos.",
+        "description": "How LLM context is re-assembled from persisted history: request anatomy, message projection, step lifecycle, incremental instructions, system prompt analysis and loading mechanism, prompt injection and the cache contract (AGENTS.md hot reload, date and environment injection, Provider cache breakpoints), tool output and media, measurement and budget, summary compaction, background and native compaction, cache affinity and provider adaptation. Includes 6 hands-on interactive demos.",
         "tags": [
           "Request assembly",
           "Compaction",
           "Caching",
           "Projection",
-          "System prompt"
+          "System prompt",
+          "Instruction injection"
         ],
         "relations": {
           "session": "History boundaries and compaction checkpoints land in session_message; delivery and instruction epochs are persisted through event projection",

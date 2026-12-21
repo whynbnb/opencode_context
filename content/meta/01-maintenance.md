@@ -32,7 +32,7 @@ questions:
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
 │   ├── 00-lab.md             # 运行时实验台：后台任务、子代理、Shell（layout: lab，含 :::widget 指令）
 │   ├── 00-cheatsheet.md      # 独立速查卡视图（layout: cheatsheet，含 :::widget cheatsheet）
-│   ├── context/              # 模块：上下文机制（01-overview … 13-reference）
+│   ├── context/              # 模块：上下文机制（01-overview … 14-prompt-injection-cache）
 │   ├── session/              # 模块：会话与存储（事件投影、Job 生命周期/通知/恢复、回退/Blob/KV/保留）
 │   ├── agent/                # 模块：代理与技能（Agent、Commands/Skills、子代理派发/周期/回报）
 │   ├── tools/                # 模块：工具与权限（工具注册、Shell 与权限引擎、Shell 执行/后台化/输出）

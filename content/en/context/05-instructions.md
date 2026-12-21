@@ -19,7 +19,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail Scope and source
-> Corresponding source: `packages/core/src/instructions/index.ts`, `instructions/builtins.ts`, `instructions/agent.ts`, `session/instruction-state.ts`, `session/instruction-entry.ts`, `session/context.ts`, `session/projector.ts`, `session/message-updater.ts`, `packages/core/src/instruction-discovery.ts`
+> Corresponding source: `packages/core/src/instructions/index.ts`, `instructions/builtins.ts`, `instructions/agent.ts`, `session/instruction-state.ts`, `session/instruction-entry.ts`, `session/context.ts`, `session/projector.ts`, `session/message-updater.ts`, `packages/core/src/instruction-discovery.ts`, `packages/core/src/config/plugin/instruction.ts`
 
 "Instructions" are all the **environmental context** the model needs to keep seeing besides the conversation history, tool definitions, and the `system[0]` base prompt: the system date, the runtime environment (directory, git, platform), AGENTS.md / CLAUDE.md, MCP usage guidance, the skill catalog, reference sources, machine descriptions, environment secret guidance, Code Mode guidance, the current agent's dedicated instructions, and session-level dynamic entries (`api/<key>`). For the default harness prompt in `system[0]`, model specialisation, and the loading mechanism, see [System Prompt](open:06-system-prompt).
 
@@ -195,6 +195,12 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 - Supports put and remove, errors when too large, and keeps a tombstone on removal.
 :::
 
+:::card Deep dive: file hot reload and the cache contract
+- `ConfigInstructionPlugin` watches AGENTS/CLAUDE and configured sources, refreshing discovery after a 100 ms debounce.
+- The next physical attempt after a save emits a diff/full-text notice by hash; date rollover works the same way.
+- See [Prompt Injection and Cache Preservation](open:14-prompt-injection-cache) for the full pipeline.
+:::
+
 :::detail Source order and details of each source
 The order of `Instructions.combine([...])` in `SessionContext.select` is the baseline rendering order (`combine` rejects duplicate keys):
 
@@ -209,7 +215,7 @@ The order of `Instructions.combine([...])` in `SessionContext.select` is the bas
  8. core/date                  Today's date
  9. core/environment           <env> block: working directory/workspace/git/platform (or machine cwd)
 10. core/temp-dir              Temporary-directory hint (removed when the cwd is on a remote machine)
-11. core/cwd-instructions      AGENTS.md / CLAUDE.md of the session cwd itself (can search across ancestors)
+11. core/cwd-instructions      AGENTS.md / CLAUDE.md of the session cwd itself (inactive when local default discovery covers it)
 12. core/secrets               Environment secret usage guidance (env_secrets flag)
 13. api/<key>                  Session-level dynamic entries InstructionEntry (in lexicographic key order)
 14. core/agent                 The current agent's dedicated instructions (last, see below)
@@ -239,10 +245,10 @@ Because the same key covers all agents, switching between two agents that both h
 
 ### 3.2 Change Text for `core/date` / `core/environment` / `core/temp-dir`
 
-- Date: `initial: "Today's date: <date>"`; `changed: "Today's date is now: <date>"`.
+- Date: reads `DateTime.nowAsDate` then calls `date.toDateString()` (server local timezone, shaped like `Mon Dec 21 2026`); `initial: "Today's date: <date>"`; `changed: "Today's date is now: <date>"`.
 - Environment: `initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`; `changed: "The environment you are running in is now:\n<env>…</env>"`. The `<env>` contents depend on the session cwd: for the local default directory it takes the local machine's workspace/git/platform; for `machine:/path` it only declares machine and cwd; for other local paths it only declares cwd and platform. The temporary-directory hint has moved to `core/temp-dir` (since v2.6.3) and no longer appears inside `<env>`.
 - Temporary directory: locally `Prefer <tmp> over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`, with `changed` rendering the current path the same way; when the cwd is on a paired machine (`cwd.machine`) it becomes `Instructions.removed` with the removal text `The server temporary directory <path> no longer applies while running on another machine.`, and it reappears after switching back to local.
-- `core/cwd-instructions` changes: re-render the full text; on removal, `"The previous working directory instructions no longer apply."`. On a temporary read failure (`discovered.unavailable`), if a stored value already exists it returns `Unavailable` to keep the old value; otherwise it still returns the ancestor files that were successfully read, and only returns `Removed` when none were read (similarly when environment `availability !== Ready`: with an old value `Unavailable`, without one `Removed`), avoiding blocking the first step while offline.
+- `core/cwd-instructions` changes: re-render the full text; on removal, `"The previous working directory instructions no longer apply."`. When local default discovery already covers the cwd it returns `Removed` to avoid duplicate injection; other local directories and paired machines only read that cwd itself, and a non-local Location workspace walks upward to the project directory within the same environment. On a temporary read failure (`discovered.unavailable`), if a stored value already exists it returns `Unavailable` to keep the old value; otherwise it still returns the ancestor files that were successfully read, and only returns `Removed` when none were read (similarly when environment `availability !== Ready`: with an old value `Unavailable`, without one `Removed`), avoiding blocking the first step while offline.
 - The `read` tool also, after a successful read, **discovers AGENTS.md/CLAUDE.md along the ancestors of the target path** and injects them as persistable synthetic instructions (see `sessionInstructions.discover` in `tool/plugin/read.ts`); these messages carry `metadata.instruction.paths` and are categorized as `agents_local` / `agents_global` in context usage analysis.
 
 ### 3.3 Session-Level Dynamic Entries `InstructionEntry`
@@ -390,6 +396,8 @@ messageEntries filters out instructions notices with seq < epoch_start; system[1
 | Agent instruction source | `packages/core/src/instructions/agent.ts` |
 | Observe / commit / apply / epoch / rewind / preview | `packages/core/src/session/instruction-state.ts` |
 | Dynamic entries | `packages/core/src/session/instruction-entry.ts` |
+| Instruction file discovery, watching, and refresh | `packages/core/src/config/plugin/instruction.ts`, `packages/core/src/instruction-discovery.ts` |
+| List-source diffing | `packages/core/src/instructions/index.ts` `listUpdate` |
 | cwd instruction source | `packages/core/src/session/cwd-instructions.ts` |
 | Instruction ordering | `packages/core/src/session/context.ts` L251–272 |
 | Initial baseline rendering | `packages/core/src/session/history.ts` `entriesForRunner`, `instruction-state.ts` `initial` |

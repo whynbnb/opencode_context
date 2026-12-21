@@ -19,7 +19,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail 范围与源码依据
-> 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`
+> 对应源码：`packages/core/src/instructions/index.ts`、`instructions/builtins.ts`、`instructions/agent.ts`、`session/instruction-state.ts`、`session/instruction-entry.ts`、`session/context.ts`、`session/projector.ts`、`session/message-updater.ts`、`packages/core/src/instruction-discovery.ts`、`packages/core/src/config/plugin/instruction.ts`
 
 "指令"是除对话历史、工具定义与 `system[0]` 基础提示词之外，模型需要持续看到的全部**环境性上下文**：系统日期、运行环境（目录、git、平台）、AGENTS.md / CLAUDE.md、MCP 使用说明、技能目录、引用源、机器说明、环境密钥说明、Code Mode 说明、当前 agent 的专属指令，以及会话级动态条目（`api/<key>`）。`system[0]` 的默认 harness 提示词、模型特化与加载机制见 [系统提示词](open:06-system-prompt)。
 
@@ -195,6 +195,12 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 - 支持 put 与 remove，超限报错，移除保留墓碑以生成通知。
 :::
 
+:::card 深挖：文件热更新与缓存契约
+- `ConfigInstructionPlugin` 监听 AGENTS/CLAUDE 与配置来源，100ms 防抖后更新发现状态。
+- 保存后的下一次物理尝试按哈希生成 diff/全文通知；日期跨日同理。
+- 完整链路见 [提示词注入与缓存保持](open:14-prompt-injection-cache)。
+:::
+
 :::detail 指令源顺序与各源细节
 `SessionContext.select` 中的 `Instructions.combine([...])` 顺序即基线渲染顺序（`combine` 会拒绝重复 key）：
 
@@ -209,7 +215,7 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
  8. core/date                  今天日期
  9. core/environment           <env> 块：工作目录/workspace/git/平台（或机器 cwd）
 10. core/temp-dir              临时目录提示（远程机器 cwd 时移除）
-11. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（可跨祖先查找）
+11. core/cwd-instructions      会话 cwd 自身的 AGENTS.md / CLAUDE.md（本地默认发现已覆盖时不启用）
 12. core/secrets               环境密钥使用说明（env_secrets flag）
 13. api/<key>                  会话级动态条目 InstructionEntry（按 key 字典序）
 14. core/agent                 当前 agent 的专属 instructions（最后，见下）
@@ -239,10 +245,10 @@ Instructions.renderUpdate(instructions, previous, deltaOptionMap):
 
 ### 3.2 `core/date` / `core/environment` / `core/temp-dir` 的变化文案
 
-- 日期：`initial: "Today's date: <date>"`；`changed: "Today's date is now: <date>"`。
+- 日期：读取 `DateTime.nowAsDate` 后调用 `date.toDateString()`（服务器本地时区、形如 `Mon Dec 21 2026`）；`initial: "Today's date: <date>"`；`changed: "Today's date is now: <date>"`。
 - 环境：`initial: "Here is some useful information about the environment you are running in:\n<env>…</env>"`；`changed: "The environment you are running in is now:\n<env>…</env>"`。`<env>` 内容取决于会话 cwd：本地默认目录取本机 workspace/git/platform；`machine:/path` 时只声明 machine 与 cwd；本机其它路径只声明 cwd 与平台。临时目录提示已拆到 `core/temp-dir`（v2.6.3 起），不再出现在 `<env>` 内。
 - 临时目录：本地为 `Prefer <tmp> over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`，`changed` 同样渲染当前路径；cwd 在配对机器（`cwd.machine`）时为 `Instructions.removed`，移除文案 `The server temporary directory <path> no longer applies while running on another machine.`，切回本地后重新出现。
-- `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。读取临时失败（`discovered.unavailable`）时，已有存储值就返回 `Unavailable` 保留旧值，否则仍返回成功读到的祖先文件，一个都没读到才返回 `Removed`（环境 `availability !== Ready` 时同理：有旧值 `Unavailable`，无旧值 `Removed`），避免离线阻塞首步。
+- `core/cwd-instructions` 变化：重新渲染全文；移除时 `"The previous working directory instructions no longer apply."`。本地默认目录由 `core/instructions` 覆盖时该源返回 `Removed`，不会重复注入；未覆盖的本机目录/配对机器只读该 cwd 自身，非本地 Location 工作区才沿同一环境向上走到项目目录。读取临时失败（`discovered.unavailable`）时，已有存储值就返回 `Unavailable` 保留旧值，否则仍返回成功读到的祖先文件，一个都没读到才返回 `Removed`（环境 `availability !== Ready` 时同理：有旧值 `Unavailable`，无旧值 `Removed`），避免离线阻塞首步。
 - 读取工具（`read`）还会在读取成功后**发现目标路径祖先上的 AGENTS.md/CLAUDE.md**，作为可持久化的 synthetic 指令注入（见 `tool/plugin/read.ts` 中的 `sessionInstructions.discover`），这类消息带 `metadata.instruction.paths`，在上下文用量分析中归入 `agents_local` / `agents_global`。
 
 ### 3.3 会话级动态条目 `InstructionEntry`
@@ -390,6 +396,8 @@ messageEntries 过滤 seq < epoch_start 的 instructions 通知；system[1] 渲�
 | agent 指令源 | `packages/core/src/instructions/agent.ts` |
 | 观察 / 提交 / 应用 / 纪元 / 回滚 / 预览 | `packages/core/src/session/instruction-state.ts` |
 | 动态条目 | `packages/core/src/session/instruction-entry.ts` |
+| 指令文件发现、监听与刷新 | `packages/core/src/config/plugin/instruction.ts`、`packages/core/src/instruction-discovery.ts` |
+| 列表型源差分 | `packages/core/src/instructions/index.ts` `listUpdate` |
 | cwd 指令源 | `packages/core/src/session/cwd-instructions.ts` |
 | 指令排序 | `packages/core/src/session/context.ts` L251–272 |
 | 初始基线渲染 | `packages/core/src/session/history.ts` `entriesForRunner`、`instruction-state.ts` `initial` |

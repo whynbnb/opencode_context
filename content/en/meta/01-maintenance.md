@@ -32,7 +32,7 @@ questions:
 │   ├── 00-demo.md            # interactive context-mechanism demo view (layout: demo, contains :::widget directives)
 │   ├── 00-lab.md             # runtime lab: background jobs, subagents, shell (layout: lab, contains :::widget directives)
 │   ├── 00-cheatsheet.md      # standalone cheatsheet view (layout: cheatsheet, with :::widget cheatsheet)
-│   ├── context/              # module: context mechanism (01-overview ... 13-reference)
+│   ├── context/              # module: context mechanism (01-overview ... 14-prompt-injection-cache)
 │   ├── session/              # module: session and storage (event projection, Job lifecycle/notices/recovery, revert/Blob/KV/retention)
 │   ├── agent/                # module: agents and skills (Agent, Commands/Skills, subagent dispatch/cycle/reports)
 │   ├── tools/                # module: tools and permissions (tool registry, shell and permission engine, shell execution/backgrounding/output)

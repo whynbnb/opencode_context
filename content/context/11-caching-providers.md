@@ -17,7 +17,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail 范围与源码依据
-> 对应源码：`session/context.ts`（指令排序注释）、`session/compaction.ts`、`session/model-request.ts`、`session/affinity.ts`、`session/usage.ts`、`session/thinking-signature.ts`、`session/history.ts`、`plugin/provider/openai-context-caps.ts`、`plugin/provider/claude-context-caps.ts`、`plugin/optimize.ts`、`plugin/host.ts`（`session.model.request` 等钩子）
+> 对应源码：`session/context.ts`（指令排序注释）、`session/compaction.ts`、`session/model-request.ts`、`session/affinity.ts`、`session/usage.ts`、`session/thinking-signature.ts`、`session/history.ts`、`plugin/provider/openai-context-caps.ts`、`plugin/provider/claude-context-caps.ts`、`plugin/optimize.ts`、`plugin/warming.ts`、`packages/ai/src/cache-policy.ts`、`packages/ai/src/protocols/utils/cache.ts`、`packages/ai/src/schema/options.ts`、`plugin/host.ts`（`session.model.request` 等钩子）
 
 OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一个目标：**让每一步请求的前缀与上一步尽可能逐字节相同，从而命中 provider 的 prompt cache；同时只在必要时、且以最小代价改写前缀。**
 :::
@@ -49,6 +49,12 @@ OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一
 - `toLLMMessages` 丢弃半截输出，确保重试不携带不可接受的内容。
 :::
 
+:::card Provider 缓存断点
+- 默认 `auto` 在最后一个工具、首尾 system part 与最后一条消息放置 `CacheHint`；手动提示占用预算，默认上限 4。
+- 只有 `capabilities.cache.explicit` 允许的端点写入内联断点；OpenAI 风格走 `prompt_cache_key` 与请求级 TTL。
+- 完整断点策略、TTL 与缓存契约见 [提示词注入与缓存保持](open:14-prompt-injection-cache)。
+:::
+
 :::detail 前缀布局、指令排序与缓存策略
 一次请求的稳定前缀从上到下排列为：
 
@@ -72,7 +78,7 @@ OpenCode 的上下文维护很多看似"过度设计"的细节，背后是同一
 
 运行期间指令源变化时：
 
-- 基线（system[1]）**不修改**——改它等于改写整个请求的前缀；
+- 基线（`system[2]`，注入身份段之后）**不修改**——改它等于改写整个请求的前缀；
 - 变化被渲染为一段 `system` 更新消息**追加在历史尾部**，模型按时间顺序读到"某项上下文已变更，以下为新值"；
 - 只有压缩落地（纪元推进）时，`initial_values ← current_values`，基线才在新的边界后一次性更新为新值；压缩同时丢弃旧更新通知与旧历史，所以不存在"前缀在会话中途悄然变化"的情况。
 
@@ -250,5 +256,7 @@ hook(event):
 | OpenAI caps | `plugin/provider/openai-context-caps.ts` |
 | Claude caps | `plugin/provider/claude-context-caps.ts` |
 | 模型提示词优化 | `plugin/optimize.ts`、`plugin/system-prompt/*.txt` |
+| Provider 缓存断点策略与协议降级 | `packages/ai/src/cache-policy.ts`、`packages/ai/src/protocols/utils/cache.ts`、`protocols/anthropic-messages.ts`、`protocols/utils/bedrock-cache.ts`、`protocols/openai-chat.ts` |
+| 缓存保活 | `plugin/warming.ts` |
 | WebSocket 传输 | `session/model-transport.ts` |
 :::
