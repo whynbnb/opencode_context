@@ -42,7 +42,7 @@ questions:
 │   ├── config/               # module: configuration handbook (option landscape + recipes)
 │   ├── server/               # module: server and client (HTTP API/SSE, clients & automation, PTY & persistent terminals, ACP, TUI, Desktop)
 │   ├── versions/             # module: release diffs (git tags as nodes; per-version changes and new features since v2.6.0; 01-overview, 02/03/04, 06/07/08 version chapters and the 05-milestones timeline)
-│   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting)
+│   ├── reference/            # module: reference handbook (glossary, env & paths, CLI, HTTP API/SDK, errors, troubleshooting, end-to-end request trace)
 │   ├── security/             # module: security & privacy (trust boundaries and access control, data at rest and privacy)
 │   ├── meta/                 # module: documentation maintenance (kind: meta, repo-only and validated, never rendered into the published docs)
 │   └── en/                   # English mirror: 00-start.md, 00-demo.md, 00-lab.md, 00-cheatsheet.md and same-named NN-*.md per module (heading structure must match Chinese)

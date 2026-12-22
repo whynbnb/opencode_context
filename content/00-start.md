@@ -39,9 +39,9 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 - **建议顺序**：[速查卡](#/cheatsheet) → [上下文总览](open:01-overview) → [互动演示](#/demo) → [请求解剖](open:02-request-assembly)。
 :::
 
-:::card 架构通读 · 约 90 分钟
+:::card 架构通读 · 约 100 分钟
 - **适合谁**：想完整理解一次请求怎么走。
-- **建议顺序**：[请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry)。
+- **建议顺序**：先浏览 [一次请求的端到端追踪](open:reference-07-request-trace) → [请求解剖](open:02-request-assembly) → [消息投影](open:03-message-projection) → [执行生命周期](open:04-step-lifecycle) → [事件流与投影](open:session-01-event-store) → [工具注册](open:tools-01-tool-registry) → [@opencode/ai 请求通道](open:model-02-ai-route-retry)。
 :::
 
 :::card 配置与权限管理员 · 约 70 分钟
@@ -67,7 +67,7 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 ## 模块之间怎么联系
 
 :::card 一次请求是主线
-上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去。
+上下文机制负责装配请求，工具与权限决定能做什么，模型与 Provider 负责发出去。按时间顺序串起整条链路的导读见 [一次请求的端到端追踪](open:reference-07-request-trace)。
 :::
 
 :::card 会话与存储是地基

@@ -42,7 +42,7 @@ questions:
 │   ├── config/               # 模块：配置手册（可配置项全景 + 配方）
 │   ├── server/               # 模块：服务与客户端（HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI、Desktop）
 │   ├── versions/             # 模块：版本差异（以 git tag 为节点，从 v2.6.0 起的逐版差异与新功能；01-overview、02/03/04、06/07/08 版本章节与 05-milestones 时间线）
-│   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查）
+│   ├── reference/            # 模块：参考手册（术语表、环境变量与路径、CLI、HTTP API/SDK、错误、故障排查、端到端请求追踪）
 │   ├── security/             # 模块：安全与隐私（信任边界与访问控制、数据落盘与隐私）
 │   ├── meta/                 # 模块：文档维护（kind: meta，仅保留在仓库并参与校验，不渲染进公开文档）
 │   └── en/                   # 英文镜像：00-start.md、00-demo.md、00-lab.md、00-cheatsheet.md 与各模块同名 NN-*.md（标题结构须与中文一致）

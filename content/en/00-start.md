@@ -39,9 +39,9 @@ Not sure where to start? Pick a role-based linear path; every step links into th
 - **Suggested order**: [Cheatsheet](#/cheatsheet) → [Context Overview](open:01-overview) → [Interactive demo](#/demo) → [Request Anatomy](open:02-request-assembly).
 :::
 
-:::card Architecture read-through · 90 min
+:::card Architecture read-through · 100 min
 - **Best for**: understanding one request end to end.
-- **Suggested order**: [Request Anatomy](open:02-request-assembly) → [Message Projection](open:03-message-projection) → [Step Lifecycle](open:04-step-lifecycle) → [Events and Projection](open:session-01-event-store) → [Tool Registration](open:tools-01-tool-registry) → [@opencode/ai Route and Retry](open:model-02-ai-route-retry).
+- **Suggested order**: start with a quick pass through [End-to-End Request Trace](open:reference-07-request-trace) → [Request Anatomy](open:02-request-assembly) → [Message Projection](open:03-message-projection) → [Step Lifecycle](open:04-step-lifecycle) → [Events and Projection](open:session-01-event-store) → [Tool Registration](open:tools-01-tool-registry) → [@opencode/ai Route and Retry](open:model-02-ai-route-retry).
 :::
 
 :::card Config and permission admin · 70 min
@@ -67,7 +67,7 @@ Not sure where to start? Pick a role-based linear path; every step links into th
 ## How the modules relate
 
 :::card One request is the main thread
-Context management assembles the request, tools and permissions decide what can be done, and models and providers send it out.
+Context management assembles the request, tools and permissions decide what can be done, and models and providers send it out. For a chronological guided tour of the whole chain see [End-to-End Request Trace](open:reference-07-request-trace).
 :::
 
 :::card Sessions and storage are the foundation

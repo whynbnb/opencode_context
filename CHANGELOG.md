@@ -4,6 +4,23 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.25.0] - 2026-12-22
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **added**（一次请求的端到端追踪）:
+  - 新增 `reference/07-request-trace`（中英双语）：「一次请求的端到端追踪：从输入到落盘」，7 个阶段 + 总览 + 源码索引，17 张卡片 / 9 个折叠详细，`minutes: 10`。
+    - 阶段一：输入入队与事件投影（`session.prompt` → `session.inbox.enqueued` → Inbox 行 → 门铃 → 投递为消息）。
+    - 阶段二：唤醒、串行与 Turn 边界（`SessionExecution.wake`、`SessionRunner.drain`、`advanceToStep`）。
+    - 阶段三：上下文装配与压缩（`select` / `load`、指令排序、历史边界、预算、自动/溢出/后台/原生压缩）。
+    - 阶段四：模型选路、协议编码与发送（Provider/模型/API 选择、`@opencode/ai` 预处理、编码、发送、重试）。
+    - 阶段五：流式事件回写（durable / ephemeral 分类、`/api/event` SSE、用量与成本）。
+    - 阶段六：工具调用、权限与下一轮（调用管线、`Permission.assert`、结果截断写回、子代理与后台任务）。
+    - 阶段七：落盘、收尾与下一次唤醒（投影表、Blob、快照与回退、doorbell 静音、回合结束）。
+  - 每阶段都链接到展开讲解的对应章节，不引入新事实来源，只重组已有结论。
+- **changed**（入口与元数据）:
+  - `00-start` 中英双语在「模块之间怎么联系」与「架构通读」路径加入追踪章节链接（通读路径约 90 → 100 分钟）；README 模块表与目录树更新（参考手册 6 → 7 章）并新增特性条目。
+  - `doc.config.json` 更新 `docVersion: 4.25.0`、`updated: 2026-12-22`，补充参考手册 tagline / description / tags；维护指南目录树同步。
+
 ## [4.24.0] - 2026-12-22
 
 - **source**: opencode `v2.6.7` (`adc7011828`)
