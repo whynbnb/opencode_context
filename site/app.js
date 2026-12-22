@@ -32,6 +32,7 @@
         "nav.hub": "首页",
         "nav.cheatsheet": "速查卡",
         "nav.modules": "模块",
+        "nav.api": "API 兼容",
         "nav.demo": "上下文演示",
         "nav.lab": "运行时演示",
         "search.placeholder": "搜索章节 / 问题…",
@@ -881,6 +882,7 @@
         "nav.hub": "Home",
         "nav.cheatsheet": "Cheatsheet",
         "nav.modules": "Modules",
+        "nav.api": "API Compatibility",
         "nav.demo": "Context demo",
         "nav.lab": "Runtime lab",
         "search.placeholder": "Search chapters / questions…",
@@ -2168,7 +2170,9 @@
             ? "demo"
             : pageKind === "lab"
               ? "lab"
-              : "modules"
+              : pageKind === "module" && moduleId === "api"
+                ? "api"
+                : "modules"
     for (const link of topnavLinks) {
       const active = link.dataset.nav === navKey
       link.classList.toggle("active", active)

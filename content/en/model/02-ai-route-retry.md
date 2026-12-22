@@ -157,6 +157,7 @@ Failure reasons also carry the `http` status code, `retryAfterMs`, rate limit de
 - Model and credential resolution and provider package loading are in [Provider and Model Resolution](open:model-01-providers-models-auth).
 - Per-provider rewriting of window limits and cache affinity (Claude / OpenAI caps, `PromptCacheKeyPlugin`, `OptimizePlugin`) are in [Caching and Provider Adaptation](open:11-caching-providers).
 - Retry at this layer only covers "transport failures within one `llm.stream`"; Step-level overflow compaction, media downgrade, signature error recovery, and output continuation are in [Execution Lifecycle](open:04-step-lifecycle).
+- For request/stream differences, compatibility fields and implementation routes across wire protocols, see [API Protocols & Compatibility](open:api-01-api-compatibility); this section only covers transport, errors and retry within one call.
 :::
 
 ## 6. Source Index

@@ -7,7 +7,7 @@ tagline: OpenCode 2.x is an event-driven, locally served coding agent. Start wit
 ## How to read these docs
 
 :::card Pick a module first
-- Each of the 11 technical modules is its own view; everything switches inside this single page, without opening new documents.
+- Each of the 12 technical modules is its own view; everything switches inside this single page, without opening new documents.
 - Chapters show card summaries by default; click "Details" when you need source-level depth.
 :::
 
@@ -26,6 +26,7 @@ tagline: OpenCode 2.x is an event-driven, locally served coding agent. Start wit
 :::card Principles first
 - Security boundaries get their own module: trust boundaries, auth, secret redaction, data at rest and privacy scope.
 - For how prompts are injected, how AGENTS.md hot-reloads and how the cache is preserved, see [Prompt Injection and Cache Preservation](open:14-prompt-injection-cache).
+- For differences, compatibility switches and implementation routes across LLM APIs (Chat Completions, Responses, Messages, Gemini, Converse and more), see [API Protocols & Compatibility](open:api-01-api-compatibility).
 - This is a principles-oriented architecture guide with a little usage guidance and config recipes, not a step-by-step operations manual.
 :::
 

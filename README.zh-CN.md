@@ -10,6 +10,7 @@
 - **运行时实验台**：同一单页内的独立可视化视图（`#/lab`），用 4 个互动沙盘演示后台任务、子代理与 Shell；会话与存储、代理与技能、工具与权限模块下新增对应细化章节。
 - **提示词注入与缓存契约**：上下文机制最后一章串起 AGENTS.md 的发现监听与热更新、日期/环境等指令注入，以及保持缓存前缀稳定的 Provider 断点与缓存契约。
 - **会话搜索与全局记忆**：会话与存储补充 SQLite FTS5 会话全文搜索索引、后台构建与 `opencode.session.*` 工具；配置与扩展说明 `home_memory` 个人工作区与每日维护会话。
+- **API 协议兼容**：顶栏独立标签与模块（`#/m/api`）系统说明不同 LLM 线协议的兼容方案——OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关，附横向对照表、兼容开关与接入实现路线。
 - **阅读进度与续读**：章节可手动标记已读（滚过章节也会自动标记），模块卡片显示进度，首页可一键继续上次阅读；每章提供可折叠的本节目录。
 - 只覆盖 **2.0+ 架构**；版本差异模块另附一条历史时间线（前身、v0、v1）作为背景，架构事实仍以 2.0+ 为准。
 - 当前对照源码：`opencode v2.6.7`（提交 `adc7011828`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`、`v2.6.5`、`v2.6.6`、`v2.6.7`），更早的 tag 忽略；发展时间线单独梳理前身、v0 与 v1 阶段作为历史背景。
@@ -23,12 +24,13 @@
 | 03 | 代理与技能 | `#/m/agent` | 3 章：Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报；SubagentJob 周期、`state="running"` 回报、压缩后的 `<subagents>` 列表、续聊与取消 |
 | 04 | 工具与权限 | `#/m/tools` | 3 章：工具注册/执行管线/模型策略快照、内置工具、Code Mode（含无状态 `llm()`）；Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略；Shell 工具执行全流程（非交互环境、超时转后台、持久 Shell、输出捕获与截断） |
 | 05 | 模型与 Provider | `#/m/model` | Provider 接入包与内置插件、models.dev 目录、模型 Ref/变体、凭据/OAuth/身份、@opencode/ai 协议适配、错误分类与重试 |
-| 06 | 配置与扩展 | `#/m/extend` | 3 章：配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件（含 `home_memory` 个人工作区与每日维护会话）、MCP 生命周期与连接池、Formatter；扩展开发入门（最小可运行插件、Effect 写法、变换域与钩子回调速查、自定义工具与 Provider 包示例、HTTP/`@opencode/client`/`@opencode/sdk` 调用与调试） |
-| 07 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
-| 08 | 服务与客户端 | `#/m/server` | 6 章：依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE；CLI 与后台服务、远程机器、worktree、自动化；PTY 与持久终端（守护进程/票据/handoff）；ACP 协议服务器；TUI 架构（Solid + OpenTUI）；Desktop 架构（Rust/Rune） |
-| 09 | 版本差异 | `#/m/versions` | 8 章：tag 节点总览与按模块影响索引、`v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4`、`v2.6.4 → v2.6.5`、`v2.6.5 → v2.6.6`、`v2.6.6 → v2.6.7` 的差异与新功能（只保留与架构模块相关的部分），并附一条从前身、v0、v1 到 v2 的可视化功能里程碑时间线（第 5 章） |
-| 10 | 参考手册 | `#/m/reference` | 6 章：中英术语表、环境变量/目录/配置发现、CLI 命令与参数速查、HTTP API 路由与 `@opencode/client`/`@opencode/sdk` 示例、`AIError`/HTTP 错误分类与重试/退出行为，以及按现象梳理的故障排查手册 |
-| 11 | 安全与隐私 | `#/m/security` | 2 章：信任边界与访问控制（回环服务鉴权、配对/远程隧道、远程机器、CORS、工具权限、密钥/凭据脱敏、插件与 MCP 信任）；数据落盘、保留清理、外发数据（Provider/MCP/遥测）、导出脱敏与备份清理建议 |
+| 06 | API 协议兼容 | `#/m/api` | 1 章：OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关的请求/流式差异；Provider / Api / Protocol / Endpoint 分层与模型选路；models.dev 路由、openai-compatible / anthropic-compatible 包与 compatibility / capabilities 字段；编译管线、接入新协议步骤、横向对照与排障 |
+| 07 | 配置与扩展 | `#/m/extend` | 3 章：配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件（含 `home_memory` 个人工作区与每日维护会话）、MCP 生命周期与连接池、Formatter；扩展开发入门（最小可运行插件、Effect 写法、变换域与钩子回调速查、自定义工具与 Provider 包示例、HTTP/`@opencode/client`/`@opencode/sdk` 调用与调试） |
+| 08 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
+| 09 | 服务与客户端 | `#/m/server` | 6 章：依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE；CLI 与后台服务、远程机器、worktree、自动化；PTY 与持久终端（守护进程/票据/handoff）；ACP 协议服务器；TUI 架构（Solid + OpenTUI）；Desktop 架构（Rust/Rune） |
+| 10 | 版本差异 | `#/m/versions` | 8 章：tag 节点总览与按模块影响索引、`v2.6.0 → v2.6.1`、`v2.6.1 → v2.6.3`、`v2.6.3 → v2.6.4`、`v2.6.4 → v2.6.5`、`v2.6.5 → v2.6.6`、`v2.6.6 → v2.6.7` 的差异与新功能（只保留与架构模块相关的部分），并附一条从前身、v0、v1 到 v2 的可视化功能里程碑时间线（第 5 章） |
+| 11 | 参考手册 | `#/m/reference` | 6 章：中英术语表、环境变量/目录/配置发现、CLI 命令与参数速查、HTTP API 路由与 `@opencode/client`/`@opencode/sdk` 示例、`AIError`/HTTP 错误分类与重试/退出行为，以及按现象梳理的故障排查手册 |
+| 12 | 安全与隐私 | `#/m/security` | 2 章：信任边界与访问控制（回环服务鉴权、配对/远程隧道、远程机器、CORS、工具权限、密钥/凭据脱敏、插件与 MCP 信任）；数据落盘、保留清理、外发数据（Provider/MCP/遥测）、导出脱敏与备份清理建议 |
 
 仓库内的维护指南（`content/meta/01-maintenance.md`，英文镜像在 `content/en/meta/01-maintenance.md`）只面向维护者，**不会渲染进单页文档**（没有导航入口、首页卡片、路由或搜索索引）。
 
@@ -90,13 +92,14 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── context/          # 01-overview.md … 14-prompt-injection-cache.md
 │   ├── session/          # 4 章：事件存储、Job/回退/Blob/KV、后台任务生命周期、会话全文搜索（FTS5）
 │   ├── agent/ model/ extend/ config/   # agent 3 章（子代理）；model/extend/config 为 2/3/2 章
+│   ├── api/              # 1 章：Chat Completions、Responses、Messages、Gemini、Converse 等 API 协议兼容与差异
 │   ├── tools/            # 3 章：工具注册、Shell/权限引擎、Shell 执行
 │   ├── server/           # 6 章：HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI 架构、Desktop 架构
 │   ├── versions/         # 版本差异：01-overview … 04-v2-6-4、06-v2-6-5 … 08-v2-6-7（以 git tag 为节点）+ 05-milestones 时间线
 │   ├── reference/        # 参考手册：术语表 + 环境变量/路径 + CLI + HTTP API/SDK + 错误 + 故障排查（6 章）
 │   ├── security/         # 安全与隐私：信任边界 + 数据落盘/隐私（2 章）
 │   ├── meta/01-maintenance.md  # 仅供维护者，不渲染进文档
-│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-lab.md、00-cheatsheet.md 与 11 个文档模块及维护指南的同名章节（content/en/<module>/NN-*.md）
+│   └── en/               # 英文镜像：00-start.md、00-demo.md、00-lab.md、00-cheatsheet.md 与 12 个文档模块及维护指南的同名章节（content/en/<module>/NN-*.md）
 └── docs/
     └── index.html        # 唯一构建产物（单页应用，提交入库）
 ```

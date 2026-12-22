@@ -161,6 +161,7 @@ Resolution failures use tagged errors: `VariantUnavailableError`, `UnsupportedPa
 - Model `cost` (including context tiers and cache read/write prices) is used for billing in `session/usage.ts`; for `usage` and `cache` statistics see [Measurement and Budgets](open:08-measurement-window).
 - Switching models or credentials makes native compaction checkpoints no longer replayable, rewriting the cache prefix, see [Caching and Provider Adaptation](open:11-caching-providers).
 - Request streaming, error classification, and retry policy are covered in the next chapter [@opencode/ai Request Channel and Retry](open:model-02-ai-route-retry).
+- For differences, compatibility switches and implementation routes for adding protocols across Chat Completions, Responses, Messages, Gemini, Converse and more, see [API Protocols & Compatibility](open:api-01-api-compatibility).
 :::
 
 ## 5. Source Index

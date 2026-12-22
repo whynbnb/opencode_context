@@ -161,6 +161,7 @@ ModelResolver.Service.resolve(session/agent 选中的 Ref → prepare(selected, 
 - 模型 `cost`（含上下文档位与缓存读写价）用于 `session/usage.ts` 的计费；`usage` 与 `cache` 统计见 [度量与预算](open:08-measurement-window)。
 - 切换模型或凭据会让原生压缩 checkpoint 不再可重放，从而重写缓存前缀，见 [缓存与 Provider 适配](open:11-caching-providers)。
 - 请求的流式传输、错误分类与重试策略在下一章 [@opencode/ai 请求通道与重试](open:model-02-ai-route-retry)。
+- 各线协议（Chat Completions、Responses、Messages、Gemini、Converse 等）的差别、兼容开关与接入新协议的实现路线见 [API 协议兼容](open:api-01-api-compatibility)。
 :::
 
 ## 5. 源码索引

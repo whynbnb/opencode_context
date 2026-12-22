@@ -4,6 +4,18 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.21.0] - 2026-12-22
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（新增「API 协议兼容」独立标签/模块，详细说明不同 LLM API 的兼容方案、差别与实现路线）:
+  - **新增模块与章节（卡片优先 + 可折叠详细，中英镜像）**：
+    - `content/api/01-api-compatibility.md` / `content/en/api/01-api-compatibility.md`（slug `api-01-api-compatibility`）：12 节、29 张卡片、13 个折叠详细块，说明 Provider / Api / Protocol / Endpoint / Transport 分层与模型 API 选择；OpenAI Chat Completions（completions）与兼容宿主（`maxTokensField`、`reasoningField`、`streamUsage`、`requireAssistantAfterTool`、`prompt_cache_key`、OpenAI/DeepSeek/Groq/Moonshot/Z.AI/Alibaba/OpenRouter 方言）；Open Responses 基线与 OpenAI Responses 扩展（typed `input` items、developer system、语义化流事件、WebSocket channel、`/responses/compact`、hosted/async/namespace tools、stateless 默认）；Anthropic Messages（顶层 system、内容块、具名 SSE 事件、4 断点显式缓存、thinking 签名、beta 头、原生 `context_management`、兼容宿主与变体）；Gemini generateContent 与 Google Interactions（模型嵌入路径、`contents`/`parts`、`thoughtSignature`、`continuationToken` 续传、Interactions 状态与重连）；Bedrock Converse / Mantle 与 Azure 多协议宿主；Mistral、Cohere、OpenRouter、OpenCode 网关、Cloudflare 与 Vertex；`compatibility` / `capabilities` 字段、`openai-compatible` / `anthropic-compatible` 包与旧 AI SDK 桥；编译管线、三条接入路线、协议骨架、横向对照表、排障表与可复制 JSONC 示例。
+  - **现有章节与文档同步**：
+    - `doc.config.json`：新增 `api` 模块（置于 `model` 之后），后续模块编号与 `eyebrow` 顺延为 07–12；在 `model` / `extend` / `config` 补充指向 `api` 的 relations 与英文说明；更新站点描述；`docVersion: 4.21.0`、`updated: 2026-12-22`。
+    - `build.mjs` / `site/app.js`：顶栏新增独立「API 兼容 / API Compatibility」标签（`data-nav="api"`、`data-i18n="nav.api"`），在 `#/m/api` 时高亮该标签，其余模块保持高亮「模块」；新增对应 `I18N` 导航文案。
+    - `content/00-start.md` / `content/en/00-start.md`、`README.md` / `README.zh-CN.md`、`content/meta/01-maintenance.md` / `content/en/meta/01-maintenance.md`：同步 12 个技术模块/模块地图/目录树/API 协议兼容模块入口与维护核对清单。
+  - 公开文档更新为 12 个模块、54 章、约 453 分钟；`docs/index.html` 重新生成。
+
 ## [4.20.0] - 2026-12-22
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

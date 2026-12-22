@@ -1,8 +1,8 @@
 {
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
-  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
-  "docVersion": "4.20.0",
+  "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、API 协议兼容、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
+  "docVersion": "4.21.0",
   "updated": "2026-12-22",
   "source": {
     "name": "opencode",
@@ -195,13 +195,55 @@
         {
           "module": "config",
           "note": "providers、model 与 identities 配置决定模型目录、网关与公司身份；配方见配置手册"
+        },
+        {
+          "module": "api",
+          "note": "线协议编解码、models.dev 路由与兼容字段在 API 协议兼容模块展开；模型解析负责把 Ref 变成可调用的 LanguageModel"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "title": "API 协议兼容",
+      "eyebrow": "Module 06 · API Protocols",
+      "tagline": "Chat Completions、Responses、Messages、Gemini、Converse 等线协议的差别、兼容开关与实现路线。",
+      "description": "把 @opencode/ai 的协议层摊开看：统一 LLMRequest 如何经 Protocol 编解码成不同厂商 API；OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent 与 Google Interactions、Bedrock Converse 及 Mantle、Azure 多协议、Mistral 与 Cohere 的请求和流式差异；Provider / Api / Protocol 分层、models.dev 路由与 recommended_api、openai-compatible / anthropic-compatible 包与兼容性字段；以及接入新 Provider / 新协议与排障的实现路线。",
+      "tags": [
+        "API 兼容",
+        "Chat Completions",
+        "Responses",
+        "Messages",
+        "Gemini",
+        "Converse",
+        "协议适配"
+      ],
+      "relations": [
+        {
+          "module": "model",
+          "note": "模型解析决定用哪个 Provider 包与模型；本模块解释同一模型如何按 models.dev 路由选中具体 API 并构造线协议请求"
+        },
+        {
+          "module": "context",
+          "note": "系统提示、工具快照、缓存断点与压缩由上下文装配产生；本模块只负责把它们编码成各协议并解码流事件"
+        },
+        {
+          "module": "config",
+          "note": "providers.<id>.compatibility、settings 与 models 覆盖写在配置系统；本模块解释每个兼容字段的含义与默认值"
+        },
+        {
+          "module": "extend",
+          "note": "自定义 Provider 包与插件钩子可注入或改写协议选择；扩展开发章给出最小接入示例"
+        },
+        {
+          "module": "tools",
+          "note": "工具定义与执行结果在协议层转成 function tools、tool_result / functionResponse 等各协议形状"
         }
       ]
     },
     {
       "id": "extend",
       "title": "配置与扩展",
-      "eyebrow": "Module 06 · Config & Extensions",
+      "eyebrow": "Module 07 · Config & Extensions",
       "tagline": "分层配置与热重载、Flags、插件钩子域与 MCP 连接生命周期。",
       "description": "OpenCode 如何被配置和扩展：配置发现与覆盖顺序、JSONC 变量替换、归一化与迁移、热重载、实验性 Flags；插件来源与钩子域、内置插件；MCP local/remote、协议协商、共享连接池、状态机与工具/说明注入；并附扩展开发入门：最小可运行插件、Effect 写法、钩子回调速查、自定义工具与 Provider 包示例、客户端/SDK 调用与调试。",
       "tags": [
@@ -230,13 +272,17 @@
         {
           "module": "config",
           "note": "配置系统负责发现与合并；配置手册按主题梳理全部可配置项并给出配方"
+        },
+        {
+          "module": "api",
+          "note": "扩展开发的自定义 Provider 包可复用或扩展线协议；协议分层与兼容开关见 API 协议兼容模块"
         }
       ]
     },
     {
       "id": "config",
       "title": "配置手册",
-      "eyebrow": "Module 07 · Config Handbook",
+      "eyebrow": "Module 08 · Config Handbook",
       "tagline": "一页看全可配置项：模型、提示词与 Agent 身份、权限、压缩与扩展，附可直接套用的配方。",
       "description": "按主题梳理 OpenCode 2.x 的全部可配置内容：模型与 Provider、Agent 身份与提示词、权限与组织策略、指令/命令/技能、压缩与媒体、工具环境、MCP 与插件、运行时开关与默认值；并给出权限边界、自定义 Agent、网关与模型覆盖、压缩调优、公司身份等可直接套用的 JSONC / Markdown 配方。",
       "tags": [
@@ -271,13 +317,17 @@
         {
           "module": "server",
           "note": "update、share、enterprise、automations 等运行时行为由服务与客户端实现"
+        },
+        {
+          "module": "api",
+          "note": "providers 下的 compatibility、settings 与 models 覆盖字段的语义与默认值在 API 协议兼容模块说明"
         }
       ]
     },
     {
       "id": "server",
       "title": "服务与客户端",
-      "eyebrow": "Module 08 · Server & Clients",
+      "eyebrow": "Module 09 · Server & Clients",
       "tagline": "HTTP API、OpenAPI 生成、SSE 事件流、PTY 与持久终端、ACP 协议服务器、TUI/Desktop 架构与自动化。",
       "description": "本地服务是唯一事实来源：包依赖分层、Effect HttpApi 与 OpenAPI/客户端代码生成、鉴权/配对/服务发现、/api/event SSE 语义；PTY 与持久终端（普通 PTY、opencode-pty 守护进程、票据与 handoff）；ACP 协议服务器（stdio NDJSON、会话/工具/权限/表单/压缩映射）；CLI 与后台服务；TUI（Solid + OpenTUI）与 Rust/Rune Desktop 架构；远程机器、worktree 与自动化。",
       "tags": [
@@ -311,7 +361,7 @@
     {
       "id": "versions",
       "title": "版本差异",
-      "eyebrow": "Module 09 · Releases",
+      "eyebrow": "Module 10 · Releases",
       "tagline": "以 git tag 为节点看 v2.6.x 差异（v2.6.0 → v2.6.7），附一条从前身、v0、v1 到 v2 的功能里程碑时间线。",
       "description": "以 git tag 为节点梳理 OpenCode 2.6.x 的版本变化：从 v2.6.0 起逐个 tag 标记与架构模块相关的差异和新增功能（v2.6.1、v2.6.3、v2.6.4、v2.6.5、v2.6.6、v2.6.7），略去桌面端与性能细节，并给出按模块整理的升级影响索引与正文链接；第 5 章另附发展时间线，覆盖前身、v0、v1 与 v2 的功能里程碑。",
       "tags": [
@@ -350,7 +400,7 @@
     {
       "id": "reference",
       "title": "参考手册",
-      "eyebrow": "Module 10 · Reference",
+      "eyebrow": "Module 11 · Reference",
       "tagline": "术语表、环境变量与路径、CLI 速查、HTTP API 与 SDK、错误分类与退出行为。",
       "description": "交叉检索型参考：全站术语中英对照与概念索引、XDG 目录与环境变量、配置发现来源、CLI 子命令与参数、HTTP API 路由与 @opencode/client / @opencode/sdk 调用示例、AIError 与 HTTP 错误分类及重试/退出行为，以及按现象梳理的故障排查手册。",
       "tags": [
@@ -391,7 +441,7 @@
     {
       "id": "security",
       "title": "安全与隐私",
-      "eyebrow": "Module 11 · Security & Privacy",
+      "eyebrow": "Module 12 · Security & Privacy",
       "tagline": "信任边界、访问控制、密钥脱敏、数据落盘保留与网络出口的一张总图。",
       "description": "跨模块的安全与隐私综述：本地服务鉴权与密码/会话/票据、配对与远程访问、CORS、远程机器链路、工具权限与组织策略、凭据与环境密钥脱敏、插件/MCP 信任边界；以及数据落盘位置、保留清理、发给 Provider/MCP/遥测的数据、导出脱敏与备份清理建议。",
       "tags": [
@@ -452,7 +502,7 @@
   "en": {
     "title": "OpenCode 2.x Architecture Overview · Interactive Docs",
     "shortTitle": "OpenCode 2.x",
-    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, config and extensions, configuration handbook, server and clients, release diffs, reference handbook, security and privacy — each its own view, all linked, with every switch happening inside the same page; plus standalone context demo and runtime lab views (background jobs, subagents and shell).",
+    "description": "A single-page, module-based interactive architecture guide to OpenCode 2.0+: context management, sessions and storage, agents and skills, tools and permissions, models and providers, API protocols and compatibility, config and extensions, configuration handbook, server and clients, release diffs, reference handbook, security and privacy — each its own view, all linked, with every switch happening inside the same page; plus standalone context demo and runtime lab views (background jobs, subagents and shell).",
     "modules": {
       "context": {
         "title": "Context Management",
@@ -553,12 +603,35 @@
           "extend": "providers config and built-in provider plugins together make up the model catalog",
           "agent": "agent.model and request overrides are merged into the request at resolution time",
           "server": "Model and Provider lists are exposed through the HTTP API; credentials live in the credential table",
-          "config": "providers, model and identities config decide the model catalog, gateways and company identities; see the Configuration Handbook for recipes"
+          "config": "providers, model and identities config decide the model catalog, gateways and company identities; see the Configuration Handbook for recipes",
+          "api": "Wire protocol codecs, models.dev routing and compatibility fields are expanded in API Protocols & Compatibility; model resolution turns a Ref into a callable LanguageModel"
+        }
+      },
+      "api": {
+        "title": "API Protocols & Compatibility",
+        "eyebrow": "Module 06 · API Protocols",
+        "tagline": "Wire-level differences, compatibility switches and implementation routes across Chat Completions, Responses, Messages, Gemini, Converse and more.",
+        "description": "A close look at the @opencode/ai protocol layer: how a unified LLMRequest is encoded into each vendor API by a Protocol; request and streaming differences across OpenAI Chat Completions (completions) and compatible hosts, Open Responses / OpenAI Responses, Anthropic Messages, Gemini generateContent and Google Interactions, Bedrock Converse and Mantle, Azure multi-protocol hosts, Mistral and Cohere; Provider / Api / Protocol layering, models.dev routing and recommended_api, the openai-compatible / anthropic-compatible packages and compatibility fields; plus implementation routes for adding a Provider or protocol and troubleshooting incompatibilities.",
+        "tags": [
+          "API compatibility",
+          "Chat Completions",
+          "Responses",
+          "Messages",
+          "Gemini",
+          "Converse",
+          "Protocol adaptation"
+        ],
+        "relations": {
+          "model": "Model resolution selects the Provider package and model; this module explains how a model picks a concrete API through models.dev routing and builds the wire request",
+          "context": "System prompts, tool snapshots, cache breakpoints and compaction are produced by context assembly; this module only encodes them per protocol and decodes stream events",
+          "config": "providers.<id>.compatibility, settings and model overrides live in the config system; this module explains each compatibility field and its defaults",
+          "extend": "Custom Provider packages and plugin hooks can inject or rewrite protocol selection; the extension guide gives a minimal integration example",
+          "tools": "Tool definitions and execution results are lowered into function tools, tool_result / functionResponse and other protocol shapes"
         }
       },
       "extend": {
         "title": "Config & Extensions",
-        "eyebrow": "Module 06 · Config & Extensions",
+        "eyebrow": "Module 07 · Config & Extensions",
         "tagline": "Layered config and hot reload, flags, plugin hook domains and the MCP connection lifecycle.",
         "description": "How OpenCode is configured and extended: config discovery and override order, JSONC variable substitution, normalization and migration, hot reload, experimental flags; plugin sources and hook domains, built-in plugins; MCP local/remote, protocol negotiation, shared connection pool, state machine and tool/instruction injection; plus an extension development guide with a minimal runnable plugin, Effect equivalent, hook callback reference, custom tool and Provider examples, client/SDK calls and debugging.",
         "tags": [
@@ -572,12 +645,13 @@
           "tools": "MCP tools register into the tool table; policies constrain tools, MCP, skills and plugins",
           "agent": "Markdown agent / command / skill files are discovered from config directories and hot-loaded",
           "server": "Config and plugin hot updates reach clients through the HTTP API and event stream",
-          "config": "The config system discovers and merges; the Configuration Handbook organizes every configurable item by topic and gives recipes"
+          "config": "The config system discovers and merges; the Configuration Handbook organizes every configurable item by topic and gives recipes",
+          "api": "Custom Provider packages in the extension guide can reuse or extend wire protocols; see API Protocols & Compatibility for protocol layering and compatibility switches"
         }
       },
       "config": {
         "title": "Configuration Handbook",
-        "eyebrow": "Module 07 · Config Handbook",
+        "eyebrow": "Module 08 · Config Handbook",
         "tagline": "Every configurable option on one page: models, prompts and agent identity, permissions, compaction and extensions, with ready-to-use recipes.",
         "description": "Every configurable item of OpenCode 2.x organized by topic: models and providers, agent identity and prompts, permissions and organization policies, instructions/commands/skills, compaction and media, tool environment, MCP and plugins, runtime switches and defaults; plus copy-paste JSONC / Markdown recipes for permission boundaries, custom agents, gateways and model overrides, compaction tuning and company identities.",
         "tags": [
@@ -594,12 +668,13 @@
           "model": "Provider packages, the model catalog, credentials and variant resolution live in the Models & Providers module",
           "extend": "Config discovery, layering, variable substitution, hot reload and Flags live in the Config & Extensions module",
           "context": "How compaction, tool_output, media and warming affect context budgeting and compaction lives in the Context Management module",
-          "server": "Runtime behaviors such as update, share, enterprise and automations are implemented by the Server & Clients module"
+          "server": "Runtime behaviors such as update, share, enterprise and automations are implemented by the Server & Clients module",
+          "api": "Semantics and defaults of compatibility, settings and model override fields under providers are explained in API Protocols & Compatibility"
         }
       },
       "server": {
         "title": "Server & Clients",
-        "eyebrow": "Module 08 · Server & Clients",
+        "eyebrow": "Module 09 · Server & Clients",
         "tagline": "HTTP API, OpenAPI generation, SSE event stream, PTY and persistent terminals, ACP protocol server, TUI/Desktop architecture and automation.",
         "description": "The local server is the single source of truth: package dependency layering, Effect HttpApi and OpenAPI/client code generation, auth/pairing/service discovery, /api/event SSE semantics; PTY and persistent terminals (ordinary PTY, the opencode-pty daemon, tickets and handoff); the ACP protocol server (stdio NDJSON, session/tool/permission/form/compaction mapping); CLI and background service; TUI (Solid + OpenTUI) and Rust/Rune Desktop architecture; remote machines, worktrees and automation.",
         "tags": [
@@ -620,7 +695,7 @@
       },
       "versions": {
         "title": "Release Diffs",
-        "eyebrow": "Module 09 · Releases",
+        "eyebrow": "Module 10 · Releases",
         "tagline": "Git-tag release diffs for v2.6.x (v2.6.0 → v2.6.7), plus a feature-milestone timeline from the predecessor and v0/v1 through v2.",
         "description": "OpenCode 2.6.x changes organized by git tag: starting from v2.6.0, each tag marks the differences and new features relevant to the architecture modules (v2.6.1, v2.6.3, v2.6.4, v2.6.5, v2.6.6, v2.6.7), leaving out desktop and performance details, with a per-module upgrade impact index linking into the chapters; chapter 5 adds a milestone timeline covering the predecessor, v0, v1 and v2.",
         "tags": [
@@ -640,7 +715,7 @@
       },
       "reference": {
         "title": "Reference Handbook",
-        "eyebrow": "Module 10 · Reference",
+        "eyebrow": "Module 11 · Reference",
         "tagline": "Glossary, environment variables and paths, CLI reference, HTTP API and SDK, error classification and exit behaviour.",
         "description": "Cross-cutting reference: Chinese–English glossary and concept index, XDG directories and environment variables, config discovery sources, CLI subcommands and flags, HTTP API routes with @opencode/client / @opencode/sdk examples, AIError and HTTP error classification with retry/exit behaviour, and a symptom-driven troubleshooting handbook.",
         "tags": [
@@ -662,7 +737,7 @@
       },
       "security": {
         "title": "Security & Privacy",
-        "eyebrow": "Module 11 · Security & Privacy",
+        "eyebrow": "Module 12 · Security & Privacy",
         "tagline": "One map of trust boundaries, access control, secret redaction, data at rest/retention and network egress.",
         "description": "Cross-module security and privacy overview: local service auth with passwords/sessions/tickets, pairing and remote access, CORS, remote-machine links, tool permissions and organization policies, credential and environment-secret redaction, plugin/MCP trust boundaries; plus where data lands, retention and cleanup, what is sent to Providers/MCP/telemetry, export redaction and backup/cleanup guidance.",
         "tags": [

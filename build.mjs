@@ -2522,6 +2522,7 @@ function buildPages() {
   const sharedTopnav = [
     `<a href="${routeHub()}" data-nav="hub" data-i18n="nav.hub">首页</a>`,
     `<a href="${routeHub("modules")}" data-nav="modules" data-i18n="nav.modules">模块</a>`,
+    `<a href="${routeModule("api")}" data-nav="api" data-i18n="nav.api">API 兼容</a>`,
     `<a href="${routeCheatsheet()}" data-nav="cheatsheet" data-i18n="nav.cheatsheet">速查卡</a>`,
     demoModules.length ? `<a href="${routeDemo()}" data-nav="demo" data-i18n="nav.demo">上下文演示</a>` : "",
     `<a href="${routeLab()}" data-nav="lab" data-i18n="nav.lab">运行时演示</a>`,

@@ -157,6 +157,7 @@ packages/ai/src/
 - 模型与凭据的解析、provider 包加载在 [Provider 与模型解析](open:model-01-providers-models-auth)。
 - 各 provider 对窗口上限的改写与缓存亲和（Claude / OpenAI caps、`PromptCacheKeyPlugin`、`OptimizePlugin`）在 [缓存与 Provider 适配](open:11-caching-providers)。
 - 本层的重试只管"一次 `llm.stream` 内的传输失败"；Step 级的 overflow 压缩、媒体降级、签名错误恢复与输出续写在 [执行生命周期](open:04-step-lifecycle)。
+- 各线协议的请求/流式差异、兼容字段与接入实现路线见 [API 协议兼容](open:api-01-api-compatibility)；本节只覆盖一次调用内的传输、错误与重试。
 :::
 
 ## 6. 源码索引
