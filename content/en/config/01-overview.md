@@ -49,9 +49,7 @@ OpenCode's configurable surface splits into three groups: **models and calls** (
 | Environment variable | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_FLAGS`, `OPENCODE_DISABLE_FREE_MODELS`, etc. | Config file location, inline config, Flags, model catalog and free-model switches |
 | Runtime switches and APIs | `OPENCODE_FLAGS`, `Config.Patch` (`shell`, `agents.<id>.model`, `experimental.mcp_apps` / `env_secrets`), permission replies, `/connect` | Host-level preferences and temporary overrides that are not written to project files |
 
-- JSONC documents allow comments and trailing commas and support `{env:VAR}` / `{file:path}` variable substitution (see the variable substitution section of [Configuration System](open:extend-01-config)); the same set of files layers as "managed policy → integrations → global → explicit file → project → project overlay → `OPENCODE_CONFIG_CONTENT` → managed settings", with later settings overriding earlier ones.
-- Markdown files and config directories are scanned and hot-reloaded by their own `config/plugin/*` observers: `agent.ts`, `command.ts`, `skill.ts`, `source.ts` (plugins), `instruction.ts`, and so on; file changes take effect without a restart.
-- Directory scanning follows compatibility conventions: `.opencode`, `.agents`, `.claude` (`options.claude: false` only disables `.claude`); agent directories are `agent/` and `agents/`, while legacy `mode/` and `modes/` scan only direct child files.
+Variable substitution, layering order, hot-reload watchers, and directory scanning conventions live in [Configuration System](open:extend-01-config); this page only lists entry points.
 :::
 
 ## 2. Overview of Configurable Content (Eight Categories)

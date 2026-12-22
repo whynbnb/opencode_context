@@ -37,9 +37,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail 规模与标签列表
-- `HttpApi.make("server")` 组合 **33 个 `HttpApiGroup`**；`openapi.json` 共 **175 条路径、217 个操作**，其中 **79 条路径在 `/api/experimental` 下**（该前缀下共 101 个操作），其余路径都从 `/api/...` 开始（配对连接另含 `/auth/connect/{code}`）。
-- 操作 id 采用 `组.动作` 形式，例如 `session.prompt`、`permission.request.list`、`model.list`、`config.get`、`event.subscribe`；实验性路由挂在 `experimental.*` 命名空间下，旧路径保留 `deprecatedClientPaths` 别名直到下一个小版本。
-- OpenAPI 的 33 个标签（与源码 `HttpApiGroup` 一一对应）：`session`、`permission`、`integration`、`persistentPty`、`mcp`、`generate`、`pty`、`filesystem`、`vcs`、`credential`、`shell`、`plugin`、`worktree`、`server`、`debug`、`config`、`location`、`agent`、`model`、`voice`、`provider`、`project`、`websearch`、`form`、`command`、`skill`、`rpc`、`event`、`reference`、`migration`、`usage`、`flag`、`experimental`（部分逻辑分组如消息接口归在 `session` 标签下）。
+操作 id 示例：`session.prompt`、`permission.request.list`、`model.list`、`config.get`、`event.subscribe`。33 个标签（与源码 `HttpApiGroup` 一一对应）：`session`、`permission`、`integration`、`persistentPty`、`mcp`、`generate`、`pty`、`filesystem`、`vcs`、`credential`、`shell`、`plugin`、`worktree`、`server`、`debug`、`config`、`location`、`agent`、`model`、`voice`、`provider`、`project`、`websearch`、`form`、`command`、`skill`、`rpc`、`event`、`reference`、`migration`、`usage`、`flag`、`experimental`（部分逻辑分组如消息接口归在 `session` 标签下）。
 :::
 
 ## 2. 常用路由域速查
@@ -106,9 +104,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail 服务发现、鉴权与 CLI 示例
-- **服务发现**：本地服务把 `{ id, version, url, pid, password? }` 写入 state 目录的 `service.json`（默认 `~/.local/state/opencode/service.json`），客户端据此找到地址；也可用 `--server <url>` 指向远程或手动启动的服务。
-- **密码与 Basic 认证**：服务设置密码后要求 HTTP Basic（用户名固定 `opencode`，密码来自 `service.json`、`OPENCODE_PASSWORD` / `OPENCODE_SERVER_PASSWORD` 或 `opencode service set password`）；媒体文件 URL 用独立的短期票据（1 小时）鉴权。配对会话 Cookie 由密码派生签名，密码轮换即失效。
-- **CLI 调试入口**：
+细节见 [HTTP API、事件流与 SDK](open:server-01-http-api-events-sdk)；CLI 调用示例：
 
 ```bash
 # 按 OpenAPI 操作 id 调用（建议先 opencode serve 或让后台服务运行）
@@ -118,7 +114,6 @@ opencode api session.create --data '{"location":{"directory":"/workspace"}}'
 opencode api GET /api/model --header 'Accept: application/json'
 ```
 
-- **Code Mode 进程内调用**：开启 `opencode_api` flag（本地或 dev 构建可用）时，Code Mode 脚本可用 `fetch("opencode:///api/...")` 调用同一套 API，自动带鉴权并按 `opencode api` 等价校验路径。
 :::
 
 ## 4. SDK 与内嵌宿主
@@ -142,7 +137,7 @@ opencode api GET /api/model --header 'Accept: application/json'
 :::
 
 :::detail SDK 示例与选项说明
-**`@opencode/client`（Promise + fetch）**：零 Effect 依赖的生成客户端，覆盖全部 HTTP 分组；`@opencode/client/effect` 是 Effect 版客户端。常用入口：
+**`@opencode/client`** 常用入口：
 
 ```ts
 import { OpenCode } from "@opencode/client"
@@ -156,7 +151,7 @@ const models = await client.model.list()
 // 事件流：client.event.subscribe(...)（AsyncIterable）
 ```
 
-**`@opencode/sdk`（进程内宿主）**：在内存中执行 Server 组装的完整 HTTP 路由，不监听端口、不增加网络跳数；Promise API 与 `@opencode/client` 使用相同的值、错误、请求选项和 `AsyncIterable` 流。`@opencode/sdk/effect` 提供 Effect 原生 API，`@opencode/sdk/workerd` 用于 Durable Object 入口。
+**`@opencode/sdk`** 进程内示例（`@opencode/sdk/effect` 为 Effect 原生 API，`@opencode/sdk/workerd` 用于 Durable Object 入口）：
 
 ```ts
 import { OpenCode } from "@opencode/sdk"
@@ -191,9 +186,7 @@ await opencode.sessions.prompt({ sessionID: session.id, text: "Review the change
 :::
 
 :::detail 生成链路与一致性说明
-- **唯一事实来源**：Server 的具体 `HttpApi` 通过 `packages/protocol/src/api.ts` 定义，OpenAPI 文档与代码生成都基于它；`httpapi-codegen` 生成 `@opencode/client` 的 Promise/Effect 客户端、`cli-rs` 的 Rust 类型与客户端、`@opencode/plugin` 的 operations 与类型声明。
-- **生成等价性检查**：`client` 包的 `check:generated` 会重新生成并 `git diff --exit-code`，防止提交产物漂移；Effect 运行时导入由 Protocol 投影出的 client-local 定义，并有等价性测试防止传输层漂移。
-- **OpenAPI 计数是本仓库的回归信号**：`packages/protocol/openapi.json` 的路径/操作计数（175 / 217）在版本差异模块中按 tag 跟踪，见 [版本差异](open:versions-01-overview)。
+定义在 `packages/protocol/src/api.ts`；`httpapi-codegen` 的生成目标包括 `@opencode/client` 的 Promise/Effect 客户端、`cli-rs` 的 Rust 类型与客户端、`@opencode/plugin` 的 operations 与类型声明。一致性由 `check:generated` 与 Effect 等价性测试保证；OpenAPI 路径/操作计数（175 / 217）在版本差异模块按 tag 跟踪，见 [版本差异](open:versions-01-overview)。
 :::
 
 ## 6. 源码索引

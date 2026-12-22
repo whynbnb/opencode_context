@@ -1,6 +1,6 @@
 ---
 level: advanced
-minutes: 14
+minutes: 11
 summary: Copy-paste configuration recipes: permission boundaries, custom agents and prompts, models and gateways, compaction tuning, MCP, plugins, company identities and Flags.
 tags: [examples, recipes, permissions, Provider, Agent, JSONC]
 questions:
@@ -20,11 +20,7 @@ source: OpenCode v2.6.7 (adc7011828)
 - Check Configuration Landscape first for field values and defaults.
 :::
 
-:::detail Scope and source
-> Corresponding source: same as [Configuration Landscape](open:config-01-overview) (`packages/schema/src/config.ts` and `config/*.ts`, `core/config/plugin/*.ts`). Every JSON snippet goes into `opencode.jsonc` (project `.opencode/opencode.jsonc` or global `~/.config/opencode/opencode.jsonc`); Markdown-style config names its own path. For values and defaults of each field see [Configuration Landscape](open:config-01-overview) first; for how config is discovered, merged, and hot-reloaded see [Configuration System](open:extend-01-config).
-
-Each recipe below can be used on its own; when the same key appears in the same file, the parts merge into one object, and comments point out what matters in the syntax. JSONC allows comments and trailing commas.
-:::
+> Corresponding source: same as [Configuration Landscape](open:config-01-overview) (`packages/schema/src/config.ts` and `config/*.ts`, `core/config/plugin/*.ts`); check that page for field values and defaults, and [Configuration System](open:extend-01-config) for discovery, merge, and hot-reload rules.
 
 ## 1. Minimal Start: Default Model, Default Agent, and Basic Info
 
@@ -52,9 +48,8 @@ Each recipe below can be used on its own; when the same key appears in the same 
 }
 ```
 
-- `model` can also be an explicit object `{ "providerID": "anthropic", "model": "claude-sonnet-4-5", "variant": "high" }`; without `model`, resolution falls back along "last session model → first available chat model".
-- `default_agent` must be a selectable agent (`mode !== "subagent"` and not hidden); when invalid or unset it falls back to built-in `build`.
-- Do not put credentials here: sign in with `/connect` to store them in the credential table, or supply them through environment variables (see [Providers and Models](open:model-01-providers-models-auth)).
+- `model` may also be an explicit object `{ "providerID": "anthropic", "model": "claude-sonnet-4-5", "variant": "high" }`; without `model`, resolution falls back along "last session model → first available chat model".
+- Supply credentials with `/connect` or environment variables (see [Providers and Models](open:model-01-providers-models-auth)).
 :::
 
 ## 2. Permissions: How a Rule Is Ordered and Evaluated
@@ -81,7 +76,7 @@ Each recipe below can be used on its own; when the same key appears in the same 
 :::detail Global permissions and organization policies examples
 ### 2.1 Global Permissions (`permissions`)
 
-`permissions` is an **ordered rule array**, and evaluation is **last-match-wins**; top-level rules are appended after every agent's rules. So write broad rules first and exceptions after:
+Write broad rules first and exceptions after (see the cards above for evaluation rules and [Shell and Permission Engine](open:tools-02-shell-permissions) for the implementation):
 
 ```jsonc
 {
@@ -105,15 +100,9 @@ Each recipe below can be used on its own; when the same key appears in the same 
 }
 ```
 
-Key points:
-
-- The `write` and `patch` tools are checked as `action: "edit"` (`read` / `edit` / `external_directory` are path actions: `~` / `$HOME` in `resource` expand to the home directory, and matching is case-insensitive by default); for `shell`, `resource` is **raw shell text** rather than a file path, so a prefix pattern such as `rm -rf*` matches the whole subcommand directly.
-- Read-only status queries are allowed with `git status*`, `git diff*`; opaque commands that cannot be parsed (command substitution, heredocs, etc.) will not match a parsed subcommand, and when any `shell` deny rule exists they are rejected outright — see [Shell and Permission Engine](open:tools-02-shell-permissions).
-- A saved "Allow always" only turns `ask` into `allow` and never overturns `deny`; with no matching rule the default is `ask`.
-
 ### 2.2 Organization Policies (`policies`)
 
-`policies` only has `allow` / `deny` and targets controlled resources (providers, tools, MCP, skills, plugins, web search, integrations). Policies from managed sources override project files:
+Example:
 
 ```jsonc
 {
@@ -130,7 +119,6 @@ Key points:
 }
 ```
 
-- For `tool.use`, `resource` has the form `<tool>:<input>` (such as `shell:git *`); `experimental.tool.auto: deny` forces a fresh prompt every time (no "Always"), and `experimental.permission.save: deny` turns off "Allow always".
 - `experimental.server.pair: deny` turns off remote access/pairing; `integration.connect` / `integration.use` control integrations and accounts; `mcp.use` / `skill.use` / `plugin.use` / `websearch.use` act by name or ID. For the full action table see [Organization Policies](open:tools-02-shell-permissions).
 :::
 
@@ -170,30 +158,17 @@ model: anthropic/claude-sonnet-4-5#high
 color: "#3b82f6"
 steps: 20
 permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  - action: read
-    resource: "*"
-    effect: allow
-  - action: grep
-    resource: "*"
-    effect: allow
-  - action: glob
-    resource: "*"
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: ask
+  - { action: "*", resource: "*", effect: deny }
+  - { action: read, resource: "*", effect: allow }
+  - { action: grep, resource: "*", effect: allow }
+  - { action: glob, resource: "*", effect: allow }
+  - { action: read, resource: "*.env", effect: ask }
 ---
 You are a code reviewer. Inspect the requested changes and report risks by
 severity with file paths and line numbers. Do not modify any file.
 ```
 
-- The body becomes `system` and **replaces** the default system prompt entirely (not appended); the `# Your Model` identity block is still inserted.
-- `permissions` are appended in order: `* deny` first, then individual allows produce read-only capability; unlisted tools stay denied.
-- `mode: subagent` makes it appear in the `subagent` tool's available-subagent list and keeps it from being selected as a primary session agent; options are `primary` / `subagent` / `all`, and `hidden: true` hides it from the list.
-- Other writable fields: `variant` (legacy form, joined into `model` as `#variant`), `disabled`, `hidden`, `request` (`headers` / `body`).
+- `mode` accepts `primary` / `subagent` / `all`; other writable fields: `variant` (legacy form, joined into `model` as `#variant`), `disabled`, `hidden`, `request` (`headers` / `body`).
 
 ### 3.2 Override a Built-in Agent with `agents`
 
@@ -215,13 +190,11 @@ severity with file paths and line numbers. Do not modify any file.
       "description": "Doc agent that only edits docs/",
       "mode": "subagent",
       "model": "openai/gpt-5.2",
-      "color": "#10b981",
       "system": "You maintain the docs/ folder only. Never edit files outside docs/.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "read", "resource": "*", "effect": "allow" },
-        { "action": "edit", "resource": "docs/**", "effect": "allow" },
-        { "action": "write", "resource": "docs/**", "effect": "allow" }
+        { "action": "edit", "resource": "docs/**", "effect": "allow" }
       ]
     }
   }
@@ -247,8 +220,7 @@ Top-level `instructions` only **appends** ambient instruction sources and leaves
 }
 ```
 
-- Relative paths match upward from the session directory to the project root, `~/` expands from the home directory, and URLs are fetched when config loads (5-second timeout; a failure keeps the last copy or skips the URL).
-- Instructions are an incremental context source: adding, removing, or editing a file emits an instruction update notice to the model instead of rewriting the whole prefix; see [Instruction System](open:05-instructions) and [System Prompt](open:06-system-prompt).
+- Auto-discovered `AGENTS.md` / `CLAUDE.md` and so on come before it; `instructions` is an incremental context source, see [Instruction System](open:05-instructions) and [System Prompt](open:06-system-prompt).
 :::
 
 ## 4. Instructions, Commands, Skills, and References
@@ -288,8 +260,7 @@ Top-level `instructions` only **appends** ambient instruction sources and leaves
 }
 ```
 
-- A string value starting with `.`, `/`, or `~` is treated as a local directory (a relative path resolves against the config file's directory); anything else is treated as a Git repository. Objects may use `{ path }` or `{ repository, branch }`, and both may add `description` and `hidden`.
-- Names cannot contain `/`, whitespace, commas, or backticks.
+- A relative path resolves against the config file's directory.
 
 ### 4.2 Slash Command Files
 
@@ -305,9 +276,7 @@ Issue #$1: reproduce it first, then fix it and add tests. Current workspace stat
 !`git status --short`
 ```
 
-- `$1` … `$9` split arguments by whitespace, the last positional placeholder absorbs all remaining arguments, `$ARGUMENTS` is the whole raw input, and `` !`cmd` `` executes a command in the project directory and substitutes its output in place (concurrency 2).
-- When the template has neither `$N` nor `$ARGUMENTS` but the user supplied arguments, the input is appended at the end of the template.
-- With `subagent: true` or an `agent` whose `mode` is `subagent`, the command creates a child session of the current session instead of switching the current session; otherwise it switches the current session's agent / model as needed and sends. See [Commands](open:agent-02-commands-skills-subagent).
+- The last positional placeholder absorbs all remaining arguments; when the template has neither `$N` nor `$ARGUMENTS` but the user supplied arguments, they are appended at the end. For child-session behavior see [Commands](open:agent-02-commands-skills-subagent).
 
 ### 4.3 Skill Sources
 
@@ -317,8 +286,7 @@ Issue #$1: reproduce it first, then fix it and add tests. Current workspace stat
 }
 ```
 
-- Local paths are scanned directly; a URL fetches `index.json` under that address and downloads skill files into a cache directory.
-- Each skill is a directory with `SKILL.md` (front matter has `name`, `description`, and optional `autoinvoke` / `disable-model-invocation`); the skill catalog automatically enters system instructions and the body loads on demand when the model calls the `skill` tool. See [Skills](open:agent-02-commands-skills-subagent).
+- Front matter optionally supports `autoinvoke` / `disable-model-invocation`; see [Skills](open:agent-02-commands-skills-subagent).
 :::
 
 ## 5. Connecting an LLM: Gateways, Model Overrides, and Variants
@@ -366,29 +334,13 @@ Declare a custom provider under `providers.<id>`; an OpenAI-compatible gateway u
       "settings": {
         "baseURL": "https://llm.corp.example/v1",
         "apiKey": "{env:CORP_GATEWAY_API_KEY}",
-        "timeout": 120000,
-        "headerTimeout": 30000,
-        "encoding": "gzip",
-        "compaction": { "type": "summary" },
-        "cache": { "ttl": "5m", "warming": { "interval": "4 minutes", "duration": "30 minutes" } }
+        "timeout": 120000
       },
-      "headers": { "X-Team": "platform" },
-      "body": { "store": false },
       "models": {
         "corp-coder": {
           "name": "Corp Coder",
-          "capabilities": {
-            "tools": true,
-            "input": ["text", "image"],
-            "output": ["text"],
-            "temperature": true
-          },
-          "limit": { "context": 200000, "output": 32000 },
-          "cost": {
-            "input": 1.5,
-            "output": 6,
-            "cache": { "read": 0.3, "write": 1.8 }
-          }
+          "capabilities": { "tools": true, "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 200000, "output": 32000 }
         }
       }
     }
@@ -424,8 +376,7 @@ Declare a custom provider under `providers.<id>`; an OpenAI-compatible gateway u
 }
 ```
 
-- `modelID` points an alias model (`claude-team`) at the original model in the catalog, while `limit`, `name`, and `capabilities` can be overridden separately; models with `disabled: true` never appear in the available list.
-- Model-level `limit.context` / `limit.output` feed directly into context budgeting and output-limit calculation (see [Measurement and Budget](open:08-measurement-window)); `capabilities.reasoning` rewrites the reasoning capability description and affects auto-generated variants.
+- `capabilities.reasoning` rewrites the reasoning capability description and affects auto-generated variants; model-level limits feed budget calculation (see [Measurement and Budget](open:08-measurement-window)).
 
 ### 5.3 Reasoning Variants and Model-Level Settings
 
@@ -438,19 +389,9 @@ A model can declare its own variants (`variants`) and request settings; a varian
       "models": {
         "corp-coder": {
           "capabilities": {
-            "tools": true,
-            "reasoning": {
-              "supported": true,
-              "toggle": true,
-              "effort": ["low", "medium", "high"],
-              "budget": { "min": 1024, "max": 32000 }
-            }
+            "reasoning": { "supported": true, "toggle": true, "effort": ["low", "medium", "high"] }
           },
-          "settings": {
-            "compaction": { "type": "native" },
-            "cache": { "ttl": "1h" },
-            "timeout": 300000
-          },
+          "settings": { "compaction": { "type": "native" }, "cache": { "ttl": "1h" } },
           "variants": [
             { "id": "fast", "settings": { "textVerbosity": "low" } },
             { "id": "deep", "body": { "reasoning": { "effort": "high" } } }
@@ -549,11 +490,8 @@ A model can declare its own variants (`variants`) and request settings; a varian
 }
 ```
 
-- `buffer: "20%"` reserves 20% below the window, meaning auto-compaction triggers at 80% full; a token count is also accepted. When unset it reserves `max(15%, 16k)` (only 15% for windows below 32k), and a buffer that leaves no room is ignored.
 - `keep.tokens` is the recent-history budget kept after compaction (not a hard cut point); `background: true` pre-writes the summary in the background as auto-compaction approaches so a cold resume can swap it in.
-- `tool_output` keeps head and tail halves of tool output beyond the line or byte threshold and writes the full content to disk for 7 days; with `media.image.auto_resize` off, oversized images are refused outright.
-- `idle_compaction` is an opt-in-only flag: it pre-writes a summary for idle sessions with 200k+ input tokens before the prompt cache expires, and must be enabled explicitly.
-- `warming` can also be overridden in a provider's or model's `settings.cache.warming` (a boolean or `{ interval, duration }`).
+- `buffer` also accepts a token count; `warming` can also be overridden in a provider's or model's `settings.cache.warming` (a boolean or `{ interval, duration }`).
 :::
 
 ## 7. MCP and Plugins
@@ -606,9 +544,7 @@ A model can declare its own variants (`variants`) and request settings; a varian
 }
 ```
 
-- None of the three MCP `timeout` fields has a built-in default; when unset, runtime defaults are `startup` 30 seconds, `catalog` 30 seconds, `execution` 12 hours (10 minutes for calls attached to an existing session). Remote servers default `pool` to `true` and local to `false`; `codemode` defaults to `true`.
-- `oauth: false` turns off OAuth for a remote server; `identity` can use a company identity instead; `disabled: true` disables a single server. For tool, prompt, skill, and instruction injection and the connection lifecycle see [MCP](open:extend-02-plugins-mcp).
-- Plugin sources: npm packages, `file://` or relative paths, auto-discovery under `plugin/`; `{ package, options }` passes `ctx.options` to the plugin; a string starting with `-` removes an auto-discovered plugin of the same name. `opencode.provider.opencode` and `opencode.config.policy` are guarded and cannot be removed.
+None of the three MCP `timeout` fields has a built-in default (the 30 s / 30 s / 12 h and 10 min values on the cards are runtime defaults); for plugin sources and name resolution see [Plugins and MCP](open:extend-02-plugins-mcp).
 :::
 
 ## 8. Tool Environment and Client Behavior
@@ -649,10 +585,8 @@ A model can declare its own variants (`variants`) and request settings; a varian
 }
 ```
 
-- With no `formatter` config, no formatter is enabled; `true` enables every built-in formatter whose tool is installed; the object form overrides by name (`$FILE` in `command` is replaced by the written file's path, `disabled: true` disables a built-in formatter). A boolean value in a lower-priority document resets every earlier setting for the same key.
-- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; in v2.6.7 core the LSP runtime still exists as a TODO, and the config aligns with future and client-side capabilities.
-- `worktree.directory` resolves relative to the project's primary checkout and supports `~/`; `watcher.ignore` is appended to the Location watcher's ignore list.
-- `enterprise.url` configures the enterprise sharing service; `share` (`manual` / `auto` / `disabled`) remains in the schema, but v2.6.x core no longer consumes it (the `session.share` keybind is marked "session sharing was removed").
+- A boolean value in a lower-priority document resets every earlier setting for the same key; `formatter`'s `disabled: true` turns off a built-in formatter.
+- `lsp` has `command` / `extensions` / `env` / `initialization` similar to formatter; the `share` keybind is marked "session sharing was removed".
 :::
 
 ## 9. Experimental Switches and Flags
@@ -691,10 +625,8 @@ A model can declare its own variants (`variants`) and request settings; a varian
 }
 ```
 
-- Common flags: `full_codemode` (full Code Mode), `compaction_jobs` (compaction checkpoints include the subagent and background-job list), `codemode_repl`, `codemode_shell_timeout`, `codemode_agents`, `subagent_join`, `project_overlay`, `home_memory`, `sqlite_fts`, `machines`, `mcp_apps`, `portkey`, `bifrost`, `rich_media`.
-- **opt-in-only** (off by default on every build; must be named): `todo`, `codemode_wait`, `env_secrets`, `model_speeds`, `idle_compaction`. **localOnly** (never available in release builds): `opencode_api`.
-- Environment variables take precedence over config: `OPENCODE_FLAGS=all` (everything except opt-in-only), `OPENCODE_FLAGS=full_codemode,todo,-rich_media` (comma-separated, `-` prefix turns one off); `experimental.all_flags: true` is equivalent to `all`, but an explicit per-flag setting takes precedence over `all_flags`.
-- Toggling a flag reloads dependent modules (for example `full_codemode` triggers `agent.reload()`) without a restart; setting `experimental.video_generate` / `image_generate` to `false` disables the matching generation tool, and the object form sets the default model and duration.
+- Other common flags: `codemode_shell_timeout`, `codemode_agents`, `subagent_join`, `project_overlay`, `home_memory`, `sqlite_fts`, `machines`, `mcp_apps`, `portkey`, `bifrost`.
+- Toggling `full_codemode` triggers `agent.reload()`; the object form of `video_generate` / `image_generate` sets the default model and duration.
 :::
 
 ## 10. Common Pitfalls and Debugging Checklist

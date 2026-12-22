@@ -54,8 +54,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | `--auto` | 自动批准未被显式拒绝的权限（全局 flag；隐藏别名 `--yolo`、`--dangerously-skip-permissions`）。 |
 | `--print-logs` | 把日志同时输出到 stderr（全局 flag；服务日志需 `--standalone`）。 |
 
-- **别名**：`upgrade` 的别名是 `update`；`login` 是 `auth login` 的隐藏别名。
-- **服务发现**：未指定 `--server` 时，CLI 通过 state 目录的 `service.json` 找到或拉起后台服务；`--standalone` 则启动私有 `serve` 子进程并由 stdin 管道绑定生命周期，不共享后台服务。发现与鉴权细节见 [鉴权与本地服务发现](open:server-01-http-api-events-sdk)。`--server` 对 loopback 默认 `http://`，其他裸主机默认 `https://`，5 秒健康检查失败时区分认证/传输/不兼容错误。
+- `--server` 对 loopback 默认 `http://`，其他裸主机默认 `https://`，5 秒健康检查失败时区分认证/传输/不兼容错误；服务发现与鉴权细节见 [鉴权与本地服务发现](open:server-01-http-api-events-sdk)。
 :::
 
 ## 2. 子命令地图

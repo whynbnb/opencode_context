@@ -205,6 +205,7 @@ For loading precedence, `policies` from managed sources (system directories, mac
 - A permission denial enters the tool result as a `Tool.Error`, eventually becoming an error message visible to the model (see [Tool Registration, Execution, and Snapshots](open:tools-01-tool-registry)).
 - A session can carry its own `permissions` ruleset (`session.permissions` is updated by `switchAgent` / `Session.setPermissions`) to temporarily tighten or loosen it (see [Event Stream and Projection](open:session-01-event-store)).
 - Automation runs in unattended mode; for the related policies and `Unattended` logic see [Clients, Automation, and Runtime Shapes](open:server-02-clients-automation-runtime).
+- For security boundaries, credential protection, and trust assumptions see [Trust Boundaries and Access Control](open:security-01-trust-boundaries).
 :::
 
 ## 7. Source Index

@@ -4,6 +4,18 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.24.0] - 2026-12-22
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（内容瘦身、模块边界与版本演进）:
+  - **配置配方页瘦身**：`config/02-examples` 的折叠详细块不再重复卡片里已有的要点，只保留示例与补充说明；合并/精简重复的 JSON 示例（去掉与说明无关的装饰字段），正文由 739 行减到约 671 行，`minutes` 14 → 11。
+  - **模块边界审计**：
+    - `config/01-overview` §1 只保留「写法 / 位置 / 能配什么」入口表，合并与热重载规则改为指向 `extend/01-config`，不再重复层叠顺序与观察器细节。
+    - `reference/04-http-api` 的规模、鉴权、SDK、生成链路的折叠块去掉与卡片重复的条目，只保留标签清单、CLI/SDK 示例与指向 `server/01` 的实现链接；`reference/03-cli` 同样精简重复的别名/服务发现说明。
+    - `tools/02-shell-permissions` 补充指向 `security/01-trust-boundaries` 的安全边界链接；`security/01` §7 补充指向 `extend/02-plugins-mcp` 的加载/生命周期链接。
+  - **版本差异新增主题演进**：`versions/01-overview` 新增 §4「主题演进：几条能力线的变化」——用 4 张卡片（压缩与上下文、会话与存储、模型/Provider/工具、扩展/配置/服务端）和一张折叠对照表串起 v2.6.3 → v2.6.7 的跨 tag 变化；原 §4/§5 顺延为 §5/§6，`minutes` 7 → 8。
+  - **双语与元数据**：中英文结构与链接同步；`doc.config.json` 更新 `docVersion: 4.24.0`、`updated: 2026-12-22`。
+
 ## [4.23.0] - 2026-12-22
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

@@ -244,8 +244,8 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail 扩展与外部内容细节
-- **插件 = 完全受信代码**：插件在 OpenCode 进程内运行，可注册 transform 修改 Agent/工具/Provider/模型注册表、监听请求与工具钩子、读写插件 KV 存储；从 npm 或 Git 自动安装的插件会执行包代码，本地插件目录会被 watcher 热加载。只安装可信插件；组织可用 `plugin.use` 策略拒绝特定目标；`opencode.provider.opencode` 与 `opencode.config.policy` 在 guarded 集合中，移除操作不会卸载它们。
-- **MCP 服务器**：本地 MCP 是以你的用户身份启动的子进程，remote MCP 会收到工具参数与调用上下文；工具结果和 MCP 说明进入模型上下文，可影响模型行为。MCP OAuth 凭据存入全局凭据表并关联 integration；`mcp.use` / `integration.*` 策略可限制使用。
+- **插件 = 完全受信代码**：插件在 OpenCode 进程内运行，可注册 transform 修改 Agent/工具/Provider/模型注册表、监听请求与工具钩子、读写插件 KV 存储；从 npm 或 Git 自动安装的插件会执行包代码，本地插件目录会被 watcher 热加载。只安装可信插件；组织可用 `plugin.use` 策略拒绝特定目标；`opencode.provider.opencode` 与 `opencode.config.policy` 在 guarded 集合中，移除操作不会卸载它们。加载与钩子机制见 [插件扩展与 MCP](open:extend-02-plugins-mcp)。
+- **MCP 服务器**：本地 MCP 是以你的用户身份启动的子进程，remote MCP 会收到工具参数与调用上下文；工具结果和 MCP 说明进入模型上下文，可影响模型行为。MCP OAuth 凭据存入全局凭据表并关联 integration；`mcp.use` / `integration.*` 策略可限制使用。配置与连接生命周期见 [插件扩展与 MCP](open:extend-02-plugins-mcp)。
 - **提示词与外部内容不是权限边界**：`AGENTS.md`、指令文件、`SKILL.md`、MCP 说明、网页/工具输出都可能包含对抗性内容（提示注入）；是否读取文件、执行命令、访问外部目录由权限引擎与组织策略决定，而不是由模型决定，所以不要把 `deny` 换成 `allow` 来“让任务更顺”。
 - **Code Mode 与本地 API**：`opencode_api` 是 localOnly flag（仅 local/dev 构建可用），开启后 Code Mode 脚本可 `fetch("opencode:///api/...")` 调进程内服务，仍按与 `opencode api` 等价的校验与权限；普通 Code Mode 工具调用同样受权限规则约束，但不是单独的系统沙箱。
 - **模型 Provider 收到的数据**：一次请求会把装配好的 system、指令、历史消息、工具结果与媒体发给所选 Provider（见 [请求解剖](open:02-request-assembly)）；选择哪个 Provider 就是把这份上下文交给谁，涉及敏感内容时应使用受控网关/本地模型或缩小上下文。

@@ -1,12 +1,13 @@
 ---
 level: 入门
-minutes: 7
-summary: 以 git tag 为分析节点：v2.6.0 起点、后续每个 tag 的一句话结论，以及按模块整理的升级影响索引（校对至 v2.6.7）。
+minutes: 8
+summary: 以 git tag 为分析节点：v2.6.0 起点、后续每个 tag 的一句话结论、按模块整理的升级影响索引与跨 tag 主题演进（校对至 v2.6.7）。
 tags: [版本, Tag, 差异, 升级]
 questions:
   - 这次同步用哪个版本作为分析基线，为什么以 tag 为节点？
   - v2.6.0 之后出现了哪些 tag，每个版本主要改了什么？
   - 哪些正文章节受版本变化影响，应该从哪里读起？
+  - 跨 tag 看，压缩、会话、模型与扩展分别怎样演进？
 source: OpenCode v2.6.7 (adc7011828)
 ---
 # 版本节点：从 v2.6.0 到 v2.6.7
@@ -124,7 +125,42 @@ source: OpenCode v2.6.7 (adc7011828)
 配置手册的配置项与默认值没有变化，因此只需把文案里的版本号更新为 v2.6.7；Agent 模块的 `agent.request` 在 v2.6.7 请求路径仍未消费，LSP 运行时仍为 TODO。
 :::
 
-## 4. 备注：v2.6.7 之后的 dev 提交
+## 4. 主题演进：几条能力线的变化
+
+:::card 压缩与上下文
+- v2.6.3：临时目录指令独立出来；`/goal` 从临时插入改为持久消息，压缩后前缀稳定。
+- v2.6.4：工具输出超限时首尾各半截断，完整内容写盘。
+- v2.6.5：空 stop 响应自动续跑（最多 2 次）、首个流式 delta 立即发布、question 引导回退与 Trinity 静态提问行。
+:::
+
+:::card 会话与存储
+- v2.6.3：持久终端按 Location 解析配置 shell；仅消息边界的回退跳过快照。
+- v2.6.4：`revert.stage` 的 `files: false` 跳过 Git 快照。
+- v2.6.5：持久化 doorbell 取代分散的 `wake_on_restart`；`wake`/`poke` 分离、停止/回退静音、孤立子树回收；`session.permission.list` 不再唤醒空闲 Location。
+:::
+
+:::card 模型、Provider 与工具
+- v2.6.4：音频对话模型与转录图像上下文、Copilot 图像模型、配额用量窗口。
+- v2.6.5：Claude Agent 接受裸工具名（`toolAliases`）；Google AI 默认模型改为 `gemini-helium`；内置目录刷新。
+- v2.6.5：Code Mode `llm()` 改为无状态 `Generate.text`，不再解析会话历史。
+:::
+
+:::card 扩展、配置与服务端
+- v2.6.4：MCP OAuth 接受 Entra `{tenantid}` 模板；监听器稳健性；弱 ETag/304、SSE gzip、keep-alive 提高到 60 秒。
+- v2.6.5：MCP OAuth 仅同源请求携带配置 headers；配置编辑空操作保护；Tear 模型测试与并发删除竞态。
+- v2.6.6–v2.6.7：GUI 插件支持 Web/远程文件包与本地目录监听，其余以桌面端为主。
+:::
+
+:::detail 主题演进对照表
+| 主题 | 跨 tag 关键变化 | 细节与正文 |
+| --- | --- | --- |
+| 压缩与上下文 | 临时目录指令独立、`/goal` 持久化（v2.6.3）；工具输出首尾截断（v2.6.4）；空响应续跑、首字即发、question 引导回退（v2.6.5） | [v2.6.3](open:versions-03-v2-6-3)、[v2.6.4](open:versions-04-v2-6-4)、[v2.6.5](open:versions-06-v2-6-5)、[执行生命周期](open:04-step-lifecycle) |
+| 会话与存储 | 持久终端配置 shell、仅消息边界回退（v2.6.3）；`revert.stage` 跳过快照（v2.6.4）；持久 doorbell 与 `wake`/`poke` 分离（v2.6.5） | [v2.6.3](open:versions-03-v2-6-3)、[v2.6.5](open:versions-06-v2-6-5)、[后台任务、回退与数据保留](open:session-02-jobs-revert-retention) |
+| 模型、Provider 与工具 | 音频/转录与图像上下文、配额窗口（v2.6.4）；Claude 工具别名、Gemini Helium 默认值、Code Mode `llm()` 无状态化（v2.6.5） | [v2.6.4](open:versions-04-v2-6-4)、[v2.6.5](open:versions-06-v2-6-5)、[Provider 与模型解析](open:model-01-providers-models-auth) |
+| 扩展、配置与服务端 | Entra 模板与监听器稳健性、弱 ETag/304、SSE gzip、keep-alive 60 秒（v2.6.4）；MCP OAuth 同源 headers、配置编辑空操作保护（v2.6.5）；GUI 插件远程文件包与目录监听（v2.6.6–v2.6.7） | [v2.6.4](open:versions-04-v2-6-4)、[v2.6.5](open:versions-06-v2-6-5)、[v2.6.6](open:versions-07-v2-6-6)、[v2.6.7](open:versions-08-v2-6-7) |
+:::
+
+## 5. 备注：v2.6.7 之后的 dev 提交
 
 :::card dev 分支状态
 - `origin/dev` 在 `v2.6.7` 之后领先 247 个提交（tip `9605bd3eac`），未打 tag，其中架构相关 13 条。
@@ -151,7 +187,7 @@ source: OpenCode v2.6.7 (adc7011828)
 其中 `8193043734`（移除 idle compaction）、`cc331f082d`（移除 env_secrets）、`21fca10890`（移除独立 webfetch 工具）会在下一个 tag 落地后影响本仓库多个章节，届时按维护指南同步。
 :::
 
-## 5. 源码索引
+## 6. 源码索引
 
 :::detail 源码位置
 - 对照仓库：`sample/opencode` 的 git 历史（本地参考，不随本仓库分发）

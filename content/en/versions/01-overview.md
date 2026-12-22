@@ -1,12 +1,13 @@
 ---
 level: beginner
-minutes: 7
-summary: "Git tags as analysis nodes: the v2.6.0 starting point, a one-line verdict per tag, and a per-module upgrade impact index checked against v2.6.7."
+minutes: 8
+summary: "Git tags as analysis nodes: the v2.6.0 starting point, a one-line verdict per tag, a per-module upgrade impact index and cross-tag theme evolution checked against v2.6.7."
 tags: [Releases, Tags, Diffs, Upgrades]
 questions:
   - Which version is the baseline for this sync, and why use tags as nodes?
   - Which tags appeared after v2.6.0, and what did each version mainly change?
   - Which chapters are affected by version changes, and where should I start reading?
+  - Across tags, how did compaction, sessions, models, and extensions evolve?
 source: OpenCode v2.6.7 (adc7011828)
 ---
 # Release Nodes: From v2.6.0 to v2.6.7
@@ -124,7 +125,42 @@ Commit counts come from `git rev-list --count <old>..<new>` and include desktop 
 The Configuration Handbook's options and defaults did not change, so only its version references move to v2.6.7; `agent.request` is still not consumed by the v2.6.7 request path, and the LSP runtime is still a TODO.
 :::
 
-## 4. Note: dev Commits After v2.6.7
+## 4. Theme Evolution: How Capability Lines Changed
+
+:::card Compaction and context
+- v2.6.3: the temp-dir instruction became standalone; `/goal` moved from a temporary insertion to a persistent message so the prefix stays stable after compaction.
+- v2.6.4: tool output is truncated by halves at the head and tail, with the full content written to disk.
+- v2.6.5: empty stop responses auto-continue (up to 2 times), the first streaming delta is published immediately, plus the question guidance fallback and the Trinity static question row.
+:::
+
+:::card Sessions and storage
+- v2.6.3: persistent terminals resolve the configured shell per Location; message-only revert boundaries skip snapshots.
+- v2.6.4: `revert.stage` with `files: false` skips Git snapshots.
+- v2.6.5: the durable doorbell replaces scattered `wake_on_restart` state; `wake`/`poke` split, stop/revert silencing, orphan subtree cleanup, and `session.permission.list` no longer wakes idle Locations.
+:::
+
+:::card Models, providers, and tools
+- v2.6.4: audio chat models and transcription image context, Copilot image models, quota usage windows.
+- v2.6.5: Claude Agent accepts bare tool names (`toolAliases`); the Google AI default model moved to `gemini-helium`; built-in catalog refresh.
+- v2.6.5: Code Mode `llm()` moved to stateless `Generate.text` and no longer resolves session history.
+:::
+
+:::card Extensions, config, and server
+- v2.6.4: MCP OAuth accepts the Entra `{tenantid}` template; watcher robustness; weak ETag/304, SSE gzip, keep-alive raised to 60 seconds.
+- v2.6.5: MCP OAuth only sends configured headers on same-origin requests; config-edit no-op protection; Tear model tests and concurrent-delete race fixes.
+- v2.6.6–v2.6.7: GUI plugins support Web/remote file bundles and local directory watching; everything else is mostly desktop-side.
+:::
+
+:::detail Theme evolution table
+| Theme | Key changes across tags | Details and chapters |
+| --- | --- | --- |
+| Compaction and context | Standalone temp-dir instruction and persistent `/goal` (v2.6.3); head/tail tool output truncation (v2.6.4); empty-response retry, immediate first delta, question guidance fallback (v2.6.5) | [v2.6.3](open:versions-03-v2-6-3), [v2.6.4](open:versions-04-v2-6-4), [v2.6.5](open:versions-06-v2-6-5), [Step Lifecycle](open:04-step-lifecycle) |
+| Sessions and storage | Persistent terminal configured shell, message-only revert boundary (v2.6.3); `revert.stage` skips snapshots (v2.6.4); durable doorbell and `wake`/`poke` split (v2.6.5) | [v2.6.3](open:versions-03-v2-6-3), [v2.6.5](open:versions-06-v2-6-5), [Background Jobs, Revert, and Retention](open:session-02-jobs-revert-retention) |
+| Models, providers, and tools | Audio/transcription and image context, quota windows (v2.6.4); Claude tool aliases, Gemini Helium default, stateless Code Mode `llm()` (v2.6.5) | [v2.6.4](open:versions-04-v2-6-4), [v2.6.5](open:versions-06-v2-6-5), [Provider and Model Resolution](open:model-01-providers-models-auth) |
+| Extensions, config, and server | Entra template, watcher robustness, weak ETag/304, SSE gzip, 60s keep-alive (v2.6.4); MCP OAuth same-origin headers, config edit no-op protection (v2.6.5); GUI plugin remote bundles and directory watching (v2.6.6–v2.6.7) | [v2.6.4](open:versions-04-v2-6-4), [v2.6.5](open:versions-06-v2-6-5), [v2.6.6](open:versions-07-v2-6-6), [v2.6.7](open:versions-08-v2-6-7) |
+:::
+
+## 5. Note: dev Commits After v2.6.7
 
 :::card dev branch status
 - `origin/dev` is 247 commits ahead of `v2.6.7` (tip `9605bd3eac`), untagged, with 13 architecture-related commits.
@@ -151,7 +187,7 @@ The Configuration Handbook's options and defaults did not change, so only its ve
 Among them, `8193043734` (remove idle compaction), `cc331f082d` (remove env_secrets) and `21fca10890` (remove standalone webfetch) will affect several chapters once the next tag is cut; sync them per the maintenance guide at that time.
 :::
 
-## 5. Source Index
+## 6. Source Index
 
 :::detail Source locations
 - Reference repository: git history of `sample/opencode` (local reference, not distributed with this repository)

@@ -54,8 +54,7 @@ Without a subcommand it launches the TUI client; it accepts one directory argume
 | `--auto` | Auto-approve permissions that are not explicitly denied (global flag; hidden aliases `--yolo`, `--dangerously-skip-permissions`). |
 | `--print-logs` | Also write logs to stderr (global flag; server logs require `--standalone`). |
 
-- **Aliases**: `update` is an alias of `upgrade`; `login` is a hidden alias of `auth login`.
-- **Service discovery**: without `--server`, the CLI finds or launches the background service through `service.json` in the state directory; `--standalone` spawns a private `serve` child process whose lifecycle is bound by the stdin pipe and shares no background service. Discovery and auth details live in [Auth and Local Service Discovery](open:server-01-http-api-events-sdk). `--server` defaults to `http://` for loopback and `https://` for other bare hosts, with a 5s health check classifying auth/transport/incompatible errors.
+- `--server` defaults to `http://` for loopback and `https://` for other bare hosts, with a 5s health check classifying auth/transport/incompatible errors; see [Auth and Local Service Discovery](open:server-01-http-api-events-sdk) for discovery and auth details.
 :::
 
 ## 2. Command Map

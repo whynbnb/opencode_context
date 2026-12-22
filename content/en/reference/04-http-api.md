@@ -37,9 +37,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail Scale and tag list
-- `HttpApi.make("server")` composes **33 `HttpApiGroup`s**; `openapi.json` contains **175 paths and 217 operations**, of which **79 paths sit under `/api/experimental`** (101 operations under that prefix); the rest start with `/api/...` (pairing also adds `/auth/connect/{code}`).
-- Operation ids use `group.action`, such as `session.prompt`, `permission.request.list`, `model.list`, `config.get`, `event.subscribe`; experimental routes live under the `experimental.*` namespace, and old paths keep `deprecatedClientPaths` aliases until the next minor version.
-- The 33 OpenAPI tags (matching source `HttpApiGroup`s): `session`, `permission`, `integration`, `persistentPty`, `mcp`, `generate`, `pty`, `filesystem`, `vcs`, `credential`, `shell`, `plugin`, `worktree`, `server`, `debug`, `config`, `location`, `agent`, `model`, `voice`, `provider`, `project`, `websearch`, `form`, `command`, `skill`, `rpc`, `event`, `reference`, `migration`, `usage`, `flag`, `experimental` (some logical groups such as message endpoints fall under the `session` tag).
+Operation id examples: `session.prompt`, `permission.request.list`, `model.list`, `config.get`, `event.subscribe`. The 33 tags (matching source `HttpApiGroup`s): `session`, `permission`, `integration`, `persistentPty`, `mcp`, `generate`, `pty`, `filesystem`, `vcs`, `credential`, `shell`, `plugin`, `worktree`, `server`, `debug`, `config`, `location`, `agent`, `model`, `voice`, `provider`, `project`, `websearch`, `form`, `command`, `skill`, `rpc`, `event`, `reference`, `migration`, `usage`, `flag`, `experimental` (some logical groups such as message endpoints fall under the `session` tag).
 :::
 
 ## 2. Common Route Domains
@@ -106,9 +104,7 @@ source: OpenCode v2.6.7 (adc7011828)
 :::
 
 :::detail Service discovery, auth and CLI examples
-- **Service discovery**: the local service writes `{ id, version, url, pid, password? }` into the state directory's `service.json` (default `~/.local/state/opencode/service.json`) for clients to locate it; `--server <url>` can point at a remote or manually started service.
-- **Password and Basic auth**: setting a service password requires HTTP Basic (username fixed to `opencode`, password from `service.json`, `OPENCODE_PASSWORD` / `OPENCODE_SERVER_PASSWORD`, or `opencode service set password`); media file URLs use a separate short-lived ticket (1 hour). Pairing session cookies are signed with a password-derived key, so rotating the password invalidates them.
-- **CLI debugging entry**:
+See [HTTP API, Event Stream and SDK](open:server-01-http-api-events-sdk) for details; CLI call examples:
 
 ```bash
 # Call by OpenAPI operation id (have opencode serve or the background service running first)
@@ -118,7 +114,6 @@ opencode api session.create --data '{"location":{"directory":"/workspace"}}'
 opencode api GET /api/model --header 'Accept: application/json'
 ```
 
-- **In-process calls from Code Mode**: with the `opencode_api` flag enabled (available in local or dev builds), Code Mode scripts can call the same API with `fetch("opencode:///api/...")`; auth is attached automatically and paths are validated the same way as `opencode api`.
 :::
 
 ## 4. SDK and Embedded Host
@@ -142,7 +137,7 @@ opencode api GET /api/model --header 'Accept: application/json'
 :::
 
 :::detail SDK examples and option notes
-**`@opencode/client` (Promise + fetch)**: a zero-Effect generated client covering every HTTP group; `@opencode/client/effect` is the Effect client. Common entry points:
+**`@opencode/client`** common entry points:
 
 ```ts
 import { OpenCode } from "@opencode/client"
@@ -156,7 +151,7 @@ const models = await client.model.list()
 // Event stream: client.event.subscribe(...) (AsyncIterable)
 ```
 
-**`@opencode/sdk` (in-process host)**: executes the complete HTTP router assembled by Server in memory, opening no port and adding no network hop; the Promise API uses the same values, errors, request options and `AsyncIterable` streams as `@opencode/client`. `@opencode/sdk/effect` offers the Effect-native API and `@opencode/sdk/workerd` targets Durable Object entry points.
+**`@opencode/sdk`** in-process example (`@opencode/sdk/effect` is the Effect-native API and `@opencode/sdk/workerd` targets Durable Object entry points):
 
 ```ts
 import { OpenCode } from "@opencode/sdk"
@@ -191,9 +186,7 @@ await opencode.sessions.prompt({ sessionID: session.id, text: "Review the change
 :::
 
 :::detail Generation pipeline and consistency notes
-- **Single source of truth**: the concrete Server `HttpApi` is defined in `packages/protocol/src/api.ts`; OpenAPI docs and code generation all derive from it. `httpapi-codegen` generates the `@opencode/client` Promise/Effect clients, the `cli-rs` Rust types and client, and `@opencode/plugin` operations and type declarations.
-- **Generation equivalence checks**: the client package's `check:generated` regenerates and runs `git diff --exit-code` to prevent committed-output drift; the Effect runtime imports a client-local projection built from Protocol with equivalence tests guarding against transport drift.
-- **OpenAPI counts are regression signals**: the path/operation counts (175 / 217) in `packages/protocol/openapi.json` are tracked per tag in the Release Diffs module, see [Release Diffs](open:versions-01-overview).
+Defined in `packages/protocol/src/api.ts`; `httpapi-codegen` generates the `@opencode/client` Promise/Effect clients, the `cli-rs` Rust types and client, and `@opencode/plugin` operations and type declarations. Consistency is guarded by `check:generated` and Effect equivalence tests; the OpenAPI path/operation counts (175 / 217) are tracked per tag in the Release Diffs module, see [Release Diffs](open:versions-01-overview).
 :::
 
 ## 6. Source Index

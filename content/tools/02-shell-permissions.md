@@ -205,6 +205,7 @@ Permission.assert(input)
 - 权限拒绝会作为 `Tool.Error` 进入工具结果，最终成为模型可见的错误信息（见 [工具注册、执行与快照](open:tools-01-tool-registry)）。
 - 会话可以携带自己的 `permissions` 规则集（`session.permissions` 由 `switchAgent` / `Session.setPermissions` 更新），从而临时收紧或放宽（见 [事件流与投影](open:session-01-event-store)）。
 - 自动化运行在无人值守模式，相关策略与 `Unattended` 逻辑见 [客户端、自动化与运行形态](open:server-02-clients-automation-runtime)。
+- 安全边界、凭据保护与信任假设见 [信任边界与访问控制](open:security-01-trust-boundaries)。
 :::
 
 ## 7. 源码索引

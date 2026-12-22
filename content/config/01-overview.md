@@ -49,9 +49,7 @@ OpenCode 的可配置内容可以拆成三类：**模型与调用**（用哪个�
 | 环境变量 | `OPENCODE_CONFIG`、`OPENCODE_CONFIG_CONTENT`、`OPENCODE_FLAGS`、`OPENCODE_DISABLE_FREE_MODELS` 等 | 配置文件位置、内联配置、Flags、模型目录与免费模型开关 |
 | 运行期开关与接口 | `OPENCODE_FLAGS`、`Config.Patch`（`shell`、`agents.<id>.model`、`experimental.mcp_apps` / `env_secrets`）、权限回复、`/connect` | 宿主级偏好与临时覆盖，不写入项目文件 |
 
-- JSONC 文档允许注释与尾逗号，支持 `{env:VAR}` 与 `{file:path}` 变量替换（见 [配置系统](open:extend-01-config) 的变量替换一节）；同一组文件按"托管策略 → 集成 → 全局 → 显式文件 → 项目 → 项目覆盖层 → `OPENCODE_CONFIG_CONTENT` → 托管设置"层叠，后面的覆盖前面的设置。
-- Markdown 文件与配置目录由各自的 `config/plugin/*` 观察器扫描并热重载：`agent.ts`、`command.ts`、`skill.ts`、`source.ts`（插件）、`instruction.ts` 等；文件改动无需重启即可生效。
-- 目录扫描遵循兼容约定：`.opencode`、`.agents`、`.claude`（`options.claude: false` 只关闭 `.claude`）；agent 目录是 `agent/`、`agents/`，旧的 `mode/`、`modes/` 只扫直接子文件。
+变量替换、层叠顺序、热重载观察器与目录扫描约定见 [配置系统](open:extend-01-config)；本页只列入口。
 :::
 
 ## 2. 可配置内容总览（八类）
