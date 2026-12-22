@@ -4,6 +4,20 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.22.0] - 2026-12-22
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（为 API 协议兼容页新增 3 个可视化交互演示，降低阅读门槛）:
+  - **新增组件（位于 `content/api/01-api-compatibility.md` 章节顶部导语，中英镜像）**：
+    - `apiprotocol`：同一段对话（system / user / assistant 工具调用 / tool 结果）在 Chat Completions、Responses、Anthropic Messages、Gemini、Bedrock Converse 五种协议中的字段映射、流式事件序列与关键差异，可切换协议标签对照。
+    - `apiroute`：四层流程条（Model.Ref → 选 API → Protocol → Api 部署）与 8 个示例（openai/gpt-5、openai/gpt-audio、anthropic/claude-fable-5、google/gemini-2.5-pro、google/gemini-3.7-flash、opencode/claude-fable-5、openai-compatible 默认与 /responses 子路径），展示 catalog 分组、recommended_api、首个语言 API、包入口强制等选路规则及最终请求端点/鉴权。
+    - `apicompat`：OpenAI-compatible 宿主兼容开关面板，可切换 `maxTokensField`、`reasoningField`、`streamUsage`、`requireAssistantAfterTool`、`cacheFormat`，右侧实时预览请求体并高亮生效字段。
+  - **生成器与站点**：
+    - `build.mjs`：`WIDGETS` 新增 `apiprotocol` / `apiroute` / `apicompat`；允许模块章节使用 `:::widget <name>`（仍禁止嵌套在 `:::card` / `:::detail`）；章节导语中的组件渲染为 `.chapter-lead` 内的可视化演示。
+    - `site/app.js`：新增 `initApiProtocol()` / `initApiRoute()` / `initApiCompat()` 与中英文 `I18N.zh` / `I18N.en` 文案，加入 `initWidgets()`（语言切换后自动重建）；`site/style.css`：新增 `apiw-*` 样式（协议切换、分栏流程、开关分组、代码预览高亮、暗色主题与移动端适配）。
+    - `content/api/01-api-compatibility.md` 与英文镜像导语补充「先玩演示」提示并嵌入三个 `:::widget` 指令。
+  - **文档同步**：`doc.config.json` 更新 `docVersion: 4.22.0`、`updated: 2026-12-22` 与 API 模块描述（说明章节顶部 3 个可视化演示）；README、`00-start`、维护指南（组件表从 11 增至 14，补充模块章节内嵌组件约定与校验说明）同步更新。
+
 ## [4.21.0] - 2026-12-22
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

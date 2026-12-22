@@ -25,8 +25,8 @@ questions:
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → 单页 docs/index.html）
 ├── site/
-│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、11 个互动组件、打印
-│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 11 个互动组件
+│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、14 个互动组件、打印
+│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 14 个互动组件
 ├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
@@ -94,7 +94,7 @@ node build.mjs --check
 - 全部视图（hub、cheatsheet、demo、lab、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `"demo": true`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
-- `:::widget <name>` 只能出现在 `layout: demo`、`layout: lab` 或 `layout: cheatsheet` 的文件中，且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；`LAB_WIDGETS`（`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`）决定「继续看」反链指向 `#/lab/widget-…`；
+- `:::widget <name>` 可出现在 `layout: demo` / `lab` / `cheatsheet` 的文件，或任意模块章节中（位于导语、章节头或小节正文，不可嵌套于 `:::card` / `:::detail`），且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；`LAB_WIDGETS`（`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`）决定「继续看」反链指向 `#/lab/widget-…`；API 章节的三个演示 `apiprotocol` / `apiroute` / `apicompat` 属于模块内嵌组件，不参与 `continue-links.json`；
 - `:::timeline` 只能出现在模块章节中，每项一行 `- 日期 | 阶段 | 标题 | 说明`，以单独一行 `:::` 结束，用于渲染 `.milestone-timeline` 时间线；
 - `:::card [标题]` 与 `:::detail [标题]` 仅用于模块章节与首页 landing，不可嵌套；`:::card` 内只允许段落与列表（不允许标题、代码块、表格、引用块、分隔线），`:::detail` 内允许段落/列表/表格/代码块/引用块及 `###` 以下标题（不允许 `##` 与 `:::timeline`）；每个块必须以单独一行 `:::` 结束且非空；中英文同章的 `card` / `detail` 指令序列必须完全一致；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
@@ -161,6 +161,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 - `content/00-demo.md`：`layout: demo`，`title` / `tagline` 进演示视图 hero；用单独一行 `:::widget <name>` 嵌入互动组件（白名单：`pipeline`、`budget`、`compaction`、`prefix`、`subagent`、`scenarios`）；生成器随后自动追加 context 章节卡片目录；
 - `content/00-lab.md`：`layout: lab`，`title` / `tagline` 进实验台 hero；用 `:::widget <name>` 嵌入 `runtimeflow`、`jobflow`、`shelllab`、`subagentlab`（教学模拟，不执行真实命令），组件中调用 `continueHtml("<widget>.<name>")` 附「继续看」，不需要自动追加章节目录；
 - `content/00-cheatsheet.md`：`layout: cheatsheet`，`title` / `tagline` 进速查卡 hero；正文是手写的三步上手与使用说明，`:::widget cheatsheet` 渲染 `I18N[lang].cheatsheet` 里的 4 组 15 张主题卡片（每张卡片以 `continueHtml("cheatsheet.<topic>")` 附「继续看」）；速查卡是独立视图，不进模块地图、不进 `doc.config.json` 的 `modules`；
+- 模块章节（如 `content/api/01-api-compatibility.md`）可在章节导语或小节中写 `:::widget <name>` 嵌入可视化演示；widget 渲染在 `.chapter-lead` / `.section-body` 内，隐藏视图时也会随语言切换重建 DOM 并由 `initWidgets()` 重新初始化，打印时由 CSS 隐藏；
 - 英文对应文件为 `content/en/00-start.md`、`content/en/00-demo.md`、`content/en/00-lab.md` 与 `content/en/00-cheatsheet.md`，标题层级须与中文一致，`:::widget` 指令同名同位。
 
 ### 4.5 链接、深链与 `open:` 语法
@@ -186,11 +187,11 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 
 ### 4.7 Markdown 子集
 
-支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget`（demo / lab / cheatsheet 布局）、`:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）、`:::card` 与 `:::detail`（卡片摘要 + 可折叠详细；仅模块章节与 landing，不可嵌套）。**不支持原始 HTML**（会被转义）。
+支持：`#`–`####` 标题、段落、无序/有序列表（最多两层缩进）、表格（行内代码里的 `|` 安全，也支持 `\|`）、引用块（多段、可含简单列表）、围栏代码块（零依赖高亮：`ts/tsx/js/jsx`、`json/jsonc`、`yaml`、`bash/sh`、`sql`、`md/markdown`，token 类为 `tok-*`，配色在 `site/style.css` 的 `--tok-*` 变量）、分隔线、行内代码/加粗/斜体/删除线/链接，以及 `open:`、`:::widget`（demo / lab / cheatsheet 布局与模块章节）、`:::timeline`（`- 日期 | 阶段 | 标题 | 说明`，仅模块章节）、`:::card` 与 `:::detail`（卡片摘要 + 可折叠详细；仅模块章节与 landing，不可嵌套）。**不支持原始 HTML**（会被转义）。
 
 ## 5. 交互组件约定
 
-十一个组件位于 `site/app.js`（六个在上下文演示视图，四个在运行时实验台 `#/lab`，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
+十四个组件位于 `site/app.js`（六个在上下文演示视图，四个在运行时实验台 `#/lab`，三个在 API 协议兼容模块章节内嵌，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
 
 | 组件 | 容器 | 初始化 | 说明 |
 | --- | --- | --- | --- |
@@ -205,11 +206,14 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 | Shell 沙盘 | `[data-widget="shelllab"]` | `initShellLab()` | 运行时实验台：6 条预设命令，解析 → 逐个权限决策（once/always/reject）→ 非交互执行 → 输出截断/转后台；展示环境默认值、输出文件与保留 |
 | 子代理编排台 | `[data-widget="subagentlab"]` | `initSubagentLab()` | 运行时实验台：派生子代理、子会话后台 Shell、`subagent_join` 开关、running/completed 报告、父会话压缩 `<subagents>` 块与同 sessionID 续聊 |
 | 速查卡 | `[data-widget="cheatsheet"]` | `initCheatsheet()` | 只存在于速查卡视图；从 `I18N[lang].cheatsheet.groups` 渲染分组主题卡片（支持行内反引号代码），每张卡片用 `continueHtml("cheatsheet.<id>")` 附「继续看」；卡片带 `data-card` / `data-search`，搜索框可过滤主题 |
+| 多协议线格式 | `[data-widget="apiprotocol"]` | `initApiProtocol()` | API 章节顶部：左列公共 LLMRequest（system/user/assistant+tool/tool），右列按 Chat Completions / Responses / Messages / Gemini / Converse 切换编码后的字段形态，下方列出流式事件轨与关键差异 |
+| 模型选路 | `[data-widget="apiroute"]` | `initApiRoute()` | API 章节顶部：四层流程条（Model.Ref → 选 API → Protocol → Api 部署）+ 8 个 Provider/模型/包入口预设，展示 catalog 分组、recommended_api、首个语言 API、包入口强制等选路规则与最终 URL/鉴权 |
+| 兼容开关面板 | `[data-widget="apicompat"]` | `initApiCompat()` | API 章节顶部：拨动 `maxTokensField` / `reasoningField` / `streamUsage` / `requireAssistantAfterTool` / `cacheFormat`，右侧实时预览 OpenAI-compatible 请求体与高亮字段 |
 
 新增组件步骤：
 
 1. `build.mjs` 的 `WIDGETS` 加入组件名；
-2. `content/00-demo.md` 或 `content/00-lab.md`（及英文镜像）合适位置写 `:::widget <name>`；新增布局需先扩展 `build.mjs` 的 `layout`/`WIDGETS`/路径约定；
+2. `content/00-demo.md` / `content/00-lab.md` 或模块章节（及英文镜像）合适位置写 `:::widget <name>`；新增布局需先扩展 `build.mjs` 的 `layout`/`WIDGETS`/路径约定；
 3. `site/app.js` 添加 `init<Name>()`（文案从 `I18N[lang].<name>` 读取，中文与英文两份都要补齐）并加入 `initWidgets()`，语言切换时会自动重新初始化；
 4. `site/style.css` 添加样式（复用 CSS 变量，兼容深浅主题与移动端）；
 5. 不引入外部依赖或网络请求，保证 `file://` 离线可打开；

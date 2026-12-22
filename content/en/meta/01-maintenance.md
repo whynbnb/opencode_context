@@ -25,8 +25,8 @@ questions:
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # zero-dependency generator (Markdown → single-page docs/index.html)
 ├── site/
-│   ├── style.css             # light/dark themes, single-page views, side-by-side split, 11 interactive widgets, print
-│   └── app.js                # single-page routing (hash → view) / scroll memory / search filter / deep links / zh-en switch + 11 interactive widgets
+│   ├── style.css             # light/dark themes, single-page views, side-by-side split, 14 interactive widgets, print
+│   └── app.js                # single-page routing (hash → view) / scroll memory / search filter / deep links / zh-en switch + 14 interactive widgets
 ├── content/                  # Chinese source (default language)
 │   ├── 00-start.md           # module hub (layout: landing)
 │   ├── 00-demo.md            # interactive context-mechanism demo view (layout: demo, contains :::widget directives)
@@ -94,7 +94,7 @@ The generator validates the following and reports `file:line` on failure:
 - All views (hub, cheatsheet, demo, lab, each module) together with `#doc-data` are written into `docs/index.html`; this is the only build artifact file;
 - Module `id`s in `doc.config.json` are unique and valid, modules referenced by `relations` exist, and at most one module declares `"demo": true`;
 - Each file starts with `# Level-1 heading`; front matter syntax is valid; fenced code blocks are paired; table column counts match;
-- `:::widget <name>` may only appear in files with `layout: demo`, `layout: lab` or `layout: cheatsheet`, and `name` must be in the `WIDGETS` whitelist in `build.mjs`; `LAB_WIDGETS` (`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`) decides which continue-backlinks point to `#/lab/widget-…`;
+- `:::widget <name>` may appear in files with `layout: demo` / `lab` / `cheatsheet` or in any module chapter (in the lead, chapter head or section body; never nested inside `:::card` / `:::detail`), and `name` must be in the `WIDGETS` whitelist in `build.mjs`; `LAB_WIDGETS` (`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`) decides which continue-backlinks point to `#/lab/widget-…`; the API chapter widgets `apiprotocol` / `apiroute` / `apicompat` are embedded inside a module and do not take part in `continue-links.json`;
 - `:::timeline` may only appear in module chapters; each entry is one line `- date | era | title | description`, closed by a standalone `:::` line, and renders a `.milestone-timeline` timeline;
 - `:::card [title]` and `:::detail [title]` are only allowed in module chapters and the hub landing, and cannot be nested; `:::card` accepts only paragraphs and lists (no headings, fenced code, tables, blockquotes or horizontal rules), while `:::detail` accepts paragraphs/lists/tables/code/blockquotes and headings below `###` (no `##` or `:::timeline`); every block must be non-empty and closed by a standalone `:::`; the `card` / `detail` directive sequence must match exactly between the Chinese and English versions of a chapter;
 - Other `:::` directives produce an error; chapter and section titles targeted by `open:` links must exist;
@@ -161,6 +161,7 @@ source: OpenCode v2.6.7 (adc7011828)   # required for technical modules; update 
 - `content/00-demo.md`: `layout: demo`, `title` / `tagline` go into the demo view hero; embed interactive widgets with a standalone line `:::widget <name>` (whitelist: `pipeline`, `budget`, `compaction`, `prefix`, `subagent`, `scenarios`); the generator then automatically appends the context chapter card directory;
 - `content/00-lab.md`: `layout: lab`, `title` / `tagline` go into the lab hero; embed `runtimeflow`, `jobflow`, `shelllab`, `subagentlab` with standalone `:::widget <name>` lines (teaching simulations, no real commands); widgets call `continueHtml("<widget>.<name>")` for “Continue reading” and no chapter directory is appended automatically;
 - `content/00-cheatsheet.md`: `layout: cheatsheet`, `title` / `tagline` go into the cheatsheet hero; the body holds the hand-written three-step quick start and usage notes, and `:::widget cheatsheet` renders the 4 groups / 15 topic cards from `I18N[lang].cheatsheet` (each card uses `continueHtml("cheatsheet.<topic>")` for “Continue reading”); the cheatsheet is a standalone view and is not listed in the module map or in `doc.config.json` `modules`;
+- Module chapters (such as `content/api/01-api-compatibility.md`) may embed visual demos with `:::widget <name>` in their lead or any section; widgets render inside `.chapter-lead` / `.section-body`, are rebuilt with the DOM on language switch and re-initialized by `initWidgets()` even while a view is hidden, and are hidden by CSS when printing;
 - The English counterparts are `content/en/00-start.md`, `content/en/00-demo.md`, `content/en/00-lab.md` and `content/en/00-cheatsheet.md`; heading levels and `:::widget` positions must match the Chinese files.
 
 ### 4.5 Links, Deep Links, and `open:` Syntax
@@ -186,11 +187,11 @@ source: OpenCode v2.6.7 (adc7011828)   # required for technical modules; update 
 
 ### 4.7 Markdown Subset
 
-Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget` (demo / lab / cheatsheet layouts), `:::timeline` (`- date | era | title | description`, module chapters only), and `:::card` / `:::detail` (summary cards + collapsible details; module chapters and the hub landing only, no nesting). **Raw HTML is not supported** (it is escaped).
+Supported: `#`–`####` headings, paragraphs, unordered/ordered lists (up to two levels of indentation), tables (`|` inside inline code is safe, and `\|` is also supported), blockquotes (multiple paragraphs, may contain simple lists), fenced code blocks (dependency-free highlighting for `ts/tsx/js/jsx`, `json/jsonc`, `yaml`, `bash/sh`, `sql`, `md/markdown`; token classes are `tok-*`, palette in the `--tok-*` variables in `site/style.css`), horizontal rules, inline code/bold/italic/strikethrough/links, plus `open:`, `:::widget` (demo / lab / cheatsheet layouts and module chapters), `:::timeline` (`- date | era | title | description`, module chapters only), and `:::card` / `:::detail` (summary cards + collapsible details; module chapters and the hub landing only, no nesting). **Raw HTML is not supported** (it is escaped).
 
 ## 5. Interactive Widget Conventions
 
-The eleven widgets live in `site/app.js` (six in the context demo view, four in the runtime lab `#/lab`, `cheatsheet` in the standalone cheatsheet view; all use `[data-widget]` containers):
+The fourteen widgets live in `site/app.js` (six in the context demo view, four in the runtime lab `#/lab`, three embedded in the API Protocols & Compatibility module chapter, `cheatsheet` in the standalone cheatsheet view; all use `[data-widget]` containers):
 
 | Widget | Container | Initialization | Description |
 | --- | --- | --- | --- |
@@ -205,11 +206,14 @@ The eleven widgets live in `site/app.js` (six in the context demo view, four in 
 | Shell lab | `[data-widget="shelllab"]` | `initShellLab()` | Runtime lab: 6 preset commands walking parse → per-request permission decisions (once/always/reject) → non-interactive execution → truncation/backgrounding; shows env defaults, output file and retention |
 | Subagent bench | `[data-widget="subagentlab"]` | `initSubagentLab()` | Runtime lab: spawn a subagent, child background shell, `subagent_join` toggle, running/completed reports, parent compaction `<subagents>` block and same-session follow-ups |
 | Cheatsheet | `[data-widget="cheatsheet"]` | `initCheatsheet()` | Exists only in the cheatsheet view; renders grouped topic cards from `I18N[lang].cheatsheet.groups` (inline backtick code supported), each ending with `continueHtml("cheatsheet.<id>")`; cards carry `data-card` / `data-search` so the search box filters topics |
+| Multi-protocol wire shapes | `[data-widget="apiprotocol"]` | `initApiProtocol()` | Top of the API chapter: left column is the common LLMRequest (system/user/assistant+tool/tool) and the right column switches the encoded field shapes across Chat Completions / Responses / Messages / Gemini / Converse, with a stream event track and key differences below |
+| Model routing | `[data-widget="apiroute"]` | `initApiRoute()` | Top of the API chapter: four-layer strip (Model.Ref → pick API → Protocol → Api binding) + 8 Provider/model/package preset buttons showing catalog groups, recommended_api, first language API, package entrypoint override and the final URL/auth |
+| Compatibility switchboard | `[data-widget="apicompat"]` | `initApiCompat()` | Top of the API chapter: flip `maxTokensField` / `reasoningField` / `streamUsage` / `requireAssistantAfterTool` / `cacheFormat` and see the OpenAI-compatible request preview with highlighted fields update live |
 
 Steps for adding a widget:
 
 1. Add the widget name to `WIDGETS` in `build.mjs`;
-2. Write `:::widget <name>` at the appropriate place in `content/00-demo.md` or `content/00-lab.md` (and the English mirror); a new layout first needs `layout`/`WIDGETS`/path conventions in `build.mjs`;
+2. Write `:::widget <name>` at the appropriate place in `content/00-demo.md` / `content/00-lab.md` or a module chapter (and the English mirror); a new layout first needs `layout`/`WIDGETS`/path conventions in `build.mjs`;
 3. Add `init<Name>()` in `site/app.js` (read copy from `I18N[lang].<name>` — fill in both Chinese and English) and include it in `initWidgets()`, which re-initializes widgets on language switch;
 4. Add styles to `site/style.css` (reuse CSS variables, compatible with light/dark themes and mobile);
 5. Do not introduce external dependencies or network requests; ensure it opens offline via `file://`;

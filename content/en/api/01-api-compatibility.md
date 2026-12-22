@@ -13,6 +13,14 @@ source: OpenCode v2.6.7 (adc7011828)
 ---
 # API Compatibility Schemes: Protocol Differences and Implementation Routes
 
+You do not have to read the long text first: start with the three visual demos below — see how the same conversation looks in each protocol, how a model selects a protocol, and how compatibility switches change the request.
+
+:::widget apiprotocol
+
+:::widget apiroute
+
+:::widget apicompat
+
 :::detail Scope and source basis
 > Corresponding source: `packages/ai/src/{api,apis,provider,model,cache-policy,tool-history,async-tools,tool-updates,effort-updates,provider-error}.ts`, `packages/ai/src/protocols/{shared,openai-chat,open-responses,openai-responses,anthropic-messages,gemini,google-interactions,bedrock-converse,mistral-chat,cohere-chat}.ts`, `packages/ai/src/providers/*.ts`, `packages/ai/src/route/*`, `packages/core/src/{models-dev,model-resolver,aisdk,aisdk-native}.ts`, `packages/schema/src/{model-compatibility,provider,config/provider}.ts`
 

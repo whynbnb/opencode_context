@@ -868,6 +868,256 @@
           },
         ],
       },
+      apiprotocol: {
+        title: "同一段对话，五种 API 长什么样？",
+        sub: "左边是统一的 LLMRequest，右边是编码后的线格式；切换协议看字段如何搬家。",
+        publicLabel: "公共 LLMRequest",
+        wireLabel: "编码后的请求",
+        streamLabel: "流式响应回来时",
+        diffLabel: "记住这几条差别",
+        tabAria: "选择协议",
+        publicRows: [
+          { tag: "system", text: "你是 OpenCode，可以调用工具。" },
+          { tag: "user", text: "修复失败的测试" },
+          { tag: "assistant", text: "先推理 → 调用 run_shell({ command: \"bun test\" })" },
+          { tag: "tool", text: "run_shell 返回：2 failed" },
+        ],
+        protocols: [
+          {
+            id: "chat",
+            label: "Chat Completions",
+            badge: "chat-completions",
+            wire: [
+              { field: "messages[0]", shape: '{ role: "system", content: "…" }' },
+              { field: "messages[1]", shape: '{ role: "user", content: "…" }' },
+              { field: "messages[2]", shape: '{ role: "assistant", tool_calls: [...], reasoning_content: "…" }' },
+              { field: "messages[3]", shape: '{ role: "tool", tool_call_id: "call_1", content: "…" }' },
+            ],
+            stream: ["data: { choices[0].delta }", "tool_calls 参数分片", "finish_reason", "[DONE]"],
+            notes: [
+              "扁平 messages 数组；system 也在 messages 里",
+              "工具结果是 role: \"tool\" + tool_call_id",
+              "SSE data: chunk，最后以 [DONE] 结束",
+              "兼容开关最多：maxTokensField、reasoningField 等",
+            ],
+          },
+          {
+            id: "responses",
+            label: "Responses",
+            badge: "responses",
+            wire: [
+              { field: "input[0]", shape: '{ type: "message", role: "developer", content: "…" }' },
+              { field: "input[1]", shape: '{ type: "message", role: "user", content: [input_text] }' },
+              { field: "input[2..3]", shape: 'reasoning item + { type: "function_call", call_id, name, arguments }' },
+              { field: "input[4]", shape: '{ type: "function_call_output", call_id, output: "…" }' },
+            ],
+            stream: ["response.output_item.added", "response.function_call_arguments.delta", "response.output_item.done", "response.completed"],
+            notes: [
+              "typed input items，事件带名字",
+              "system 变成 input 第一条 developer message",
+              "默认 store: false，回放 encrypted reasoning",
+              "支持 /responses/compact、WebSocket 与 async tools",
+            ],
+          },
+          {
+            id: "messages",
+            label: "Anthropic Messages",
+            badge: "messages",
+            wire: [
+              { field: "system", shape: '[{ type: "text", text: "…", cache_control? }]' },
+              { field: "messages[0]", shape: '{ role: "user", content: [{ type: "text", text: "…" }] }' },
+              { field: "messages[1]", shape: '{ role: "assistant", content: [thinking, tool_use] }' },
+              { field: "messages[2]", shape: '{ role: "user", content: [{ type: "tool_result", tool_use_id, content }] }' },
+            ],
+            stream: ["message_start", "content_block_start(tool_use)", "content_block_delta(input_json_delta)", "content_block_stop → message_stop"],
+            notes: [
+              "system 是顶层字段，不在 messages 里",
+              "内容都是 block：text / image / thinking / tool_use",
+              "流式是具名 SSE 事件",
+              "显式 cache_control，最多 4 个断点",
+            ],
+          },
+          {
+            id: "gemini",
+            label: "Gemini",
+            badge: "generate-content",
+            wire: [
+              { field: "systemInstruction", shape: '{ parts: [{ text: "…" }] }' },
+              { field: "contents[0]", shape: '{ role: "user", parts: [{ text: "…" }] }' },
+              { field: "contents[1]", shape: '{ role: "model", parts: [thought, functionCall] }' },
+              { field: "contents[2]", shape: '{ role: "user", parts: [{ functionResponse: { … } }] }' },
+            ],
+            stream: ["candidates[0].content.parts", "text / functionCall 增量", "finishReason", "usageMetadata (+ continuationToken)"],
+            notes: [
+              "模型名在 URL 路径里",
+              "role 是 user / model，内容是 parts",
+              "functionCall / functionResponse 配对",
+              "输出被截断时用 continuationToken 续传",
+            ],
+          },
+          {
+            id: "converse",
+            label: "Bedrock Converse",
+            badge: "converse",
+            wire: [
+              { field: "system", shape: '[{ text: "…" }]' },
+              { field: "messages[0]", shape: '{ role: "user", content: [{ text: "…" }] }' },
+              { field: "messages[1]", shape: '{ role: "assistant", content: [reasoningContent, toolUse] }' },
+              { field: "messages[2]", shape: '{ role: "user", content: [{ toolResult: { … } }] }' },
+            ],
+            stream: ["messageStart", "contentBlockDelta(toolUse.input)", "contentBlockStop", "messageStop → metadata"],
+            notes: [
+              "响应是 AWS 二进制 event-stream",
+              "system / toolConfig / inferenceConfig 分字段",
+              "toolUse / toolResult 内容块",
+              "SigV4 或 bearer 签名，区域写进 host",
+            ],
+          },
+        ],
+      },
+      apiroute: {
+        title: "一个模型，怎么选中协议？",
+        sub: "点选 Provider / 模型或包入口，看路由规则、选中的协议与最终请求落点。",
+        layersLabel: "请求经过的四层",
+        layers: [
+          { num: "1", title: "Model.Ref", sub: "provider/model + variant" },
+          { num: "2", title: "选 API", sub: "catalog 分组 / recommended_api" },
+          { num: "3", title: "Protocol", sub: "LLMRequest ⇄ 原生 body" },
+          { num: "4", title: "Api 部署", sub: "path + auth + transport" },
+        ],
+        presetAria: "选择示例模型",
+        whyLabel: "为什么选中它",
+        targetLabel: "最终请求落点",
+        protocolLabel: "协议",
+        packageLabel: "Provider 包",
+        authLabel: "鉴权 / 元数据",
+        ruleLabel: "选择依据",
+        presets: [
+          {
+            id: "openai-responses",
+            label: "openai/gpt-5",
+            protocol: "Responses",
+            api: "responses",
+            pkg: "@opencode/ai/providers/openai",
+            endpoint: "POST https://api.openai.com/v1/responses",
+            auth: "Authorization: Bearer OPENAI_API_KEY",
+            rule: "catalog 分组",
+            why: "内置目录把 gpt-5 放在 responses 分组；未收录的 ID 也默认走第一个语言 API Responses。",
+          },
+          {
+            id: "openai-chat",
+            label: "openai/gpt-audio",
+            protocol: "Chat Completions",
+            api: "chat-completions",
+            pkg: "@opencode/ai/providers/openai",
+            endpoint: "POST https://api.openai.com/v1/chat/completions",
+            auth: "Authorization: Bearer OPENAI_API_KEY",
+            rule: "catalog 分组",
+            why: "目录把这 4 个音频/搜索模型列在 chat-completions 分组，状态仍走 OpenAI 官方端点。",
+          },
+          {
+            id: "anthropic-messages",
+            label: "anthropic/claude-fable-5",
+            protocol: "Anthropic Messages",
+            api: "messages",
+            pkg: "@opencode/ai/providers/anthropic",
+            endpoint: "POST https://api.anthropic.com/v1/messages?beta=true",
+            auth: "x-api-key: ANTHROPIC_API_KEY",
+            rule: "唯一 API",
+            why: "该 Provider 只提供 messages；目录 recommended_api 也是 messages，官方宿主路径带 ?beta=true。",
+          },
+          {
+            id: "google-gemini",
+            label: "google/gemini-2.5-pro",
+            protocol: "Gemini generateContent",
+            api: "generate-content",
+            pkg: "@opencode/ai/providers/google",
+            endpoint: "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse",
+            auth: "x-goog-api-key: GEMINI_API_KEY",
+            rule: "recommended_api",
+            why: "目录把 gemini-2.5-pro 的 recommended_api 标为 generate-content；模型名直接嵌进 URL 路径。",
+          },
+          {
+            id: "google-interactions",
+            label: "google/gemini-3.7-flash",
+            protocol: "Google Interactions",
+            api: "interactions",
+            pkg: "@opencode/ai/providers/google",
+            endpoint: "POST https://generativelanguage.googleapis.com/v1beta/interactions",
+            auth: "x-goog-api-key: GEMINI_API_KEY",
+            rule: "recommended_api",
+            why: "较新的 Gemini 模型在目录中推荐 interactions；同一个 Google Provider 同时挂载 Gemini 与 Interactions。",
+          },
+          {
+            id: "opencode-gateway",
+            label: "opencode/claude-fable-5",
+            protocol: "Anthropic Messages",
+            api: "messages",
+            pkg: "@opencode/ai/providers/opencode",
+            endpoint: "POST https://opencode.ai/inference/anthropic/v1/messages",
+            auth: "x-api-key: OPENCODE_API_KEY · metadataKey: anthropic",
+            rule: "catalog 分组",
+            why: "OpenCode 网关的内置目录把 Claude 放在 messages 分组；按协议使用 /inference/anthropic/v1 与对应的鉴权头。",
+          },
+          {
+            id: "compatible-chat",
+            label: "corp-gateway/gw-coder",
+            protocol: "Chat Completions",
+            api: "chat-completions",
+            pkg: "@opencode/ai/providers/openai-compatible",
+            endpoint: "POST https://llm.corp.example/v1/chat/completions",
+            auth: "Authorization: Bearer CORP_GATEWAY_API_KEY",
+            rule: "首个语言 API",
+            why: "通用包语言列表第一项是 Chat Completions；未收录的自定义模型默认使用第一个 API。",
+          },
+          {
+            id: "compatible-responses",
+            label: "corp-gateway/gw-responses-model",
+            protocol: "Responses",
+            api: "responses",
+            pkg: "@opencode/ai/providers/openai-compatible/responses",
+            endpoint: "POST https://llm.corp.example/v1/responses",
+            auth: "Authorization: Bearer CORP_GATEWAY_API_KEY",
+            rule: "包入口强制",
+            why: "package 指向 /responses 子路径，Provider.entrypoint 强制选中 Responses，无需额外配置。",
+          },
+        ],
+      },
+      apicompat: {
+        title: "兼容开关拨一拨：同一网关，请求怎么变？",
+        sub: "以 OpenAI-compatible 宿主为例；拨动开关，右侧实时预览请求体与它解决的问题。",
+        reset: "重置",
+        previewLabel: "请求预览（简化）",
+        activeLabel: "当前生效字段",
+        note: "真实实现中，这些字段写在 providers.<id>.compatibility 或模型级 compatibility；预览只保留关键字段，省略其余消息与参数。",
+        settings: {
+          maxTokensField: {
+            label: "输出上限字段",
+            hint: "宿主只认 max_tokens 时切过去",
+            options: { max_completion_tokens: "max_completion_tokens", max_tokens: "max_tokens" },
+          },
+          reasoningField: {
+            label: "推理回放字段",
+            hint: "历史助手消息带哪个推理字段",
+            options: { none: "不发", reasoning_content: "reasoning_content", reasoning: "reasoning" },
+          },
+          streamUsage: {
+            label: "流式用量",
+            hint: "关掉 stream_options.include_usage",
+            options: { off: "关", on: "开" },
+          },
+          requireAssistantAfterTool: {
+            label: "工具后补 assistant",
+            hint: "工具结果后插入一条 assistant 消息",
+            options: { off: "关", on: "开" },
+          },
+          cacheFormat: {
+            label: "显式缓存标记",
+            hint: "cache_control 放哪些位置",
+            options: { none: "不放", anthropic: "anthropic：tools+system+messages", alibaba: "alibaba：system+messages" },
+          },
+        },
+      },
       scenarios: {
         note: (n) => `点击在当前页面打开对应章节 · 共 ${n} 个问题`,
         more: (n) => `查看全部 ${n} 个问题 ↓`,
@@ -1717,6 +1967,256 @@
             ],
           },
         ],
+      },
+      apiprotocol: {
+        title: "One conversation, five API shapes",
+        sub: "The left side is the unified LLMRequest; the right side is the encoded wire format. Switch protocols to see fields move.",
+        publicLabel: "Common LLMRequest",
+        wireLabel: "Encoded request",
+        streamLabel: "Streaming response",
+        diffLabel: "Key differences to remember",
+        tabAria: "Choose protocol",
+        publicRows: [
+          { tag: "system", text: "You are OpenCode. You can call tools." },
+          { tag: "user", text: "Fix the failing test" },
+          { tag: "assistant", text: "Reason first → call run_shell({ command: \"bun test\" })" },
+          { tag: "tool", text: "run_shell returns: 2 failed" },
+        ],
+        protocols: [
+          {
+            id: "chat",
+            label: "Chat Completions",
+            badge: "chat-completions",
+            wire: [
+              { field: "messages[0]", shape: '{ role: "system", content: "…" }' },
+              { field: "messages[1]", shape: '{ role: "user", content: "…" }' },
+              { field: "messages[2]", shape: '{ role: "assistant", tool_calls: [...], reasoning_content: "…" }' },
+              { field: "messages[3]", shape: '{ role: "tool", tool_call_id: "call_1", content: "…" }' },
+            ],
+            stream: ["data: { choices[0].delta }", "tool_calls argument fragments", "finish_reason", "[DONE]"],
+            notes: [
+              "Flat messages array; system lives in messages too",
+              "Tool result is role: \"tool\" + tool_call_id",
+              "SSE data: chunks terminated by [DONE]",
+              "Most compatibility switches: maxTokensField, reasoningField…",
+            ],
+          },
+          {
+            id: "responses",
+            label: "Responses",
+            badge: "responses",
+            wire: [
+              { field: "input[0]", shape: '{ type: "message", role: "developer", content: "…" }' },
+              { field: "input[1]", shape: '{ type: "message", role: "user", content: [input_text] }' },
+              { field: "input[2..3]", shape: 'reasoning item + { type: "function_call", call_id, name, arguments }' },
+              { field: "input[4]", shape: '{ type: "function_call_output", call_id, output: "…" }' },
+            ],
+            stream: ["response.output_item.added", "response.function_call_arguments.delta", "response.output_item.done", "response.completed"],
+            notes: [
+              "Typed input items with named events",
+              "System becomes the first developer message in input",
+              "Default store: false; replay encrypted reasoning",
+              "Supports /responses/compact, WebSocket and async tools",
+            ],
+          },
+          {
+            id: "messages",
+            label: "Anthropic Messages",
+            badge: "messages",
+            wire: [
+              { field: "system", shape: '[{ type: "text", text: "…", cache_control? }]' },
+              { field: "messages[0]", shape: '{ role: "user", content: [{ type: "text", text: "…" }] }' },
+              { field: "messages[1]", shape: '{ role: "assistant", content: [thinking, tool_use] }' },
+              { field: "messages[2]", shape: '{ role: "user", content: [{ type: "tool_result", tool_use_id, content }] }' },
+            ],
+            stream: ["message_start", "content_block_start(tool_use)", "content_block_delta(input_json_delta)", "content_block_stop → message_stop"],
+            notes: [
+              "System is a top-level field, not in messages",
+              "Everything is a block: text / image / thinking / tool_use",
+              "Streaming uses named SSE events",
+              "Explicit cache_control, at most 4 breakpoints",
+            ],
+          },
+          {
+            id: "gemini",
+            label: "Gemini",
+            badge: "generate-content",
+            wire: [
+              { field: "systemInstruction", shape: '{ parts: [{ text: "…" }] }' },
+              { field: "contents[0]", shape: '{ role: "user", parts: [{ text: "…" }] }' },
+              { field: "contents[1]", shape: '{ role: "model", parts: [thought, functionCall] }' },
+              { field: "contents[2]", shape: '{ role: "user", parts: [{ functionResponse: { … } }] }' },
+            ],
+            stream: ["candidates[0].content.parts", "text / functionCall deltas", "finishReason", "usageMetadata (+ continuationToken)"],
+            notes: [
+              "Model name lives in the URL path",
+              "Roles are user / model and content is parts",
+              "functionCall / functionResponse pair up",
+              "Truncated output resumes with continuationToken",
+            ],
+          },
+          {
+            id: "converse",
+            label: "Bedrock Converse",
+            badge: "converse",
+            wire: [
+              { field: "system", shape: '[{ text: "…" }]' },
+              { field: "messages[0]", shape: '{ role: "user", content: [{ text: "…" }] }' },
+              { field: "messages[1]", shape: '{ role: "assistant", content: [reasoningContent, toolUse] }' },
+              { field: "messages[2]", shape: '{ role: "user", content: [{ toolResult: { … } }] }' },
+            ],
+            stream: ["messageStart", "contentBlockDelta(toolUse.input)", "contentBlockStop", "messageStop → metadata"],
+            notes: [
+              "Responses use AWS binary event-stream framing",
+              "system / toolConfig / inferenceConfig are separate fields",
+              "toolUse / toolResult content blocks",
+              "SigV4 or bearer signing; region lives in the host",
+            ],
+          },
+        ],
+      },
+      apiroute: {
+        title: "How does a model select a protocol?",
+        sub: "Pick a Provider / model or package entrypoint to see the routing rule, selected protocol and final request target.",
+        layersLabel: "Four layers a request passes through",
+        layers: [
+          { num: "1", title: "Model.Ref", sub: "provider/model + variant" },
+          { num: "2", title: "Pick API", sub: "catalog group / recommended_api" },
+          { num: "3", title: "Protocol", sub: "LLMRequest ⇄ native body" },
+          { num: "4", title: "Api binding", sub: "path + auth + transport" },
+        ],
+        presetAria: "Choose example model",
+        whyLabel: "Why this one",
+        targetLabel: "Final request target",
+        protocolLabel: "Protocol",
+        packageLabel: "Provider package",
+        authLabel: "Auth / metadata",
+        ruleLabel: "Selection rule",
+        presets: [
+          {
+            id: "openai-responses",
+            label: "openai/gpt-5",
+            protocol: "Responses",
+            api: "responses",
+            pkg: "@opencode/ai/providers/openai",
+            endpoint: "POST https://api.openai.com/v1/responses",
+            auth: "Authorization: Bearer OPENAI_API_KEY",
+            rule: "Catalog group",
+            why: "The bundled catalog puts gpt-5 in the responses group; unknown IDs also default to the first language API, Responses.",
+          },
+          {
+            id: "openai-chat",
+            label: "openai/gpt-audio",
+            protocol: "Chat Completions",
+            api: "chat-completions",
+            pkg: "@opencode/ai/providers/openai",
+            endpoint: "POST https://api.openai.com/v1/chat/completions",
+            auth: "Authorization: Bearer OPENAI_API_KEY",
+            rule: "Catalog group",
+            why: "The catalog lists these 4 audio/search models under chat-completions while still using OpenAI's official endpoint.",
+          },
+          {
+            id: "anthropic-messages",
+            label: "anthropic/claude-fable-5",
+            protocol: "Anthropic Messages",
+            api: "messages",
+            pkg: "@opencode/ai/providers/anthropic",
+            endpoint: "POST https://api.anthropic.com/v1/messages?beta=true",
+            auth: "x-api-key: ANTHROPIC_API_KEY",
+            rule: "Only API",
+            why: "This Provider serves only messages; the catalog recommends messages too, and the official host path carries ?beta=true.",
+          },
+          {
+            id: "google-gemini",
+            label: "google/gemini-2.5-pro",
+            protocol: "Gemini generateContent",
+            api: "generate-content",
+            pkg: "@opencode/ai/providers/google",
+            endpoint: "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse",
+            auth: "x-goog-api-key: GEMINI_API_KEY",
+            rule: "recommended_api",
+            why: "The catalog marks gemini-2.5-pro's recommended_api as generate-content; the model name is embedded in the URL path.",
+          },
+          {
+            id: "google-interactions",
+            label: "google/gemini-3.7-flash",
+            protocol: "Google Interactions",
+            api: "interactions",
+            pkg: "@opencode/ai/providers/google",
+            endpoint: "POST https://generativelanguage.googleapis.com/v1beta/interactions",
+            auth: "x-goog-api-key: GEMINI_API_KEY",
+            rule: "recommended_api",
+            why: "Newer Gemini models recommend interactions in the catalog; the same Google Provider mounts both Gemini and Interactions.",
+          },
+          {
+            id: "opencode-gateway",
+            label: "opencode/claude-fable-5",
+            protocol: "Anthropic Messages",
+            api: "messages",
+            pkg: "@opencode/ai/providers/opencode",
+            endpoint: "POST https://opencode.ai/inference/anthropic/v1/messages",
+            auth: "x-api-key: OPENCODE_API_KEY · metadataKey: anthropic",
+            rule: "Catalog group",
+            why: "The OpenCode gateway's bundled catalog groups Claude under messages; it uses /inference/anthropic/v1 and the matching auth header.",
+          },
+          {
+            id: "compatible-chat",
+            label: "corp-gateway/gw-coder",
+            protocol: "Chat Completions",
+            api: "chat-completions",
+            pkg: "@opencode/ai/providers/openai-compatible",
+            endpoint: "POST https://llm.corp.example/v1/chat/completions",
+            auth: "Authorization: Bearer CORP_GATEWAY_API_KEY",
+            rule: "First language API",
+            why: "The generic package lists Chat Completions first; custom models missing from a catalog fall back to the first API.",
+          },
+          {
+            id: "compatible-responses",
+            label: "corp-gateway/gw-responses-model",
+            protocol: "Responses",
+            api: "responses",
+            pkg: "@opencode/ai/providers/openai-compatible/responses",
+            endpoint: "POST https://llm.corp.example/v1/responses",
+            auth: "Authorization: Bearer CORP_GATEWAY_API_KEY",
+            rule: "Package entrypoint forces it",
+            why: "package points to the /responses subpath; Provider.entrypoint forces Responses without extra configuration.",
+          },
+        ],
+      },
+      apicompat: {
+        title: "Flip compatibility switches: same gateway, different request?",
+        sub: "Using an OpenAI-compatible host as the example. Flip switches to preview the request body and the problem each one solves live.",
+        reset: "Reset",
+        previewLabel: "Request preview (simplified)",
+        activeLabel: "Active fields",
+        note: "In the real implementation these fields live under providers.<id>.compatibility or model-level compatibility; the preview keeps only key fields and omits other messages and parameters.",
+        settings: {
+          maxTokensField: {
+            label: "Output limit field",
+            hint: "Switch when the host only accepts max_tokens",
+            options: { max_completion_tokens: "max_completion_tokens", max_tokens: "max_tokens" },
+          },
+          reasoningField: {
+            label: "Reasoning replay field",
+            hint: "Which reasoning field historical assistant messages carry",
+            options: { none: "Omit", reasoning_content: "reasoning_content", reasoning: "reasoning" },
+          },
+          streamUsage: {
+            label: "Stream usage",
+            hint: "Turns off stream_options.include_usage",
+            options: { off: "Off", on: "On" },
+          },
+          requireAssistantAfterTool: {
+            label: "Assistant after tool",
+            hint: "Inserts an assistant message after tool results",
+            options: { off: "Off", on: "On" },
+          },
+          cacheFormat: {
+            label: "Explicit cache markers",
+            hint: "Where cache_control markers go",
+            options: { none: "None", anthropic: "anthropic: tools+system+messages", alibaba: "alibaba: system+messages" },
+          },
+        },
       },
       scenarios: {
         note: (n) => `Click to open the matching chapter in this page · ${n} questions total`,
@@ -4580,6 +5080,255 @@
   }
   let renderedLang = DEFAULT_LANG
 
+  const apiwHead = (title, sub, badge) =>
+    `<div class="apiw-head"><div><div class="apiw-title">${esc(title)}</div><div class="apiw-sub">${esc(sub)}</div></div>` +
+    (badge ? `<span class="apiw-badge">${esc(badge)}</span>` : "") +
+    `</div>`
+
+  const initApiProtocol = () => {
+    const container = $('[data-widget="apiprotocol"]')
+    if (!container) return
+    const T = I18N[lang].apiprotocol
+    let active = 0
+    const render = () => {
+      const proto = T.protocols[active]
+      container.innerHTML =
+        `<div class="apiw apiw-proto">` +
+        apiwHead(T.title, T.sub, `Protocol × ${T.protocols.length}`) +
+        `<div class="apiw-tabs" role="tablist" aria-label="${esc(T.tabAria)}">` +
+        T.protocols
+          .map(
+            (p, i) =>
+              `<button class="apiw-tab${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-proto="${i}">` +
+              `<span class="apiw-tab-dot" aria-hidden="true"></span>${esc(p.label)}</button>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="apiw-proto-grid">` +
+        `<div class="apiw-panel">` +
+        `<div class="apiw-col-label">${esc(T.publicLabel)}</div>` +
+        T.publicRows
+          .map(
+            (r) =>
+              `<div class="apiw-pub-row"><span class="apiw-tag">${esc(r.tag)}</span><span class="apiw-row-text">${esc(r.text)}</span></div>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="apiw-arrow" aria-hidden="true">→</div>` +
+        `<div class="apiw-panel wire">` +
+        `<div class="apiw-col-label">${esc(T.wireLabel)} <span class="apiw-badge small">${esc(proto.badge)}</span></div>` +
+        proto.wire
+          .map(
+            (w) =>
+              `<div class="apiw-wire-row"><code class="apiw-field">${esc(w.field)}</code><code class="apiw-shape">${esc(w.shape)}</code></div>`,
+          )
+          .join("") +
+        `</div>` +
+        `</div>` +
+        `<div class="apiw-stream-row">` +
+        `<div class="apiw-col-label">${esc(T.streamLabel)}</div>` +
+        `<div class="apiw-stream-track">` +
+        proto.stream
+          .map(
+            (s, i) =>
+              (i ? `<span class="apiw-stream-arrow" aria-hidden="true">→</span>` : "") +
+              `<code class="apiw-frame">${esc(s)}</code>`,
+          )
+          .join("") +
+        `</div>` +
+        `</div>` +
+        `<div class="apiw-notes-wrap"><div class="apiw-col-label">${esc(T.diffLabel)}</div><ul class="apiw-notes">` +
+        proto.notes.map((n) => `<li>${esc(n)}</li>`).join("") +
+        `</ul></div>` +
+        `</div>`
+      for (const btn of $$("[data-api-proto]", container)) {
+        btn.addEventListener("click", () => {
+          active = Number(btn.dataset.apiProto)
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  const initApiRoute = () => {
+    const container = $('[data-widget="apiroute"]')
+    if (!container) return
+    const T = I18N[lang].apiroute
+    let active = 0
+    const render = () => {
+      const p = T.presets[active]
+      const endpoint = p.endpoint.replace(/^POST\s+/, "")
+      container.innerHTML =
+        `<div class="apiw apiw-route">` +
+        apiwHead(T.title, T.sub, "models.dev → Protocol → Api") +
+        `<div class="apiw-col-label">${esc(T.layersLabel)}</div>` +
+        `<div class="apiw-layers">` +
+        T.layers
+          .map(
+            (l) =>
+              `<div class="apiw-layer"><span class="apiw-layer-num">${esc(l.num)}</span><div><div class="apiw-layer-title">${esc(l.title)}</div><div class="apiw-layer-sub">${esc(l.sub)}</div></div></div>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="apiw-presets" role="tablist" aria-label="${esc(T.presetAria)}">` +
+        T.presets
+          .map(
+            (pr, i) =>
+              `<button class="apiw-preset${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-route="${i}">${esc(pr.label)}</button>`,
+          )
+          .join("") +
+        `</div>` +
+        `<div class="apiw-route-grid">` +
+        `<div class="apiw-card">` +
+        `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.whyLabel)}</span><span class="apiw-rule">${esc(p.rule)}</span></div>` +
+        `<p class="apiw-why">${esc(p.why)}</p>` +
+        `<div class="apiw-kv"><span>${esc(T.protocolLabel)}</span><span class="apiw-chip">${esc(p.protocol)}</span></div>` +
+        `<div class="apiw-kv"><span>API id</span><code>${esc(p.api)}</code></div>` +
+        `</div>` +
+        `<div class="apiw-card target">` +
+        `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.targetLabel)}</span></div>` +
+        `<div class="apiw-request"><span class="apiw-method">POST</span><code>${esc(endpoint)}</code></div>` +
+        `<div class="apiw-kv"><span>${esc(T.packageLabel)}</span><code>${esc(p.pkg)}</code></div>` +
+        `<div class="apiw-kv"><span>${esc(T.authLabel)}</span><code>${esc(p.auth)}</code></div>` +
+        `</div>` +
+        `</div>` +
+        `</div>`
+      for (const btn of $$("[data-api-route]", container)) {
+        btn.addEventListener("click", () => {
+          active = Number(btn.dataset.apiRoute)
+          render()
+        })
+      }
+    }
+    render()
+  }
+
+  const initApiCompat = () => {
+    const container = $('[data-widget="apicompat"]')
+    if (!container) return
+    const T = I18N[lang].apicompat
+    const DEFAULTS = {
+      maxTokensField: "max_completion_tokens",
+      reasoningField: "none",
+      streamUsage: true,
+      requireAssistantAfterTool: false,
+      cacheFormat: "none",
+    }
+    const KEYS = ["maxTokensField", "reasoningField", "streamUsage", "requireAssistantAfterTool", "cacheFormat"]
+    let state = { ...DEFAULTS }
+
+    const code = (text, cls = "") => `<span${cls ? ` class="${cls}"` : ""}>${esc(text)}</span>`
+    const prop = (name, value, hl = false) => {
+      const inner = `<span class="apiw-k">${esc(JSON.stringify(name))}</span>: ${value}`
+      return hl ? `<span class="apiw-hl">${inner}</span>` : inner
+    }
+    const str = (value) => `<span class="apiw-s">${esc(JSON.stringify(value))}</span>`
+    const bool = (value) => `<span class="apiw-b">${value}</span>`
+    const num = (value) => `<span class="apiw-n">${esc(String(value))}</span>`
+
+    const previewHtml = () => {
+      const cache = state.cacheFormat
+      const cacheMark = `<span class="apiw-hl"><span class="apiw-k">"cache_control"</span>: { <span class="apiw-k">"type"</span>: <span class="apiw-s">"ephemeral"</span> }</span>`
+      const lines = []
+      lines.push(`{`)
+      lines.push(`  ${prop("model", str("gw-coder"))},`)
+      lines.push(`  ${prop("stream", bool("true"))},`)
+      if (state.streamUsage)
+        lines.push(
+          `  <span class="apiw-hl"><span class="apiw-k">"stream_options"</span>: { <span class="apiw-k">"include_usage"</span>: <span class="apiw-b">true</span> }</span>,`,
+        )
+      lines.push(`  ${prop(state.maxTokensField, num(8192), true)},`)
+      lines.push(`  <span class="apiw-k">"messages"</span>: [`)
+      lines.push(
+        `    { <span class="apiw-k">"role"</span>: <span class="apiw-s">"system"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-s">"…"</span>${cache === "anthropic" || cache === "alibaba" ? `, ${cacheMark}` : ""} },`,
+      )
+      lines.push(
+        `    { <span class="apiw-k">"role"</span>: <span class="apiw-s">"user"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-s">"修复失败的测试"</span> },`,
+      )
+      lines.push(
+        `    { <span class="apiw-k">"role"</span>: <span class="apiw-s">"assistant"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-b">null</span>, <span class="apiw-k">"tool_calls"</span>: [ … ]${state.reasoningField !== "none" ? `, ${prop(state.reasoningField, str("…"), true)}` : ""} },`,
+      )
+      lines.push(
+        `    { <span class="apiw-k">"role"</span>: <span class="apiw-s">"tool"</span>, <span class="apiw-k">"tool_call_id"</span>: <span class="apiw-s">"call_1"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-s">"2 failed"</span> },`,
+      )
+      if (state.requireAssistantAfterTool)
+        lines.push(
+          `    <span class="apiw-hl">{ <span class="apiw-k">"role"</span>: <span class="apiw-s">"assistant"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-s">"Done."</span> }</span>,`,
+        )
+      lines.push(
+        `    { <span class="apiw-k">"role"</span>: <span class="apiw-s">"user"</span>, <span class="apiw-k">"content"</span>: <span class="apiw-s">"继续"</span>${cache === "anthropic" ? `, ${cacheMark}` : ""} },`,
+      )
+      lines.push(`  ],`)
+      const toolsLine =
+        cache === "anthropic"
+          ? `  <span class="apiw-k">"tools"</span>: [ { <span class="apiw-k">"type"</span>: <span class="apiw-s">"function"</span>, <span class="apiw-k">"function"</span>: { … }, ${cacheMark} } ]`
+          : `  <span class="apiw-k">"tools"</span>: [ { <span class="apiw-k">"type"</span>: <span class="apiw-s">"function"</span>, <span class="apiw-k">"function"</span>: { … } } ]`
+      lines.push(toolsLine)
+      lines.push(`}`)
+      return lines.join("\n")
+    }
+
+    const render = () => {
+      const controls = KEYS.map((key) => {
+        const field = T.settings[key]
+        const boolean = key === "streamUsage" || key === "requireAssistantAfterTool"
+        const entries = Object.entries(field.options)
+        return (
+          `<div class="apiw-control">` +
+          `<div class="apiw-control-head"><span class="apiw-control-label">${esc(field.label)}</span><code>${esc(key)}</code></div>` +
+          `<div class="apiw-seg" role="group" aria-label="${esc(field.label)}">` +
+          entries
+            .map(([value, label]) => {
+              const active = boolean ? (value === "on") === state[key] : value === state[key]
+              return `<button class="apiw-seg-btn${active ? " active" : ""}" type="button" aria-pressed="${active}" data-api-compat="${esc(key)}" data-value="${esc(value)}">${esc(label)}</button>`
+            })
+            .join("") +
+          `</div>` +
+          `<div class="apiw-hint">${esc(field.hint)}</div>` +
+          `</div>`
+        )
+      }).join("")
+      const activeChips = KEYS.map((key) => {
+        const value = state[key]
+        return `<code class="apiw-active-chip">${esc(key)}: ${esc(JSON.stringify(value))}</code>`
+      }).join("")
+      container.innerHTML =
+        `<div class="apiw apiw-compat">` +
+        apiwHead(T.title, T.sub, "compatibility") +
+        `<div class="apiw-compat-grid">` +
+        `<div class="apiw-controls">` +
+        controls +
+        `<button class="apiw-reset" type="button" data-api-compat-reset>${esc(T.reset)}</button>` +
+        `</div>` +
+        `<div class="apiw-preview-wrap">` +
+        `<div class="apiw-preview-head"><span class="apiw-card-title">${esc(T.previewLabel)}</span>` +
+        `<button class="apiw-reset" type="button" data-api-compat-reset>${esc(T.reset)}</button></div>` +
+        `<pre class="apiw-preview" aria-live="polite">${previewHtml()}</pre>` +
+        `<div class="apiw-col-label">${esc(T.activeLabel)}</div><div class="apiw-active">${activeChips}</div>` +
+        `</div>` +
+        `</div>` +
+        `<p class="apiw-note">${esc(T.note)}</p>` +
+        `</div>`
+      for (const btn of $$("[data-api-compat]", container)) {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.apiCompat
+          const value = btn.dataset.value
+          if (key === "streamUsage" || key === "requireAssistantAfterTool") state[key] = value === "on"
+          else state[key] = value
+          render()
+        })
+      }
+      for (const btn of $$("[data-api-compat-reset]", container)) {
+        btn.addEventListener("click", () => {
+          state = { ...DEFAULTS }
+          render()
+        })
+      }
+    }
+    render()
+  }
+
   const initWidgets = () => {
     initPipeline()
     initBudget()
@@ -4592,6 +5341,9 @@
     initShellLab()
     initSubagentLab()
     initCheatsheet()
+    initApiProtocol()
+    initApiRoute()
+    initApiCompat()
   }
   const refreshViewBindings = () => {
     levelButtons = $$("[data-level-filter]")

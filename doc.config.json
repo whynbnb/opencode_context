@@ -2,7 +2,7 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、API 协议兼容、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
-  "docVersion": "4.21.0",
+  "docVersion": "4.22.0",
   "updated": "2026-12-22",
   "source": {
     "name": "opencode",
@@ -207,7 +207,7 @@
       "title": "API 协议兼容",
       "eyebrow": "Module 06 · API Protocols",
       "tagline": "Chat Completions、Responses、Messages、Gemini、Converse 等线协议的差别、兼容开关与实现路线。",
-      "description": "把 @opencode/ai 的协议层摊开看：统一 LLMRequest 如何经 Protocol 编解码成不同厂商 API；OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent 与 Google Interactions、Bedrock Converse 及 Mantle、Azure 多协议、Mistral 与 Cohere 的请求和流式差异；Provider / Api / Protocol 分层、models.dev 路由与 recommended_api、openai-compatible / anthropic-compatible 包与兼容性字段；以及接入新 Provider / 新协议与排障的实现路线。",
+      "description": "把 @opencode/ai 的协议层摊开看：统一 LLMRequest 如何经 Protocol 编解码成不同厂商 API；OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent 与 Google Interactions、Bedrock Converse 及 Mantle、Azure 多协议、Mistral 与 Cohere 的请求和流式差异；Provider / Api / Protocol 分层、models.dev 路由与 recommended_api、openai-compatible / anthropic-compatible 包与兼容性字段；以及接入新 Provider / 新协议与排障的实现路线。章节顶部带 3 个可视化演示：同一段对话在 5 种协议里的形态、模型如何选中协议、兼容开关拨动后的请求预览。",
       "tags": [
         "API 兼容",
         "Chat Completions",
@@ -611,7 +611,7 @@
         "title": "API Protocols & Compatibility",
         "eyebrow": "Module 06 · API Protocols",
         "tagline": "Wire-level differences, compatibility switches and implementation routes across Chat Completions, Responses, Messages, Gemini, Converse and more.",
-        "description": "A close look at the @opencode/ai protocol layer: how a unified LLMRequest is encoded into each vendor API by a Protocol; request and streaming differences across OpenAI Chat Completions (completions) and compatible hosts, Open Responses / OpenAI Responses, Anthropic Messages, Gemini generateContent and Google Interactions, Bedrock Converse and Mantle, Azure multi-protocol hosts, Mistral and Cohere; Provider / Api / Protocol layering, models.dev routing and recommended_api, the openai-compatible / anthropic-compatible packages and compatibility fields; plus implementation routes for adding a Provider or protocol and troubleshooting incompatibilities.",
+        "description": "A close look at the @opencode/ai protocol layer: how a unified LLMRequest is encoded into each vendor API by a Protocol; request and streaming differences across OpenAI Chat Completions (completions) and compatible hosts, Open Responses / OpenAI Responses, Anthropic Messages, Gemini generateContent and Google Interactions, Bedrock Converse and Mantle, Azure multi-protocol hosts, Mistral and Cohere; Provider / Api / Protocol layering, models.dev routing and recommended_api, the openai-compatible / anthropic-compatible packages and compatibility fields; plus implementation routes for adding a Provider or protocol and troubleshooting incompatibilities. The chapter opens with three visual demos: the same conversation in five protocols, an API-selection route explorer and a compatibility switchboard.",
         "tags": [
           "API compatibility",
           "Chat Completions",

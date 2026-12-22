@@ -30,7 +30,7 @@ const DOCS_DIR = path.join(ROOT, "docs")
 const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
-const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet", "runtimeflow", "jobflow", "shelllab", "subagentlab"])
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet", "runtimeflow", "jobflow", "shelllab", "subagentlab", "apiprotocol", "apiroute", "apicompat"])
 const LAB_WIDGETS = new Set(["runtimeflow", "jobflow", "shelllab", "subagentlab"])
 const routeHub = (anchor = "") => `#/hub${anchor ? `/${anchor}` : ""}`
 const routeDemo = (anchor = "") => `#/demo${anchor ? `/${anchor}` : ""}`
@@ -757,8 +757,12 @@ function parseChapter(file, raw, options = {}) {
     const widget = WIDGET_RE.exec(line)
     if (widget) {
       flushParagraph()
-      if (!demo && !cheatsheet && !lab)
-        throw new BuildError(file, lineNumber, ":::widget is only supported in the demo, lab and cheatsheet layouts")
+      if (!demo && !cheatsheet && !lab && !options.module)
+        throw new BuildError(
+          file,
+          lineNumber,
+          ":::widget is only supported in module chapters, the demo, lab and cheatsheet layouts",
+        )
       if (containerStack.length)
         throw new BuildError(file, lineNumber, ":::widget cannot be nested inside :::card or :::detail")
       const name = widget[1]

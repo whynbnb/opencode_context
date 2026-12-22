@@ -26,7 +26,7 @@ tagline: OpenCode 2.x 是一个事件驱动、本地服务化的编码代理。�
 :::card 原理为主
 - 安全边界单独成模块：信任边界、鉴权、密钥脱敏、数据落盘与隐私范围。
 - 提示词如何注入、AGENTS.md 如何热更新与缓存如何保持，见 [提示词注入与缓存保持](open:14-prompt-injection-cache)。
-- 不同 LLM API（Chat Completions、Responses、Messages、Gemini、Converse 等）的差别、兼容开关与实现路线见 [API 协议兼容](open:api-01-api-compatibility)。
+- 不同 LLM API（Chat Completions、Responses、Messages、Gemini、Converse 等）的差别、兼容开关与实现路线见 [API 协议兼容](open:api-01-api-compatibility)，章节顶部有 3 个可视化演示。
 - 这是一份原理导向的架构说明书，只配少量上手说明与配置配方，不写逐步操作教程。
 :::
 

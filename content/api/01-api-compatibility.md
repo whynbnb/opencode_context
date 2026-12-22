@@ -13,6 +13,14 @@ source: OpenCode v2.6.7 (adc7011828)
 ---
 # API 兼容方案：协议差异与实现路线
 
+不用先读长文：先玩下面三个可视化演示——看同一段对话在各协议里的形态、模型如何选中协议、兼容开关怎样改变请求。
+
+:::widget apiprotocol
+
+:::widget apiroute
+
+:::widget apicompat
+
 :::detail 范围与源码依据
 > 对应源码：`packages/ai/src/{api,apis,provider,model,cache-policy,tool-history,async-tools,tool-updates,effort-updates,provider-error}.ts`、`packages/ai/src/protocols/{shared,openai-chat,open-responses,openai-responses,anthropic-messages,gemini,google-interactions,bedrock-converse,mistral-chat,cohere-chat}.ts`、`packages/ai/src/providers/*.ts`、`packages/ai/src/route/*`、`packages/core/src/{models-dev,model-resolver,aisdk,aisdk-native}.ts`、`packages/schema/src/{model-compatibility,provider,config/provider}.ts`
 

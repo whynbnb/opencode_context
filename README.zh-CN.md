@@ -10,7 +10,7 @@
 - **运行时实验台**：同一单页内的独立可视化视图（`#/lab`），用 4 个互动沙盘演示后台任务、子代理与 Shell；会话与存储、代理与技能、工具与权限模块下新增对应细化章节。
 - **提示词注入与缓存契约**：上下文机制最后一章串起 AGENTS.md 的发现监听与热更新、日期/环境等指令注入，以及保持缓存前缀稳定的 Provider 断点与缓存契约。
 - **会话搜索与全局记忆**：会话与存储补充 SQLite FTS5 会话全文搜索索引、后台构建与 `opencode.session.*` 工具；配置与扩展说明 `home_memory` 个人工作区与每日维护会话。
-- **API 协议兼容**：顶栏独立标签与模块（`#/m/api`）系统说明不同 LLM 线协议的兼容方案——OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关，附横向对照表、兼容开关与接入实现路线。
+- **API 协议兼容**：顶栏独立标签与模块（`#/m/api`）系统说明不同 LLM 线协议的兼容方案——OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关，附横向对照表、兼容开关与接入实现路线，章节顶部还有 3 个交互式可视化演示（同对话多协议线格式、模型选路、兼容开关面板）。
 - **阅读进度与续读**：章节可手动标记已读（滚过章节也会自动标记），模块卡片显示进度，首页可一键继续上次阅读；每章提供可折叠的本节目录。
 - 只覆盖 **2.0+ 架构**；版本差异模块另附一条历史时间线（前身、v0、v1）作为背景，架构事实仍以 2.0+ 为准。
 - 当前对照源码：`opencode v2.6.7`（提交 `adc7011828`），位于本地 `sample/opencode/`，已在 `.gitignore` 中忽略，不随本仓库分发。版本差异以 git tag 为分析节点，从 `v2.6.0` 起（`v2.6.1`、`v2.6.3`、`v2.6.4`、`v2.6.5`、`v2.6.6`、`v2.6.7`），更早的 tag 忽略；发展时间线单独梳理前身、v0 与 v1 阶段作为历史背景。
@@ -24,7 +24,7 @@
 | 03 | 代理与技能 | `#/m/agent` | 3 章：Agent 字段与内置角色、配置/Markdown 加载与权限合并、斜杠命令模板、SKILL.md 技能、子代理派发与回报；SubagentJob 周期、`state="running"` 回报、压缩后的 `<subagents>` 列表、续聊与取消 |
 | 04 | 工具与权限 | `#/m/tools` | 3 章：工具注册/执行管线/模型策略快照、内置工具、Code Mode（含无状态 `llm()`）；Shell 命令解析、权限规则层叠、审批与保存授权、外部目录/密钥保护、托管策略；Shell 工具执行全流程（非交互环境、超时转后台、持久 Shell、输出捕获与截断） |
 | 05 | 模型与 Provider | `#/m/model` | Provider 接入包与内置插件、models.dev 目录、模型 Ref/变体、凭据/OAuth/身份、@opencode/ai 协议适配、错误分类与重试 |
-| 06 | API 协议兼容 | `#/m/api` | 1 章：OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关的请求/流式差异；Provider / Api / Protocol / Endpoint 分层与模型选路；models.dev 路由、openai-compatible / anthropic-compatible 包与 compatibility / capabilities 字段；编译管线、接入新协议步骤、横向对照与排障 |
+| 06 | API 协议兼容 | `#/m/api` | 1 章 + 顶部 3 个交互式可视化演示（同对话多协议线格式、模型选路、兼容开关面板）：OpenAI Chat Completions（completions）与兼容宿主、Open Responses / OpenAI Responses、Anthropic Messages、Gemini generateContent / Interactions、Bedrock Converse / Mantle、Azure 多协议宿主、Mistral、Cohere 与聚合网关的请求/流式差异；Provider / Api / Protocol / Endpoint 分层与模型选路；models.dev 路由、openai-compatible / anthropic-compatible 包与 compatibility / capabilities 字段；编译管线、接入新协议步骤、横向对照与排障 |
 | 07 | 配置与扩展 | `#/m/extend` | 3 章：配置发现与层叠、JSONC 变量替换、归一化迁移、热重载、Flags、插件来源与钩子域、内置插件（含 `home_memory` 个人工作区与每日维护会话）、MCP 生命周期与连接池、Formatter；扩展开发入门（最小可运行插件、Effect 写法、变换域与钩子回调速查、自定义工具与 Provider 包示例、HTTP/`@opencode/client`/`@opencode/sdk` 调用与调试） |
 | 08 | 配置手册 | `#/m/config` | 2 章：可配置项全景（模型与 Provider、Agent 身份与提示词、权限与策略、压缩与媒体、工具环境、MCP 与插件、运行时开关）及默认值/默认关闭清单；可直接套用的 JSONC / Markdown 配方（权限边界、自定义 Agent、OpenAI 兼容网关与模型覆盖、压缩调优、MCP 与插件、公司身份与 Flags） |
 | 09 | 服务与客户端 | `#/m/server` | 6 章：依赖分层、Effect HttpApi 与 OpenAPI/客户端生成、鉴权/配对/服务发现、`/api/event` SSE；CLI 与后台服务、远程机器、worktree、自动化；PTY 与持久终端（守护进程/票据/handoff）；ACP 协议服务器；TUI 架构（Solid + OpenTUI）；Desktop 架构（Rust/Rune） |
@@ -49,7 +49,7 @@
 7. **路由与深链**：`#/m/context/h-…`、`#/m/context/ch-…`、`#/demo/widget-…`、`#/lab/widget-…`、`#/hub/modules` 可收藏/刷新；旧的纯锚点 `#ch-…`、`#h-…`、`#widget-…` 会自动映射到对应视图并规范化为 `#/…` 路由。
 8. **继续看**：演示与运行时实验台组件里的「继续看」按 `continue-links.json` 多对多映射直达对应章节小节，被引用小节末尾有「演示里提到」或「运行时演示里」可切回 `#/demo/widget-…` 或 `#/lab/widget-…`。
 9. **打印**：模块视图整页打印时卡片与所有折叠的详细内容都会自动展开；演示与实验台视图打印前自动展开组件内折叠细节。
-10. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个上下文演示组件 + 4 个运行时实验台组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
+10. **中英文切换**：顶栏 `EN` / `中文` 按钮在中文与英文之间切换，选择存入 `localStorage["opencode-context-doc-lang"]`（刷新后保持）；切换时 `site/app.js` 用 `docs/index.html` 末尾的 `<template data-lang="en" data-view-key="…">` 就地替换各 `.spa-view` 的内容并重新初始化互动组件（6 个上下文演示组件 + 4 个运行时实验台组件 + 3 个 API 协议演示组件 + 速查卡）——不重新加载页面、不改变 hash，当前锚点与滚动位置（并排时两栏各自的 `scrollTop`）保持不变；导航、标题、搜索占位、分栏条、主题/打印按钮文案与组件文案随 `I18N[lang]` 更新。英文视图与中文共享同一组锚点 id（英文按标题顺序复用中文标题 id），深链在两种语言下都有效。
 11. **速查卡 `#/cheatsheet`**：独立于模块章节的视图：三步上手 + 4 组 15 张主题卡片（跑起来、每天都会用、安全边界、定制与排障）。每张卡片底部用「继续看」直达详细章节小节，被引用的小节末尾会出现「速查卡提到」反链；搜索框可过滤主题卡片。
 12. **版本差异 `#/m/versions`**：以 git tag 为分析节点，逐版（`v2.6.0 → v2.6.1 → v2.6.3 → v2.6.4 → v2.6.5 → v2.6.6 → v2.6.7`）只标记与架构模块相关的差异与新增功能，并给出按模块整理的正文索引；模块内还附一条可视化功能里程碑时间线，覆盖前身（初代 Go agent / TermAI）、与 Crush 的分流、TypeScript 重写、v0、v1 与 v2。
 13. **全站搜索 `Ctrl/⌘+K` 或顶栏「全站搜索」按钮**：覆盖全部章节标题与正文的搜索浮层（中英文各自索引），按相关度排序（标题命中优先），结果带高亮关键词的上下文片段，支持空格分隔多关键词，`↑`/`↓` 选择、`Enter` 在当前页面直达对应章节/小节锚点、`Esc` 关闭；旁边的输入框（`/`）仍只过滤当前视图（模块卡片、章节卡片、速查卡与本地目录）。
@@ -83,7 +83,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 ├── build.mjs             # 零依赖生成器：front matter、单页全部视图、卡片/详细指令、校验
 ├── site/
 │   ├── style.css         # 主题、单页视图、并排分栏、互动组件、打印
-│   └── app.js            # 单页 hash 路由、位置记忆、搜索筛选、深链 + 11 个互动组件
+│   └── app.js            # 单页 hash 路由、位置记忆、搜索筛选、深链 + 14 个互动组件
 ├── content/
 │   ├── 00-start.md       # 首页视图（layout: landing）
 │   ├── 00-demo.md        # 上下文互动演示视图（layout: demo，含 :::widget）
@@ -92,7 +92,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 │   ├── context/          # 01-overview.md … 14-prompt-injection-cache.md
 │   ├── session/          # 4 章：事件存储、Job/回退/Blob/KV、后台任务生命周期、会话全文搜索（FTS5）
 │   ├── agent/ model/ extend/ config/   # agent 3 章（子代理）；model/extend/config 为 2/3/2 章
-│   ├── api/              # 1 章：Chat Completions、Responses、Messages、Gemini、Converse 等 API 协议兼容与差异
+│   ├── api/              # 1 章 + 3 个可视化演示：Chat Completions、Responses、Messages、Gemini、Converse 等 API 协议兼容与差异
 │   ├── tools/            # 3 章：工具注册、Shell/权限引擎、Shell 执行
 │   ├── server/           # 6 章：HTTP API/SSE、客户端与自动化、PTY 与持久终端、ACP、TUI 架构、Desktop 架构
 │   ├── versions/         # 版本差异：01-overview … 04-v2-6-4、06-v2-6-5 … 08-v2-6-7（以 git tag 为节点）+ 05-milestones 时间线
@@ -116,7 +116,7 @@ node build.mjs --check   # 校验 docs/index.html 是否与 content/ 同步
 - **对照源码更新后**：按 [`content/meta/01-maintenance.md`](content/meta/01-maintenance.md) 的同步流程操作——拉取 tag，以 `doc.config.json` 记录的 tag 为起点逐个对比新 tag（`git diff <旧tag> <新tag>`），在 `content/versions/` 按 tag 记录与架构模块相关的差异与新增功能，按模块核对清单更新受影响章节，更新 `doc.config.json` 的 `source.version`、`source.commit`、`source.tag`、`docVersion`、`updated`，在 `CHANGELOG.md` 记录，最后 `node build.mjs` 并提交。
 - **新增章节**：在对应 `content/<module>/` 下按序号命名（如 `03-xxx.md`），补齐 front matter（`level`、`minutes`、`summary`、`tags`、`questions`，技术模块还需 `source: OpenCode v2.6.7 (adc7011828)` 且与 `doc.config.json` 对齐）；每个 `##` 小节用简洁的 `:::card` 摘要卡片 + 默认折叠的 `:::detail` 承载源码级内容；结尾包含「源码索引 / Source Index」H2 小节；并在 `content/en/<module>/` 写**同名**英文译文（标题层级与 `:::card` / `:::detail` 指令序列均与中文一致，`level` 写 `beginner` / `advanced` / `deep`）；构建器校验编号连续、双语标题与指令结构、源码元数据与 JSONC 代码块语法。
 - **新增模块**：在 `content/<id>/` 写 `01-*.md…`（并在 `content/en/<id>/` 写英文镜像），把模块元数据加入 `doc.config.json` 的 `modules`（`relations` 可互相引用），并在 `en.modules` 补齐英文文案与关系说明。
-- **新增互动组件**：在 `content/00-demo.md` / `content/00-lab.md` 与英文镜像的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单（`LAB_WIDGETS` 决定继续看反链指向实验台）和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），并在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
+- **新增互动组件**：在 `content/00-demo.md` / `content/00-lab.md`（或模块章节，如 API 章节）与英文镜像的相同位置写 `:::widget <name>`，在 `build.mjs` 的 `WIDGETS` 白名单（`LAB_WIDGETS` 决定继续看反链指向实验台）和 `site/app.js` 中实现（中英文文案分别放进 `I18N.zh` / `I18N.en`），需要时在 `continue-links.json` 登记「继续看」来源（英文目标补 `labelEn` / `sectionEn`）。
 - **双语同步**：英文源与中文源在文件名、标题层级、`:::card` / `:::detail` 指令布局、`:::widget` 位置上必须一致；模块文案在 `doc.config.json` 的 `en` 块；`continue-links.json` 每个来源带 `labelEn`、每个目标带 `sectionEn` 与 `labelEn`。
 - **Markdown 子集**：标题、段落、列表、表格、引用块、围栏代码块、分隔线、行内格式化、`open:<slug>|<小节片段>` 深链，以及卡片优先章节使用的 `:::card [标题]` / `:::detail [标题]`（不可嵌套，以单独一行 `:::` 结束）；不支持原始 HTML。
 - **可复现构建**：生成产物不写入当前时间，`--check` 可在 CI 中防止忘记重建页面。
