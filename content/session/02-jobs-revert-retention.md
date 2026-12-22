@@ -168,6 +168,7 @@ Undo 的持久层分三步，`session/revert.ts` 负责文件，projector 负责
 - **位置**：`Global` 解析 `data / cache / config / state / log` 等目录；SQLite 文件在 data 目录下，名称为 `opencode.db`（除 `latest` / `dev` / `beta` / `next` / `prod` 外的通道会带 `-<channel>` 后缀，可用 `OPENCODE_DB` 覆盖）。数据库文件打开时收紧为仅属主可读写（POSIX `0600`）。
 - **SQLite 设置**：WAL 日志、`synchronous = NORMAL`、`busy_timeout = 5000`、`cache_size = -64000`、`foreign_keys = ON`（在非原生托管事务的平台才设置 PRAGMA，如 Durable Object 由平台强制外键）。迁移与旧版凭据导入在启动时由 `DatabaseMigration` 串行执行。
 - **事件日志**：`EventLogger`（`event-logger.ts`）只对少量关键事件（`agent.updated`、`provider.updated`、`model.updated`、`command.updated`、`config.updated`）写 info 日志，避免把每步流式事件都刷进日志。
+- **搜索派生表**：开启 `sqlite_fts` 后，同一个数据库还会包含 `session_search*` FTS5 表、文档表与触发器；它们随会话表更新，关闭 flag 后仍保留并继续维护，详见 [会话全文搜索](open:session-04-session-search)。
 - **清理**：`FileRetention.cleanup` 按保留期扫描并删除超期文件（并发 8），shell 输出与工具输出各自声明 7 天；Blob 回收由自身定时器完成。
 :::
 

@@ -2,8 +2,8 @@
   "title": "OpenCode 2.x 架构全景 · 交互式文档",
   "shortTitle": "OpenCode 2.x",
   "description": "单页应用、按模块阅读的 OpenCode 2.0+ 交互式架构文档：上下文机制、会话与存储、代理与技能、工具与权限、模型与 Provider、配置与扩展、配置手册、服务与客户端、版本差异、参考手册、安全与隐私，各自成视图又互相链接，全部切换都在同一页面内完成；另有独立的上下文演示与运行时实验台（后台任务、子代理、Shell）。",
-  "docVersion": "4.19.0",
-  "updated": "2026-12-21",
+  "docVersion": "4.20.0",
+  "updated": "2026-12-22",
   "source": {
     "name": "opencode",
     "version": "2.6.7",
@@ -63,13 +63,14 @@
       "title": "会话与存储",
       "eyebrow": "Module 02 · Session & Storage",
       "tagline": "事件溯源、事务内投影、回退快照、Job 后台任务、通知恢复与数据保留。",
-      "description": "会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 注册表与持久行、block / background / wait、合成通知与 doorbell、重启恢复与取消、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV。",
+      "description": "会话状态如何落进 SQLite：持久事件与短暂事件的分工、projector 在同一事务里维护哪些表、Inbox 与消息行的关系、Job 注册表与持久行、block / background / wait、合成通知与 doorbell、重启恢复与取消、Undo/Redo 的 staged / clear / commit、内容寻址 Blob 与 KV，以及 SQLite FTS5 会话全文搜索（索引布局、触发器、后台构建与 opencode.session.* 工具）。",
       "tags": [
         "事件溯源",
         "SQLite",
         "Job",
         "回退",
-        "Blob"
+        "Blob",
+        "会话搜索"
       ],
       "relations": [
         {
@@ -480,13 +481,14 @@
         "title": "Sessions & Storage",
         "eyebrow": "Module 02 · Session & Storage",
         "tagline": "Event sourcing, in-transaction projection, revert snapshots, background Jobs, notifications and retention.",
-        "description": "How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, the Job registry and durable rows, block / background / wait, synthetic notifications and the doorbell, restart recovery and cancellation, Undo/Redo staged / clear / commit, content-addressed Blobs and KV.",
+        "description": "How session state lands in SQLite: the split between durable and ephemeral events, which tables projectors maintain inside the same transaction, how the inbox relates to message rows, the Job registry and durable rows, block / background / wait, synthetic notifications and the doorbell, restart recovery and cancellation, Undo/Redo staged / clear / commit, content-addressed Blobs and KV, and SQLite FTS5 session full-text search (index layouts, triggers, background build and the opencode.session.* tools).",
         "tags": [
           "Event sourcing",
           "SQLite",
           "Job",
           "Revert",
-          "Blob"
+          "Blob",
+          "Session search"
         ],
         "relations": {
           "context": "Inbox delivery, revert commit and compaction landing all write tables through event projection",

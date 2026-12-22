@@ -168,6 +168,7 @@ Key points:
 - **Location**: `Global` resolves `data / cache / config / state / log` and other directories; the SQLite file lives in the data directory named `opencode.db` (channels other than `latest` / `dev` / `beta` / `next` / `prod` get a `-<channel>` suffix; can be overridden with `OPENCODE_DB`). Database files are tightened to owner-only read/write on open (POSIX `0600`).
 - **SQLite settings**: WAL journal, `synchronous = NORMAL`, `busy_timeout = 5000`, `cache_size = -64000`, `foreign_keys = ON` (PRAGMA is only set on platforms without native managed transactions; e.g. Durable Object enforces foreign keys itself). Migrations and legacy credential import are run serially at startup by `DatabaseMigration`.
 - **Event log**: `EventLogger` (`event-logger.ts`) writes info logs only for a few key events (`agent.updated`, `provider.updated`, `model.updated`, `command.updated`, `config.updated`) to avoid flushing every streaming event step into the log.
+- **Search derived tables**: once `sqlite_fts` is enabled, the same database also holds the `session_search*` FTS5 table, document table and triggers; they follow session-table updates and remain maintained even after the flag is turned off — see [Session Full-Text Search](open:session-04-session-search).
 - **Cleanup**: `FileRetention.cleanup` scans and deletes expired files according to retention periods (concurrency 8); shell output and tool output each declare 7 days; Blob reclamation is handled by its own timer.
 :::
 

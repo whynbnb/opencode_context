@@ -51,6 +51,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | Location 位置 | 一个会话/工具操作所处的工作目录上下文，可带项目、工作区与远程机器信息。 | [会话如何落库](open:session-01-event-store) |
 | 项目 Project | 工作目录所属的项目记录，用于配置覆盖、快照、Blob 与权限作用域。 | [事件流与投影](open:session-01-event-store) |
 | Worktree 工作树 | 依附于 Git 仓库的独立检出目录，可在其中开启新会话而不影响主工作区。 | [客户端与自动化](open:server-02-clients-automation-runtime) |
+| 会话全文搜索 Session search | 由 SQLite FTS5 与触发器维护的会话派生索引，向模型提供 `opencode.session.search` / `read` 工具。 | [会话全文搜索](open:session-04-session-search) |
 :::
 
 ## 2. 上下文与模型
@@ -129,6 +130,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | 钩子 Hook | 插件在特定时机插入的行为，如 `tool.execute.before`、`session.context`、`permission.evaluate`。 | [钩子域与触发时机](open:extend-02-plugins-mcp) |
 | 格式化器 Formatter | 文件写入成功后按扩展名运行的外部格式化命令。 | [格式化与 LSP](open:extend-02-plugins-mcp) |
 | 标志 Flags | 控制实验性功能开闭的开关，可来自构建默认值、配置 `experimental.<flag>` 或 `OPENCODE_FLAGS`。 | [Flags 与实验性开关](open:extend-01-config) |
+| 全局记忆 Home memory | `home_memory` flag 提供的跨项目个人工作区（`memory/`、`docs/`、`scripts/` 与技能）及每日维护会话。 | [全局记忆](open:extend-02-plugins-mcp) |
 :::
 
 ## 4. 服务与运行时

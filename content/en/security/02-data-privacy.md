@@ -78,6 +78,7 @@ source: OpenCode v2.6.7 (adc7011828)
 - Session history does not expire automatically; `opencode session delete <id>` removes a session and its child sessions.
 - `revert.commit` deletes messages with `seq >= boundary`, inbox rows and related instruction notices.
 - Compaction only switches the active window and does not delete full history.
+- Enabling `sqlite_fts` stores a session full-text search index (titles, message text and compaction summaries) in the same database; it is as sensitive as session history, and turning the flag off does not delete the index.
 :::
 
 :::card Uninstall and service state
@@ -93,7 +94,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | Background jobs | In memory only the latest 25 completed jobs are kept; durable `job` rows serve restart recovery and settlement, and notification rows are deleted after settlement. |
 | Snapshots | Stored in the snapshot Git directory under data, keyed by project/worktree; turning `snapshots` off only stops new captures and does not delete existing snapshots. |
 | Logs | One shared file trimmed in place: over 50 MiB keeps about 25 MiB of tail (line-aligned); not rotated per day and the whole log file is not deleted automatically. |
-| Session history | Does not expire automatically; `opencode session delete <id>` removes a session and its child sessions; `revert.commit` deletes messages with `seq >= boundary`, inbox rows and related instruction notices; compaction only switches the active window and does not delete full history. |
+| Session history | Does not expire automatically; `opencode session delete <id>` removes a session and its child sessions; `revert.commit` deletes messages with `seq >= boundary`, inbox rows and related instruction notices; compaction only switches the active window and does not delete full history. When `sqlite_fts` is on, the FTS5 derived index and document table also live in this database and update with session changes; turning the flag off does not delete them (see [Session Full-Text Search](open:session-04-session-search)). |
 | Cache and uninstall | `opencode uninstall` removes only the program and cache (plus shell config and package-manager install) and **keeps `data/`, `config/`, `state/`**; it stops the background service and persistent terminals first. |
 | Service state | `service.json` stays after stop/uninstall (uninstall stops the service but keeps the state directory); rotating the password revokes paired sessions and media tickets. |
 :::

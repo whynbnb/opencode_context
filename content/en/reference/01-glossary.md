@@ -51,6 +51,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | Location 位置 | The working-directory context a session or tool operation runs in, optionally carrying project, workspace and remote-machine information. | [How Sessions Land in the Database](open:session-01-event-store) |
 | Project 项目 | The project record a working directory belongs to, used for config overlays, snapshots, Blobs and permission scopes. | [Events and Projection](open:session-01-event-store) |
 | Worktree 工作树 | A separate checkout attached to a Git repository, where a new session can run without touching the main working tree. | [Clients and Automation](open:server-02-clients-automation-runtime) |
+| Session search 会话全文搜索 | A derived session index maintained by SQLite FTS5 and triggers, exposed to the model as the `opencode.session.search` / `read` tools. | [Session Full-Text Search](open:session-04-session-search) |
 :::
 
 ## 2. Context and Models
@@ -129,6 +130,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | Hook 钩子 | A plugin behaviour at a specific point, such as `tool.execute.before`, `session.context` or `permission.evaluate`. | [Hook Domains and Triggers](open:extend-02-plugins-mcp) |
 | Formatter 格式化器 | An external formatting command run by file extension after a successful write. | [Formatter and LSP](open:extend-02-plugins-mcp) |
 | Flags 标志 | Switches for experimental features, coming from build defaults, `experimental.<flag>` config or `OPENCODE_FLAGS`. | [Flags and Experimental Switches](open:extend-01-config) |
+| Home memory 全局记忆 | The cross-project personal workspace (`memory/`, `docs/`, `scripts/` and skills) provided by the `home_memory` flag, with a daily maintenance session. | [Global Memory](open:extend-02-plugins-mcp) |
 :::
 
 ## 4. Server and Runtime

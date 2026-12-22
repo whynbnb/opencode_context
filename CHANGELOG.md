@@ -4,6 +4,22 @@
 
 格式约定：`docVersion` 遵循语义化版本（major：结构重组 / 生成器不兼容；minor：新增章节或大段机制说明；patch：措辞修正、常量/行号更新）。
 
+## [4.20.0] - 2026-12-22
+
+- **source**: opencode `v2.6.7` (`adc7011828`)
+- **changed**（新增会话全文搜索章节与全局记忆说明，并加入阅读进度、续读与章节目录）:
+  - **新增章节（卡片优先 + 可折叠详细，中英镜像）**：
+    - `content/session/04-session-search.md` / `content/en/session/04-session-search.md`：完整说明 `sqlite_fts` flag 与 `opencode.session.search` / `read` 工具生命周期；FTS5 四列索引（`title` / `summary` / `user_text` / `assistant_text`）、`session_search_source` 抽取视图、`session_search_document` 映射与 compact（contentless） / text（外部内容）两种布局及 SQLite 能力探测；`MessageTypes` 索引范围、64 KiB 截断、助手 text part 合并、额外 ASCII 折叠与消息/part/标题触发器；后台构建的 titles→messages 游标、50 行 / 1 MiB 分块、5ms 让出写锁、BUSY/LOCKED 重试与单行降级/失败处理；列表与全文查询的 scope/directory/subagents 过滤、FTS 语法回退、BM25 权重、每会话 3 条匹配与摘要定位；`read` 的 around/before/after 游标翻页、可见类型、`full` 展开、直接读行跨压缩边界与解码容错；隐私、级联删除与排障。
+  - **现有章节补充**：
+    - `content/extend/02-plugins-mcp.md` 与英文镜像：在内置插件后补充「全局记忆：home_memory」卡片与详细说明（`<data>/files` 工作区、`memory/projects/<name>/`、`docs/`、`scripts/`、`<config>/skills`、Reference `files` 源与 `core/reference-guidance`、每日维护会话与水位/`pending` 状态、转录截断常量与锁）。
+    - `content/session/01-event-store.md`、`session/02-jobs-revert-retention.md`、`tools/01-tool-registry.md`、`security/02-data-privacy.md`、`reference/01-glossary.md`（中英镜像）：补上搜索派生表/索引保留说明、`opencode.session.search` / `read` 与 `interrupt` 的工具表修正、隐私条目与术语表条目。
+    - `README.md` / `README.zh-CN.md`、`content/00-start.md`、`content/meta/01-maintenance.md`（中英镜像）同步 4 章会话模块、目录树、维护清单与阅读进度/章节目录说明。
+  - **站点功能**：
+    - 阅读进度与续读：`localStorage["opencode-context-doc-progress"]` 保存已读章节与最近访问位置；章节头部新增「标记已读 / 已读 ✓」开关，滚动越过章节后自动标记；模块卡片与模块头部显示已读章节数、进度条与剩余分钟；目录项与章节卡片显示勾选；首页新增「继续上次阅读」按钮与全站进度徽标（中英文共享、随语言切换重新应用）。
+    - 本节目录：每章自动生成可折叠的 `chapter-outline`，列出全部 H2 小节并直达深链锚点；打印时隐藏。
+    - `doc.config.json` 更新 `docVersion: 4.20.0`、`updated: 2026-12-22` 与会话模块描述/标签（新增「会话搜索」/「Session search」）。
+  - 公开文档更新为 11 个模块、53 章、约 435 分钟；`docs/index.html` 重新生成约 5689 KiB。
+
 ## [4.19.0] - 2026-12-21
 
 - **source**: opencode `v2.6.7` (`adc7011828`)

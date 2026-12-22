@@ -75,6 +75,8 @@ Bus.publish(sessionEvent)
 | `session_v2` 关联的 `instruction_state` / `instruction_entry` / `instruction_blob` | — | 指令系统的值、哈希与纪元状态（见 [指令系统](open:05-instructions)） |
 
 `session_message.data` 只存**消息本体**；`session_part` 与 `session_asset` 让它保持小而稳定。历史读取由 `SessionHistory` 负责把行重新水合（媒体引用、part 行拼回、blob 外部化等，详见 [消息投影与历史边界](open:03-message-projection)）。
+
+会话全文搜索会在同一个数据库里额外建立 `session_search`、`session_search_document`、`session_search_source` 以及一组 `session_search_*` 触发器；它们是可由会话表重算的派生对象，详见 [会话全文搜索](open:session-04-session-search)。
 :::
 
 ## 3. 关键投影分支

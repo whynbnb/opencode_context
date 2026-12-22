@@ -13,7 +13,7 @@ source: OpenCode v2.6.7 (adc7011828)
 # 插件扩展与 MCP
 
 :::detail 范围与源码依据
-> 对应源码：`packages/core/src/plugin.ts`、`plugin/{hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
+> 对应源码：`packages/core/src/plugin.ts`、`plugin/{hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`plugin/home-memory.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
 
 插件与 MCP 都是"在不改核心代码的前提下扩展 OpenCode"的机制：插件运行在 OpenCode 进程内，通过类型化 Context 改注册表、监听钩子和订阅事件；MCP 则是外部进程/远程服务器，通过标准协议向会话提供工具、提示词、资源、技能与说明。
 :::
@@ -101,6 +101,24 @@ source: OpenCode v2.6.7 (adc7011828)
 ### 内置插件
 
 Core 内的 `plugin/*.ts` 既是功能实现也是插件范例：`opencode.agent`（内置 agent）、`opencode.command`（内置命令与 MCP 命令）、`opencode.skill`（内置技能）、`opencode.models.dev`（模型目录）、`opencode.plan` / `opencode.goal` / `opencode.home-memory`（计划模式、目标与全局记忆）、`opencode.mcp.skill` / `opencode.mcp.codemode.defaults`（MCP 技能与 Code Mode 默认值）、`opencode.warming`（缓存保活）、`opencode.prompt.identity` / `opencode.prompt.verbosity`（提示词调整）、`opencode.tool.input.repair`（工具输入修复）、`opencode.fork-notice`，以及 `plugin/provider/*` 下的一批 provider 与模型变换插件（上下文上限、prompt cache key、OpenAI 持久提醒等）。它们和第三方插件一样通过 `define({ id, effect })` 注册，多数可以关闭或覆盖；`opencode.provider.opencode` 与 `opencode.config.policy` 在 `guarded` 集合中，`plugins` 的移除操作不会卸载它们。
+:::
+
+:::card 全局记忆：home_memory
+- `home_memory` flag 打开且运行在本地环境时，插件准备 `<data>/files` 下的 `memory/`、`memory/projects/`、`docs/`、`scripts/` 与 `<config>/skills` 目录。
+- 该工作区注册为名为 `files` 的本地 Reference 源，其说明进入 `core/reference-guidance` 指令；记忆文件本身不会自动加载进上下文。
+- 最多每天一次维护：把上次水位之后有更新的顶层会话（排除维护会话）压缩成 `<conversations>`，在一个归档的 `Memory maintenance` 会话里以 queue prompt 让模型整理记忆、文档与技能。
+:::
+
+:::detail 工作区、Reference 源与每日维护
+`HomeMemoryPlugin`（`packages/core/src/plugin/home-memory.ts`，id `opencode.home-memory`）：
+
+- **启用条件**：`Flag.enabled("home_memory")` 为真；若 `Environment.Service` 存在且 `local` 为假（远程环境），直接跳过。
+- **目录准备**：`directory = <data>/files`，`skills = <config>/skills`；启动时 `ensureDir` 创建 `memory/`、`memory/projects/`、`docs/`、`scripts/` 与 `skills/`，失败只记录 warning。
+- **Reference 源**：通过 `ctx.reference.transform` 添加本地源 `files`（`Reference.LocalSource`，path 指向工作区），描述写明：这里跨项目、跨会话持久保存用户偏好、人物/账号/决策/纠正；只适用于单个项目的笔记放 `memory/projects/<name>/`；全局规则仍应写进项目 AGENTS.md；`docs/` 管理文档、`scripts/` 放可复用脚本、`skills/<name>/SKILL.md` 写技能；不要放临时草稿。该描述随 [指令系统](open:05-instructions) 的 `core/reference-guidance` 源进入基线。
+- **维护调度**：插件启动后立即跑一次 `runMaintenance`，之后每小时 tick；内部用插件存储键 `state/global` 保存 `{ session?, pending?, last }`，首次只写入 `last = now`，之后只有距离 `last` 超过 `DAY`（24 小时）才真正执行。同一个 `directory` 用 `Semaphore` 串行化并发 Location 的维护；插件初始化本身不拿锁，避免唤醒 home Location 时死锁。
+- **收集近期对话**：`session.list({ parentID: null, order: "desc", limit: 100 })` 取顶层会话，排除维护会话（`metadata.homeMemoryMaintenance === true`）与当前 `pending` 会话，只保留 `time.updated > last` 的；对每个会话调用 `session.context`，只抽取 `user` 文本与 assistant 的 `text` part，没有 user 行的会话丢弃。单条消息超过 `MESSAGE_LIMIT = 4000` 字符时保留前 `1500` + `[cut]` + 后 `2500`；单会话超过 `SESSION_LIMIT = 40000` 取末尾 40000；总转录超过 `TOTAL_LIMIT = 200000` 时停止追加。
+- **维护会话**：优先复用 `pending` 指向的会话（不存在则新建标题为 `Memory maintenance`、location 指向 `home`、metadata 标记维护的会话），并立即 `archived: true` 让它不出现在普通列表。先把 `pending` 写回存储再 `session.prompt({ delivery: "queue", text: maintenance(...) })`；prompt 被接受后才写入 `{ session, last: now }` 水位并清空 pending。若没有新转录，只推进 `last`。
+- **维护提示词**：要求模型只修改工作区与技能目录：从新对话中提炼值得长期记住的信息（偏好、人物、账号、决策、纠正、周期任务），更新或删除过时内容，合并/拆分/重命名保持文件小而可 grep，修正技能中变化的步骤与命令，最后汇报增删改内容。
 :::
 
 ## 3. MCP：配置与连接
@@ -236,6 +254,6 @@ Starting { started, settled, retained?, retry? }
 ## 7. 源码索引
 
 :::detail 源码位置
-- 对应源码：`packages/core/src/plugin.ts`、`plugin/{gui,hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
+- 对应源码：`packages/core/src/plugin.ts`、`plugin/{gui,hooks,host,module,service,source-directory}.ts`、`config/plugin/source.ts`、`config/plugin/{entry-observer,skill-scan,skill-file}.ts`、`plugin/home-memory.ts`、`packages/plugin/src/effect/*`、`packages/core/src/mcp/*`、`packages/schema/src/mcp.ts`、`core/formatter.ts`、`formatter/builtins.ts`
 - 源码位置：`sample/opencode/`（对照 tag v2.6.7，提交 `adc7011828`）
 :::

@@ -13,7 +13,7 @@ source: OpenCode v2.6.7 (adc7011828)
 # Plugin Extensions and MCP
 
 :::detail Scope and source
-> Corresponding source: `packages/core/src/plugin.ts`, `plugin/{gui,hooks,host,module,service,source-directory}.ts`, `config/plugin/source.ts`, `config/plugin/{entry-observer,skill-scan,skill-file}.ts`, `packages/plugin/src/effect/*`, `packages/core/src/mcp/*`, `packages/schema/src/mcp.ts`, `core/formatter.ts`, `formatter/builtins.ts`
+> Corresponding source: `packages/core/src/plugin.ts`, `plugin/{gui,hooks,host,module,service,source-directory}.ts`, `config/plugin/source.ts`, `config/plugin/{entry-observer,skill-scan,skill-file}.ts`, `plugin/home-memory.ts`, `packages/plugin/src/effect/*`, `packages/core/src/mcp/*`, `packages/schema/src/mcp.ts`, `core/formatter.ts`, `formatter/builtins.ts`
 
 Plugins and MCP are both mechanisms for "extending OpenCode without changing core code": plugins run in-process inside OpenCode, modifying registries through a typed Context, listening to hooks, and subscribing to events; MCP consists of external processes or remote servers that expose tools, prompts, resources, skills, and instructions to sessions over standard protocols.
 :::
@@ -101,6 +101,24 @@ Plugins can also use `ctx.event` to subscribe to public events (`EventManifest.S
 ### Built-in Plugins
 
 The `plugin/*.ts` files inside Core are both feature implementations and plugin examples: `opencode.agent` (built-in agent), `opencode.command` (built-in commands and MCP commands), `opencode.skill` (built-in skills), `opencode.models.dev` (model catalog), `opencode.plan` / `opencode.goal` / `opencode.home-memory` (plan mode, goals, and global memory), `opencode.mcp.skill` / `opencode.mcp.codemode.defaults` (MCP skills and Code Mode defaults), `opencode.warming` (cache keep-alive), `opencode.prompt.identity` / `opencode.prompt.verbosity` (prompt adjustments), `opencode.tool.input.repair` (tool input repair), `opencode.fork-notice`, plus a set of provider and model transform plugins under `plugin/provider/*` (context limits, prompt cache key, OpenAI persistent reminders, etc.). Like third-party plugins, they register via `define({ id, effect })` and most can be disabled or overridden; `opencode.provider.opencode` and `opencode.config.policy` are in the `guarded` set, so removal operations in `plugins` will not unload them.
+:::
+
+:::card Global memory: home_memory
+- When the `home_memory` flag is on and OpenCode runs locally, the plugin prepares `memory/`, `memory/projects/`, `docs/`, `scripts/` under `<data>/files`, plus `<config>/skills`.
+- That workspace is registered as a local Reference source named `files`, whose description enters the `core/reference-guidance` instruction; memory files themselves are not loaded into context automatically.
+- At most once a day it compacts recently updated top-level sessions (excluding maintenance sessions) since the last watermark into `<conversations>`, and sends a queue prompt to an archived `Memory maintenance` session asking the model to tidy memory, docs and skills.
+:::
+
+:::detail Workspace, Reference source and daily maintenance
+`HomeMemoryPlugin` (`packages/core/src/plugin/home-memory.ts`, id `opencode.home-memory`):
+
+- **Enablement**: `Flag.enabled("home_memory")` must be true; if `Environment.Service` is present and `local` is false (remote environment), the plugin returns immediately.
+- **Directory setup**: `directory = <data>/files`, `skills = <config>/skills`; at startup `ensureDir` creates `memory/`, `memory/projects/`, `docs/`, `scripts/` and `skills/`, logging only a warning on failure.
+- **Reference source**: `ctx.reference.transform` adds the local source `files` (`Reference.LocalSource`, with path pointing at the workspace). Its description says: this persists user preferences, people, accounts, decisions and corrections across projects and sessions; notes that apply to one project go in `memory/projects/<name>/`, while global rules belong in the project's AGENTS.md; `docs/` is for managed documents, `scripts/` for reusable scripts, and `skills/<name>/SKILL.md` for skills; no throwaway scratch work. That description enters the baseline through the [Instructions](open:05-instructions) `core/reference-guidance` source.
+- **Maintenance schedule**: the plugin runs `runMaintenance` once at startup, then ticks hourly; plugin storage key `state/global` holds `{ session?, pending?, last }`, the first run only writes `last = now`, and later runs execute only when `now - last >= DAY` (24 hours). A `Semaphore` per `directory` serializes maintenance from concurrently active Locations sharing one personal workspace; plugin initialization deliberately does not take the lock, avoiding a deadlock when prompting the home Location.
+- **Collecting recent conversations**: `session.list({ parentID: null, order: "desc", limit: 100 })` fetches top-level sessions, excluding maintenance sessions (`metadata.homeMemoryMaintenance === true`) and the current `pending` session, keeping only those with `time.updated > last`; for each it calls `session.context` and extracts only `user` text and assistant `text` parts, dropping sessions with no user line. Messages longer than `MESSAGE_LIMIT = 4000` chars keep the first `1500` + `[cut]` + last `2500`; a session longer than `SESSION_LIMIT = 40000` keeps its last 40000 chars; once total transcripts reach `TOTAL_LIMIT = 200000`, no more are appended.
+- **Maintenance session**: it reuses the session referenced by `pending` when it still exists (otherwise creates a session titled `Memory maintenance` with its location set to `home` and maintenance metadata), and immediately marks it `archived: true` so it stays out of normal lists. It writes `pending` to storage before calling `session.prompt({ delivery: "queue", text: maintenance(...) })`, and only after the prompt is accepted does it commit `{ session, last: now }` and clear pending. When there are no new transcripts, it simply advances `last`.
+- **Maintenance prompt**: it instructs the model to work only inside the workspace and skills directory: extract durable information from new conversations (preferences, people, accounts, decisions, corrections, recurring tasks), update or delete stale content, merge/split/rename to keep files small and greppable, fix changed steps and commands in skills, and finish with a short summary of additions, changes and removals.
 :::
 
 ## 3. MCP: Configuration and Connection
@@ -236,6 +254,6 @@ Starting { started, settled, retained?, retry? }
 ## 7. Source Index
 
 :::detail Source locations
-- Corresponding source: `packages/core/src/plugin.ts`, `plugin/{gui,hooks,host,module,service,source-directory}.ts`, `config/plugin/source.ts`, `config/plugin/{entry-observer,skill-scan,skill-file}.ts`, `packages/plugin/src/effect/*`, `packages/core/src/mcp/*`, `packages/schema/src/mcp.ts`, `core/formatter.ts`, `formatter/builtins.ts`
+- Corresponding source: `packages/core/src/plugin.ts`, `plugin/{gui,hooks,host,module,service,source-directory}.ts`, `config/plugin/source.ts`, `config/plugin/{entry-observer,skill-scan,skill-file}.ts`, `plugin/home-memory.ts`, `packages/plugin/src/effect/*`, `packages/core/src/mcp/*`, `packages/schema/src/mcp.ts`, `core/formatter.ts`, `formatter/builtins.ts`
 - Source location: `sample/opencode/` (checked against tag v2.6.7, commit `adc7011828`)
 :::

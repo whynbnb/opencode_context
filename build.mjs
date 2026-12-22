@@ -1396,6 +1396,10 @@ const UI = {
     approxMinutes: (minutes) => `约 ${minutes} 分钟`,
     chapterAnswers: "本章回答",
     questionCount: (count) => `${count} 个问题`,
+    chapterOutline: "本节目录",
+    chapterOutlineCount: (count) => `${count} 节`,
+    readBadge: "已读",
+    markRead: "标记已读",
     openChapterAria: (title) => `打开章节：${title}`,
     open: "打开",
     all: "全部",
@@ -1535,6 +1539,10 @@ const UI = {
     approxMinutes: (minutes) => `~${minutes} min`,
     chapterAnswers: "This chapter answers",
     questionCount: (count) => `${count} questions`,
+    chapterOutline: "Chapter outline",
+    chapterOutlineCount: (count) => `${count} sections`,
+    readBadge: "Read",
+    markRead: "Mark read",
     openChapterAria: (title) => `Open chapter: ${title}`,
     open: "Open",
     all: "All",
@@ -2100,6 +2108,7 @@ function buildPages() {
         (chapter.meta.source
           ? `<span class="chapter-source" title="${escapeHtml(L.chapterSourceTitle)}">${escapeHtml(chapter.meta.source)}</span>`
           : "") +
+        `<button class="read-toggle" type="button" data-read-toggle="${escapeHtml(chapter.slug)}" aria-pressed="false">${escapeHtml(L.markRead)}</button>` +
         `<button class="detail-toggle-all" type="button" data-details-toggle data-expand-label="${escapeHtml(L.expandAllDetails)}" data-collapse-label="${escapeHtml(L.collapseAllDetails)}" aria-expanded="false">${escapeHtml(L.expandAllDetails)}</button>` +
         `</div>` +
         `<h2 class="chapter-doc-title">${escapeHtml(chapter.title)}</h2>` +
@@ -2111,6 +2120,14 @@ function buildPages() {
           ? `<div class="chapter-questions-box chapter-questions-open"><div class="cq-head"><span class="cq-label">${escapeHtml(L.chapterAnswers)}</span> ${escapeHtml(L.questionCount(questions.length))}</div><ul>${questions
               .map((q) => `<li>${escapeHtml(q)}</li>`)
               .join("")}</ul></div>`
+          : "") +
+        (chapter.sections.length
+          ? `<details class="chapter-outline"><summary><span class="co-label">${escapeHtml(L.chapterOutline)}</span> <span class="co-count">${escapeHtml(L.chapterOutlineCount(chapter.sections.length))}</span></summary><ol>${chapter.sections
+              .map(
+                (section, index) =>
+                  `<li><a href="${routeModule(module.id, section.id)}"><span class="co-num">${String(index + 1).padStart(2, "0")}</span><span class="co-text">${inline(section.text)}</span></a></li>`,
+              )
+              .join("")}</ol></details>`
           : "") +
         `<div class="doc-sections">${sectionsHtml}</div>` +
         chapterNavHtml(chapter) +
@@ -2125,7 +2142,7 @@ function buildPages() {
           const tags = chapter.meta.tags ?? []
           return (
             `<a class="chapter-card" href="${routeModule(module.id, `ch-${chapter.slug}`)}" data-card="${chapter.slug}" data-level="${escapeHtml(chapter.levelKey)}" aria-label="${escapeHtml(L.openChapterAria(chapter.title))}">` +
-            `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${chapter.levelKey}">${escapeHtml(chapter.level)}</span><span class="card-time">${escapeHtml(L.approxMinutes(chapter.meta.minutes ?? 5))}</span></div>` +
+            `<div class="card-top"><span class="card-num">${num}</span><span class="level-badge lv-${chapter.levelKey}">${escapeHtml(chapter.level)}</span><span class="card-time">${escapeHtml(L.approxMinutes(chapter.meta.minutes ?? 5))}</span><span class="card-read" hidden>${escapeHtml(L.readBadge)}</span></div>` +
             `<h3 class="card-title">${escapeHtml(chapter.title)}</h3>` +
             `<p class="card-summary">${escapeHtml(chapter.meta.summary ?? "")}</p>` +
             `<div class="card-foot"><span class="card-tags">${tags
@@ -2165,6 +2182,10 @@ function buildPages() {
         `<div class="module-card-top"><span class="module-num">${escapeHtml(module.num)}</span><span class="module-meta">${escapeHtml(L.chapterCountMinutes(module.chapters.length, module.minutes))}</span></div>` +
         `<h3 class="module-title">${escapeHtml(module.title)}</h3>` +
         `<p class="module-tagline">${escapeHtml(module.tagline ?? "")}</p>` +
+        `<div class="module-progress" data-progress-module="${escapeHtml(module.id)}" hidden>` +
+        `<div class="mp-head"><span class="mp-label"></span><span class="mp-count"></span></div>` +
+        `<div class="mp-bar" aria-hidden="true"><span class="mp-fill"></span></div>` +
+        `</div>` +
         `<ul class="module-chapter-list">${chapterItems}${more}</ul>` +
         `<div class="card-foot"><span class="card-tags">${(dto.tags ?? [])
           .slice(0, 4)
@@ -2222,6 +2243,7 @@ function buildPages() {
       `    <p class="hero-desc">${escapeHtml(landingMeta.tagline ?? meta.description ?? "")}</p>\n` +
       `    <div class="hero-actions">\n` +
       `      <a class="btn btn-primary" href="${routeHub("modules")}">${escapeHtml(L.browseModules)}</a>\n` +
+      `      <a class="btn resume-btn" href="${routeHub()}" id="resume-link" hidden></a>\n` +
       (demoModule ? `      <a class="btn" href="${routeDemo()}">${escapeHtml(L.openDemo)}</a>\n` : "") +
       `      <a class="btn" href="${routeLab()}">${escapeHtml(L.openLab)}</a>\n` +
       `    </div>\n` +
@@ -2229,6 +2251,7 @@ function buildPages() {
       `      <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
       `      <span class="badge badge-src" title="${escapeHtml(L.badgeSrcTitle)}">OpenCode v${escapeHtml(sourceVersion)} · ${escapeHtml(commitShort)}</span>\n` +
       `      <span class="badge" title="${escapeHtml(L.badgeHubTitle)}">${escapeHtml(L.badgeHubText(techModules.length, totalChaptersAll, totalMinutesAll, updated))}</span>\n` +
+      `      <span class="badge progress-badge" id="hub-progress-badge" hidden></span>\n` +
       `    </div>\n` +
       `  </header>\n` +
       `  <section class="landing hub-landing" id="hub-landing">\n${landing.html}\n  </section>\n` +
@@ -2357,6 +2380,7 @@ function buildPages() {
             `<a class="toc-chapter" href="${routeModule(module.id, `ch-${chapter.slug}`)}" data-toc-chapter="${chapter.slug}" data-level="${escapeHtml(chapter.levelKey)}">` +
             `<span class="toc-num">${num}</span>` +
             `<span class="toc-label">${escapeHtml(chapter.title)}</span>` +
+            `<span class="toc-read" aria-hidden="true">✓</span>` +
             `</a>`
           )
         })
@@ -2411,6 +2435,7 @@ function buildPages() {
         `          <span class="badge badge-doc" title="${escapeHtml(L.badgeDocTitle)}">${escapeHtml(L.docBadge(docVersion))}</span>\n` +
         `          <span class="badge badge-src" title="${escapeHtml(L.badgeSrcTitle)}">OpenCode v${escapeHtml(sourceVersion)} · ${escapeHtml(commitShort)}</span>\n` +
         `          <span class="badge" title="${escapeHtml(L.badgeModuleTitle)}">${escapeHtml(L.badgeModuleText(chapters.length, module.minutes, updated))}</span>\n` +
+        `          <span class="badge progress-badge" data-module-progress-summary hidden></span>\n` +
         `        </div>\n` +
         `      </header>\n` +
         `      <p class="search-empty" hidden>${escapeHtml(L.searchEmptyChapters)}</p>\n` +

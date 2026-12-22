@@ -78,6 +78,7 @@ source: OpenCode v2.6.7 (adc7011828)
 - 会话历史不自动过期；`opencode session delete <id>` 删除会话及子会话。
 - `revert.commit` 删除 `seq >= boundary` 的消息、inbox 行与相关指令通知。
 - 历史压缩只是切换活跃窗口，不删除完整历史。
+- 开启 `sqlite_fts` 会在同一个数据库里保存会话全文搜索索引（标题、消息文本与压缩摘要），它与会话历史同级敏感；关闭 flag 不会删除索引。
 :::
 
 :::card 卸载与服务状态
@@ -93,7 +94,7 @@ source: OpenCode v2.6.7 (adc7011828)
 | 后台任务（Job） | 进程内已完成任务只保留最近 25 个；持久化 `job` 行用于重启恢复与结算，通知行结算后删除。 |
 | 快照 | 保存在 data 目录的快照 Git 目录中，按项目/工作树区分；关掉 `snapshots` 只会阻止新捕获，不会自动删除已有快照。 |
 | 日志 | 单个共享文件原地裁剪：超过 50 MiB 时保留约 25 MiB 的尾部（按行边界）；不会按天切分，不自动删除整个日志文件。 |
-| 会话历史 | 不自动过期；`opencode session delete <id>` 删除会话及其子会话；`revert.commit` 删除 `seq >= boundary` 的消息、inbox 行与相关指令通知；历史压缩只是切换活跃窗口，不删除完整历史。 |
+| 会话历史 | 不自动过期；`opencode session delete <id>` 删除会话及其子会话；`revert.commit` 删除 `seq >= boundary` 的消息、inbox 行与相关指令通知；历史压缩只是切换活跃窗口，不删除完整历史。开启 `sqlite_fts` 时的 FTS5 派生索引与文档表也在这个数据库里，随会话增删同步更新；关闭 flag 不删除它们（见 [会话全文搜索](open:session-04-session-search)）。 |
 | 缓存与卸载 | `opencode uninstall` 只移除程序与缓存（以及 shell 配置和包管理器安装），**保留 `data/`、`config/`、`state/`**；会先停止后台服务与持久终端。 |
 | 服务状态 | `service.json` 在停止/卸载后保留（卸载会停止服务但保留状态目录）；轮换密码会吊销配对会话与媒体票据。 |
 :::

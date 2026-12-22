@@ -79,7 +79,7 @@ type Tool.Info = {
 :::card 编排与后台工具
 - `subagent` 派生子代理，`skill` 加载技能正文。
 - `wait` / `cancel` 管理后台 Job，`cd` / `machine` 受 `machines` flag 控制。
-- `search` / `interrupt` 依赖全文索引或跨会话能力。
+- `opencode.session.search` / `read` 在 `sqlite_fts` 开启时搜索历史会话（见 [会话全文搜索](open:session-04-session-search)）；`interrupt` 用于打断其他会话。
 :::
 
 :::card 可选能力工具
@@ -104,7 +104,8 @@ type Tool.Info = {
 | `skill` | 加载技能正文 | 返回 `<skill_content>`（见 agent 模块） |
 | `wait` / `cancel` | 等待或取消后台 Job | `wait` 需要 `full_codemode` + `codemode_wait` 且未开启 `subagent_join`；`cancel` 也需要 `full_codemode` |
 | `cd` / `machine` | 切换工作目录 / 远程机器端口转发 | 受 `machines` flag 控制 |
-| `search` / `interrupt`（会话） | 搜索历史会话、打断其他会话 | 依赖全文索引或跨会话能力 |
+| `opencode.session.search` / `read`（会话） | 搜索历史会话、按锚点读取消息 | 受 `sqlite_fts` flag 控制；命名空间 `opencode.session`，Code Mode 下 idempotent；见 [会话全文搜索](open:session-04-session-search) |
+| `interrupt`（会话） | 打断其他会话 | 跨会话能力 |
 | `artifact_*` / `automation` / `classify` / `generate_image` / `generate_video` / `request_secret` / MCP 工具等 | 可选能力 | 由对应 flag / 配置启用，MCP 工具按服务器命名空间注册 |
 :::
 

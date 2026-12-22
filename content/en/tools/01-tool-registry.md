@@ -79,7 +79,7 @@ type Tool.Info = {
 :::card Orchestration and background tools
 - `subagent` spawns subagents; `skill` loads skill bodies.
 - `wait` / `cancel` manage background Jobs; `cd` / `machine` are under the `machines` flag.
-- `search` / `interrupt` depend on the full-text index or cross-session capability.
+- `opencode.session.search` / `read` search historical sessions when `sqlite_fts` is on (see [Session Full-Text Search](open:session-04-session-search)); `interrupt` interrupts other sessions.
 :::
 
 :::card Optional capability tools
@@ -104,7 +104,8 @@ Built-in tools live in `packages/core/src/tool/plugin/*.ts` and are registered a
 | `skill` | Load the skill body | Returns `<skill_content>` (see the agent module) |
 | `wait` / `cancel` | Wait for or cancel a background Job | `wait` requires `full_codemode` + `codemode_wait` and `subagent_join` not enabled; `cancel` also requires `full_codemode` |
 | `cd` / `machine` | Switch working directory / remote machine port forwarding | Controlled by the `machines` flag |
-| `search` / `interrupt` (session) | Search historical sessions, interrupt other sessions | Depends on the full-text index or cross-session capability |
+| `opencode.session.search` / `read` (session) | Search historical sessions, read messages around an anchor | Controlled by the `sqlite_fts` flag; `opencode.session` namespace, idempotent under Code Mode; see [Session Full-Text Search](open:session-04-session-search) |
+| `interrupt` (session) | Interrupt other sessions | Cross-session capability |
 | `artifact_*` / `automation` / `classify` / `generate_image` / `generate_video` / `request_secret` / MCP tools, etc. | Optional capabilities | Enabled by the corresponding flag / config; MCP tools are registered under the server namespace |
 :::
 

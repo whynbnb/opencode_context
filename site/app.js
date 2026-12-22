@@ -87,6 +87,18 @@
       },
       continue: { label: "继续看", title: (num, title) => `第 ${num} 章 · ${title}` },
       copy: { done: "已复制", failed: "复制失败" },
+      progress: {
+        markRead: "标记已读",
+        readMark: "已读 ✓",
+        markTitle: "标记本章为已读",
+        unreadTitle: "点击取消已读",
+        moduleLabel: "阅读进度",
+        moduleCount: (done, total) => `已读 ${done} / ${total}`,
+        summary: (done, total, remaining) => `已读 ${done} / ${total} 章 · 约剩 ${remaining} 分钟`,
+        overall: (done, total) => `已读 ${done} / ${total} 章`,
+        resumePrefix: "继续上次阅读：",
+        resumeAria: (title) => `继续阅读：${title}`,
+      },
       pipeline: {
         aria: "请求流水线阶段",
         stage: (i, n) => `阶段 ${i} / ${n}`,
@@ -924,6 +936,18 @@
       },
       continue: { label: "Continue reading", title: (num, title) => `Ch. ${num} · ${title}` },
       copy: { done: "Copied", failed: "Copy failed" },
+      progress: {
+        markRead: "Mark read",
+        readMark: "Read ✓",
+        markTitle: "Mark this chapter as read",
+        unreadTitle: "Click to mark unread",
+        moduleLabel: "Reading progress",
+        moduleCount: (done, total) => `${done} / ${total} read`,
+        summary: (done, total, remaining) => `${done} / ${total} chapters read · ~${remaining} min left`,
+        overall: (done, total) => `${done} / ${total} chapters read`,
+        resumePrefix: "Continue reading: ",
+        resumeAria: (title) => `Continue reading: ${title}`,
+      },
       pipeline: {
         aria: "Request pipeline stages",
         stage: (i, n) => `Stage ${i} / ${n}`,
@@ -2113,6 +2137,7 @@
       updateScrollChrome()
       saveWindowScroll()
       syncActiveToc()
+      trackReadingProgress()
     })
   }
   window.addEventListener("scroll", onWindowScroll, { passive: true })
@@ -2177,6 +2202,7 @@
     if (same) {
       currentRoute = route
       updateViewChrome()
+      recordRouteReading(route)
       if (route.view === "split") return
       if (route.anchor) {
         revealId(route.anchor, smooth)
@@ -2230,6 +2256,7 @@
     else delete doc.body.dataset.module
     resetFilters()
     updateViewChrome()
+    recordRouteReading(route)
 
     if (route.view === "split") {
       for (const view of nextViews) {
@@ -2256,6 +2283,7 @@
         lastSavedScroll = Math.round(window.scrollY || html.scrollTop || 0)
         updateScrollChrome()
         syncActiveToc()
+        trackReadingProgress()
       })
     }
   }
@@ -2320,6 +2348,236 @@
       historyNav: true,
       entryScroll: state && typeof state.scroll === "number" ? state.scroll : null,
     })
+  })
+
+  // ── reading progress, resume & read-state UI ─────────────────────────────
+  const PROGRESS_KEY = "opencode-context-doc-progress"
+  const loadProgress = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null")
+      if (raw && typeof raw === "object") {
+        const read = raw.read && typeof raw.read === "object" ? raw.read : {}
+        const last =
+          raw.last && typeof raw.last === "object" && typeof raw.last.slug === "string" ? raw.last : null
+        return { read: { ...read }, last }
+      }
+    } catch {
+      /* ignore */
+    }
+    return { read: {}, last: null }
+  }
+  let progressState = loadProgress()
+  const saveProgress = () => {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressState))
+    } catch {
+      /* ignore */
+    }
+  }
+  const isChapterRead = (slug) => Boolean(slug && progressState.read[slug])
+  const publishedModules = () => (docData.modules ?? []).filter((item) => item.kind !== "meta")
+  const chapterMinutesOf = (slug) => Number(chapterBySlug.get(slug)?.minutes) || 0
+  const moduleProgressOf = (module) => {
+    const slugs = module?.chapterSlugs ?? []
+    let done = 0
+    let remaining = 0
+    for (const slug of slugs) {
+      if (isChapterRead(slug)) done++
+      else remaining += chapterMinutesOf(slug)
+    }
+    return { done, total: slugs.length, remaining }
+  }
+  const setLastReading = (module, slug, href) => {
+    if (!slug || !chapterBySlug.has(slug)) return
+    const prev = progressState.last
+    const nextHref = href || `#/m/${module}/ch-${slug}`
+    if (prev && prev.slug === slug && prev.module === module && prev.href === nextHref) return
+    progressState.last = { module, slug, href: nextHref, ts: Date.now() }
+    saveProgress()
+    applyResumeUI()
+  }
+  const chapterSlugFromAnchor = (anchor) => {
+    if (!anchor) return ""
+    if (anchor.startsWith("ch-")) return anchor.slice(3)
+    const el = doc.getElementById(anchor)
+    return el?.closest?.("[data-chapter-doc]")?.dataset.chapterDoc || ""
+  }
+  let activeChapterSlug = ""
+  let activeModuleId = ""
+  const recordRouteReading = (route) => {
+    if (route.view !== "module" || !route.moduleId) {
+      activeChapterSlug = ""
+      activeModuleId = ""
+      return
+    }
+    activeModuleId = route.moduleId
+    if (!route.anchor) {
+      activeChapterSlug = ""
+      return
+    }
+    const slug = chapterSlugFromAnchor(route.anchor)
+    activeChapterSlug = slug || ""
+    if (slug && chapterBySlug.get(slug)?.module === route.moduleId) {
+      setLastReading(route.moduleId, slug, routeHref(route))
+    }
+  }
+  const applyReadUI = () => {
+    const t = I18N[lang].progress
+    for (const docEl of $$("[data-chapter-doc]")) {
+      docEl.classList.toggle("is-read", isChapterRead(docEl.dataset.chapterDoc))
+    }
+    for (const button of $$("[data-read-toggle]")) {
+      const read = isChapterRead(button.dataset.readToggle)
+      button.classList.toggle("is-read", read)
+      button.setAttribute("aria-pressed", read ? "true" : "false")
+      button.textContent = read ? t.readMark : t.markRead
+      button.title = read ? t.unreadTitle : t.markTitle
+    }
+    for (const link of $$("[data-toc-chapter]")) {
+      link.classList.toggle("is-read", isChapterRead(link.dataset.tocChapter))
+    }
+    for (const card of $$(".chapter-card[data-card]")) {
+      const read = isChapterRead(card.dataset.card)
+      card.classList.toggle("is-read", read)
+      const badge = $(".card-read", card)
+      if (badge) badge.hidden = !read
+    }
+  }
+  const applyModuleCardsProgress = () => {
+    const t = I18N[lang].progress
+    for (const el of $$("[data-progress-module]")) {
+      const module = moduleById.get(el.dataset.progressModule)
+      if (!module || !module.chapterSlugs?.length) {
+        el.hidden = true
+        continue
+      }
+      const p = moduleProgressOf(module)
+      const label = $(".mp-label", el)
+      const count = $(".mp-count", el)
+      const fill = $(".mp-fill", el)
+      if (label) label.textContent = t.moduleLabel
+      if (count) count.textContent = t.moduleCount(p.done, p.total)
+      if (fill) fill.style.width = p.total ? `${(p.done / p.total) * 100}%` : "0%"
+      el.hidden = false
+    }
+  }
+  const applyModuleSummary = () => {
+    const t = I18N[lang].progress
+    for (const el of $$("[data-module-progress-summary]")) {
+      const id = el.closest(".spa-view")?.dataset.module
+      const module = moduleById.get(id)
+      if (!module || !module.chapterSlugs?.length) {
+        el.hidden = true
+        continue
+      }
+      const p = moduleProgressOf(module)
+      el.textContent = t.summary(p.done, p.total, Math.round(p.remaining))
+      el.hidden = false
+    }
+  }
+  const applyHubProgress = () => {
+    const badge = doc.getElementById("hub-progress-badge")
+    if (!badge) return
+    let done = 0
+    let total = 0
+    for (const module of publishedModules()) {
+      const p = moduleProgressOf(module)
+      done += p.done
+      total += p.total
+    }
+    if (!total || done === 0) {
+      badge.hidden = true
+      return
+    }
+    badge.textContent = I18N[lang].progress.overall(done, total)
+    badge.hidden = false
+  }
+  const applyResumeUI = () => {
+    const link = doc.getElementById("resume-link")
+    if (!link) return
+    const last = progressState.last
+    const chapter = last ? chapterBySlug.get(last.slug) : null
+    if (!last || !chapter) {
+      link.hidden = true
+      link.textContent = ""
+      link.removeAttribute("href")
+      return
+    }
+    const t = I18N[lang].progress
+    link.hidden = false
+    link.href = last.href && last.href.startsWith("#/m/") ? last.href : `#/m/${last.module}/ch-${last.slug}`
+    link.textContent = `${t.resumePrefix}${chapter.moduleTitle} · ${chapter.title}`
+    link.title = t.resumeAria(chapter.title)
+  }
+  const refreshProgressUI = () => {
+    applyReadUI()
+    applyModuleCardsProgress()
+    applyModuleSummary()
+    applyHubProgress()
+    applyResumeUI()
+  }
+  const trackReadingProgress = () => {
+    if (pageKind !== "module" || !activeView) return
+    const docs = $$("[data-chapter-doc]", activeView).filter((el) => !el.classList.contains("hidden-by-filter"))
+    if (!docs.length) return
+    if (activeModuleId !== moduleId) {
+      activeModuleId = moduleId
+      activeChapterSlug = ""
+    }
+    const vh = window.innerHeight || 800
+    const atBottom = window.scrollY + vh >= doc.documentElement.scrollHeight - 6
+    let current = null
+    for (const el of docs) {
+      if (el.getBoundingClientRect().top <= 200) current = el
+      else break
+    }
+    if (!current) current = docs[0]
+    if (atBottom) {
+      const lastDoc = docs[docs.length - 1]
+      if (lastDoc.getBoundingClientRect().top < vh * 0.85) current = lastDoc
+    }
+    let changed = false
+    const slug = current.dataset.chapterDoc
+    if (activeChapterSlug && activeChapterSlug !== slug) {
+      const prevIndex = docs.findIndex((el) => el.dataset.chapterDoc === activeChapterSlug)
+      const curIndex = docs.indexOf(current)
+      if (prevIndex >= 0 && prevIndex < curIndex && !isChapterRead(activeChapterSlug)) {
+        progressState.read[activeChapterSlug] = Date.now()
+        changed = true
+      }
+    }
+    const r = current.getBoundingClientRect()
+    const reached =
+      (window.scrollY > 0 && r.bottom <= vh * 0.72 && r.top < vh * 0.25) ||
+      (atBottom && docs.indexOf(current) === docs.length - 1 && r.bottom <= vh + 8)
+    if (reached && !isChapterRead(slug)) {
+      progressState.read[slug] = Date.now()
+      changed = true
+    }
+    activeChapterSlug = slug
+    if (changed) {
+      saveProgress()
+      refreshProgressUI()
+    }
+    const anchoredSlug = chapterSlugFromAnchor(currentRoute.anchor)
+    const href =
+      currentRoute.view === "module" &&
+      currentRoute.moduleId === moduleId &&
+      anchoredSlug === slug &&
+      currentRoute.anchor
+        ? routeHref(currentRoute)
+        : `#/m/${moduleId}/ch-${slug}`
+    setLastReading(moduleId, slug, href)
+  }
+  doc.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-read-toggle]")
+    if (!button) return
+    const slug = button.dataset.readToggle
+    if (!slug) return
+    if (isChapterRead(slug)) delete progressState.read[slug]
+    else progressState.read[slug] = Date.now()
+    saveProgress()
+    refreshProgressUI()
   })
 
   // ── search UI ────────────────────────────────────────────────────────────
@@ -4364,6 +4622,7 @@
     }
     syncThemeBtn()
     updateViewChrome()
+    refreshProgressUI()
   }
 
   const swapViewsForLanguage = (nextLang) => {
@@ -4416,6 +4675,7 @@
         window.scrollTo({ top: y, left: 0, behavior: "instant" })
         updateScrollChrome()
         syncActiveToc()
+        trackReadingProgress()
       })
     }
   }

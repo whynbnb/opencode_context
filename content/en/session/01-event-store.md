@@ -75,6 +75,8 @@ The tables in the database schema (`database/schema.gen.ts`) that are directly r
 | `instruction_state` / `instruction_entry` / `instruction_blob` associated with `session_v2` | — | Values, hashes, and epoch state of the instruction system (see [Instruction System](open:05-instructions)) |
 
 `session_message.data` stores only the **message body**; `session_part` and `session_asset` keep it small and stable. History reads are handled by `SessionHistory`, which rehydrates rows (media references, reassembling part rows, externalizing blobs, etc.; see [Message Projection and History Boundaries](open:03-message-projection) for details).
+
+Session full-text search adds `session_search`, `session_search_document`, `session_search_source` and a set of `session_search_*` triggers in the same database; they are derived objects rebuildable from the session tables, covered in [Session Full-Text Search](open:session-04-session-search).
 :::
 
 ## 3. Key projection branches

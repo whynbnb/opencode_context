@@ -5176,6 +5176,190 @@ html.gsearch-open body {
   line-height: 1.5;
 }
 
+/* ── reading progress, resume & chapter outline ── */
+.module-progress[hidden],
+.resume-btn[hidden],
+.progress-badge[hidden],
+.card-read[hidden],
+.read-toggle[hidden] {
+  display: none !important;
+}
+.progress-badge {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
+  background: var(--ok-soft);
+}
+.resume-btn {
+  max-width: 100%;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+  text-align: left;
+  white-space: normal;
+}
+.module-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 1px 0 2px;
+}
+.mp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+.mp-count {
+  font-variant-numeric: tabular-nums;
+}
+.mp-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.mp-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.toc-read {
+  display: none;
+  flex: none;
+  margin-left: auto;
+  color: var(--ok);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.toc-chapter.is-read .toc-read {
+  display: inline;
+}
+.toc-chapter.is-read .toc-num {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.read-toggle {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-elev);
+  color: var(--text-soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.55;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.chapter-kicker > .read-toggle {
+  margin-left: 0;
+}
+.chapter-kicker > .chapter-source + .read-toggle + .detail-toggle-all {
+  margin-left: 0;
+}
+.read-toggle:hover,
+.read-toggle:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.read-toggle.is-read {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.card-read {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chapter-outline {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  padding: 8px 12px;
+  margin: 8px 0 4px;
+}
+.chapter-outline > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-soft);
+  user-select: none;
+}
+.chapter-outline > summary::-webkit-details-marker {
+  display: none;
+}
+.chapter-outline > summary::before {
+  content: "▸";
+  color: var(--text-faint);
+  font-size: 10px;
+}
+.chapter-outline[open] > summary::before {
+  content: "▾";
+}
+.co-count {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+.chapter-outline ol {
+  list-style: none;
+  margin: 8px 0 2px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 14px;
+}
+.chapter-outline a {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.chapter-outline a:hover,
+.chapter-outline a:focus-visible {
+  background: var(--bg-elev);
+  color: var(--accent);
+  text-decoration: none;
+}
+.co-num {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.co-text {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .chapter-outline ol {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── print ── */
 @media print {
   :root {
@@ -5203,6 +5387,8 @@ html.gsearch-open body {
   .hub-questions,
   .hub-demo,
   .chapter-nav,
+  .chapter-outline,
+  .read-toggle,
   .split-bar,
   .widget,
   .hero-actions,
