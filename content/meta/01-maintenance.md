@@ -25,8 +25,8 @@ questions:
 ├── package.json              # scripts: build / check
 ├── build.mjs                 # 零依赖生成器（Markdown → 单页 docs/index.html）
 ├── site/
-│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、14 个互动组件、打印
-│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 14 个互动组件
+│   ├── style.css             # 浅色/深色主题、单页视图、并排分栏、12 个互动组件、打印
+│   └── app.js                # 单页路由（hash → 视图）/ 位置记忆 / 搜索筛选 / 深链 / 中英切换 + 12 个互动组件
 ├── content/                  # 中文源（默认语言）
 │   ├── 00-start.md           # 模块首页（layout: landing）
 │   ├── 00-demo.md            # 上下文机制互动演示视图（layout: demo，含 :::widget 指令）
@@ -94,7 +94,7 @@ node build.mjs --check
 - 全部视图（hub、cheatsheet、demo、lab、各模块）与 `#doc-data` 一起写入 `docs/index.html`，构建产物只有这一个文件；
 - `doc.config.json` 中模块 `id` 唯一且合法、`relations` 引用的模块存在、最多一个模块声明 `"demo": true`；
 - 每个文件以 `# 一级标题` 开头；front matter 语法合法；围栏代码块成对；表格列数一致；
-- `:::widget <name>` 可出现在 `layout: demo` / `lab` / `cheatsheet` 的文件，或任意模块章节中（位于导语、章节头或小节正文，不可嵌套于 `:::card` / `:::detail`），且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；`LAB_WIDGETS`（`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`）决定「继续看」反链指向 `#/lab/widget-…`；API 章节的三个演示 `apiprotocol` / `apiroute` / `apicompat` 属于模块内嵌组件，不参与 `continue-links.json`；
+- `:::widget <name>` 可出现在 `layout: demo` / `lab` / `cheatsheet` 的文件，或任意模块章节中（位于导语、章节头或小节正文，不可嵌套于 `:::card` / `:::detail`），且 `name` 在 `build.mjs` 的 `WIDGETS` 白名单内；`LAB_WIDGETS`（`runtimeflow` / `jobflow` / `shelllab` / `subagentlab`）决定「继续看」反链指向 `#/lab/widget-…`；API 章节的演示面板 `apitour` 属于模块内嵌组件，不参与 `continue-links.json`；它内部渲染三个可切换视图并保留 `#widget-apiprotocol` / `#widget-apiroute` / `#widget-apicompat` 锚点（`revealId()` 会先通过 `revealBeforeHook` 切到对应标签再滚动）；
 - `:::timeline` 只能出现在模块章节中，每项一行 `- 日期 | 阶段 | 标题 | 说明`，以单独一行 `:::` 结束，用于渲染 `.milestone-timeline` 时间线；
 - `:::card [标题]` 与 `:::detail [标题]` 仅用于模块章节与首页 landing，不可嵌套；`:::card` 内只允许段落与列表（不允许标题、代码块、表格、引用块、分隔线），`:::detail` 内允许段落/列表/表格/代码块/引用块及 `###` 以下标题（不允许 `##` 与 `:::timeline`）；每个块必须以单独一行 `:::` 结束且非空；中英文同章的 `card` / `detail` 指令序列必须完全一致；
 - 其他 `:::` 指令报错；`open:` 链接指向的章节与小节标题必须存在；
@@ -166,7 +166,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 
 ### 4.5 链接、深链与 `open:` 语法
 
-- **视图内锚点**：`revealId()` 处理 `#ch-…` / `#h-…` / `#widget-…`——若目标被筛选隐藏先清空筛选，逐层打开祖先 `<details>`，再滚动；点击平滑滚动（超长距离即时），切换视图与深链即时定位（`behavior: "instant"`）；
+- **视图内锚点**：`revealId()` 处理 `#ch-…` / `#h-…` / `#widget-…`（API 演示面板的 `#widget-apiprotocol` 等锚点会先切换面板标签）——若目标被筛选隐藏先清空筛选，逐层打开祖先 `<details>`，再滚动；点击平滑滚动（超长距离即时），切换视图与深链即时定位（`behavior: "instant"`）；
 - **路由链接**：生成器用 `routeHub(anchor)` / `routeDemo(anchor)` / `routeModule(module, anchor)` 输出 `#/hub/…`、`#/demo/…`、`#/m/<module>/…`；所有内部链接都没有 `target`，由 SPA 点击拦截在当前页切换。Markdown 正文不需要手写路由，`open:` 语法由构建期解析并跨模块定位：
 
 ```markdown
@@ -191,7 +191,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 
 ## 5. 交互组件约定
 
-十四个组件位于 `site/app.js`（六个在上下文演示视图，四个在运行时实验台 `#/lab`，三个在 API 协议兼容模块章节内嵌，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
+十二个组件位于 `site/app.js`（六个在上下文演示视图，四个在运行时实验台 `#/lab`，一个 API 协议兼容模块内嵌演示面板，`cheatsheet` 在独立速查卡视图；均为 `[data-widget]` 容器）：
 
 | 组件 | 容器 | 初始化 | 说明 |
 | --- | --- | --- | --- |
@@ -206,9 +206,7 @@ source: OpenCode v2.6.7 (adc7011828)   # 技术模块必填，随 doc.config.jso
 | Shell 沙盘 | `[data-widget="shelllab"]` | `initShellLab()` | 运行时实验台：6 条预设命令，解析 → 逐个权限决策（once/always/reject）→ 非交互执行 → 输出截断/转后台；展示环境默认值、输出文件与保留 |
 | 子代理编排台 | `[data-widget="subagentlab"]` | `initSubagentLab()` | 运行时实验台：派生子代理、子会话后台 Shell、`subagent_join` 开关、running/completed 报告、父会话压缩 `<subagents>` 块与同 sessionID 续聊 |
 | 速查卡 | `[data-widget="cheatsheet"]` | `initCheatsheet()` | 只存在于速查卡视图；从 `I18N[lang].cheatsheet.groups` 渲染分组主题卡片（支持行内反引号代码），每张卡片用 `continueHtml("cheatsheet.<id>")` 附「继续看」；卡片带 `data-card` / `data-search`，搜索框可过滤主题 |
-| 多协议线格式 | `[data-widget="apiprotocol"]` | `initApiProtocol()` | API 章节顶部：左列公共 LLMRequest（system/user/assistant+tool/tool），右列按 Chat Completions / Responses / Messages / Gemini / Converse 切换编码后的字段形态，下方列出流式事件轨与关键差异 |
-| 模型选路 | `[data-widget="apiroute"]` | `initApiRoute()` | API 章节顶部：四层流程条（Model.Ref → 选 API → Protocol → Api 部署）+ 8 个 Provider/模型/包入口预设，展示 catalog 分组、recommended_api、首个语言 API、包入口强制等选路规则与最终 URL/鉴权 |
-| 兼容开关面板 | `[data-widget="apicompat"]` | `initApiCompat()` | API 章节顶部：拨动 `maxTokensField` / `reasoningField` / `streamUsage` / `requireAssistantAfterTool` / `cacheFormat`，右侧实时预览 OpenAI-compatible 请求体与高亮字段 |
+| API 演示面板 | `[data-widget="apitour"]` | `initApiTour()` | API 章节顶部：一个面板内切换三个视角——协议形态（公共 LLMRequest → 5 种协议字段，流式与差异折叠）、模型选路（四层流程 + 8 个预设）、兼容开关（`maxTokensField` / `reasoningField` / `streamUsage` / `requireAssistantAfterTool` / `cacheFormat` 实时预览）；保留 `#widget-apiprotocol` / `#widget-apiroute` / `#widget-apicompat` 三个深链锚点，语言切换时保留当前标签与开关状态 |
 
 新增组件步骤：
 

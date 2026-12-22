@@ -868,9 +868,19 @@
           },
         ],
       },
+      apitour: {
+        title: "先玩三个小演示",
+        sub: "一次只展开一个视角，不想读长文也能先看懂差别。",
+        badge: "3 个演示",
+        tabAria: "选择演示",
+        tabs: [
+          { id: "apiprotocol", label: "协议形态", hint: "同一段对话在 5 种协议里长什么样；流式事件与关键差异默认收起。" },
+          { id: "apiroute", label: "模型选路", hint: "点选示例模型，看它为什么选中某个协议、最终发到哪个地址。" },
+          { id: "apicompat", label: "兼容开关", hint: "以 OpenAI-compatible 宿主为例，拨动开关看请求体实时变化。" },
+        ],
+        foldLabel: "展开：流式事件与关键差异",
+      },
       apiprotocol: {
-        title: "同一段对话，五种 API 长什么样？",
-        sub: "左边是统一的 LLMRequest，右边是编码后的线格式；切换协议看字段如何搬家。",
         publicLabel: "公共 LLMRequest",
         wireLabel: "编码后的请求",
         streamLabel: "流式响应回来时",
@@ -976,8 +986,6 @@
         ],
       },
       apiroute: {
-        title: "一个模型，怎么选中协议？",
-        sub: "点选 Provider / 模型或包入口，看路由规则、选中的协议与最终请求落点。",
         layersLabel: "请求经过的四层",
         layers: [
           { num: "1", title: "Model.Ref", sub: "provider/model + variant" },
@@ -1084,11 +1092,8 @@
         ],
       },
       apicompat: {
-        title: "兼容开关拨一拨：同一网关，请求怎么变？",
-        sub: "以 OpenAI-compatible 宿主为例；拨动开关，右侧实时预览请求体与它解决的问题。",
         reset: "重置",
         previewLabel: "请求预览（简化）",
-        activeLabel: "当前生效字段",
         note: "真实实现中，这些字段写在 providers.<id>.compatibility 或模型级 compatibility；预览只保留关键字段，省略其余消息与参数。",
         settings: {
           maxTokensField: {
@@ -1968,9 +1973,19 @@
           },
         ],
       },
+      apitour: {
+        title: "Three small demos first",
+        sub: "One view at a time — understand the differences before reading the long text.",
+        badge: "3 demos",
+        tabAria: "Choose a demo",
+        tabs: [
+          { id: "apiprotocol", label: "Protocol shapes", hint: "One conversation across five protocols; stream events and key differences are folded away." },
+          { id: "apiroute", label: "Model routing", hint: "Pick an example model to see why it selects a protocol and where the request lands." },
+          { id: "apicompat", label: "Compatibility switches", hint: "Flip switches for an OpenAI-compatible host and watch the request body change." },
+        ],
+        foldLabel: "Show: stream events and key differences",
+      },
       apiprotocol: {
-        title: "One conversation, five API shapes",
-        sub: "The left side is the unified LLMRequest; the right side is the encoded wire format. Switch protocols to see fields move.",
         publicLabel: "Common LLMRequest",
         wireLabel: "Encoded request",
         streamLabel: "Streaming response",
@@ -2076,8 +2091,6 @@
         ],
       },
       apiroute: {
-        title: "How does a model select a protocol?",
-        sub: "Pick a Provider / model or package entrypoint to see the routing rule, selected protocol and final request target.",
         layersLabel: "Four layers a request passes through",
         layers: [
           { num: "1", title: "Model.Ref", sub: "provider/model + variant" },
@@ -2184,11 +2197,8 @@
         ],
       },
       apicompat: {
-        title: "Flip compatibility switches: same gateway, different request?",
-        sub: "Using an OpenAI-compatible host as the example. Flip switches to preview the request body and the problem each one solves live.",
         reset: "Reset",
         previewLabel: "Request preview (simplified)",
-        activeLabel: "Active fields",
         note: "In the real implementation these fields live under providers.<id>.compatibility or model-level compatibility; the preview keeps only key fields and omits other messages and parameters.",
         settings: {
           maxTokensField: {
@@ -2573,6 +2583,7 @@
     }
   }
 
+  let revealBeforeHook = null
   const revealId = (id, smooth) => {
     if (!id || id === "top" || id.endsWith("-top")) {
       if (pageKind === "split") {
@@ -2582,6 +2593,7 @@
       }
       return true
     }
+    if (revealBeforeHook) revealBeforeHook(id)
     const target = doc.getElementById(id)
     if (!target) return false
     if (target.closest?.(".hidden-by-filter")) clearFilters()
@@ -5085,140 +5097,119 @@
     (badge ? `<span class="apiw-badge">${esc(badge)}</span>` : "") +
     `</div>`
 
-  const initApiProtocol = () => {
-    const container = $('[data-widget="apiprotocol"]')
-    if (!container) return
-    const T = I18N[lang].apiprotocol
-    let active = 0
-    const render = () => {
-      const proto = T.protocols[active]
-      container.innerHTML =
-        `<div class="apiw apiw-proto">` +
-        apiwHead(T.title, T.sub, `Protocol × ${T.protocols.length}`) +
-        `<div class="apiw-tabs" role="tablist" aria-label="${esc(T.tabAria)}">` +
-        T.protocols
-          .map(
-            (p, i) =>
-              `<button class="apiw-tab${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-proto="${i}">` +
-              `<span class="apiw-tab-dot" aria-hidden="true"></span>${esc(p.label)}</button>`,
-          )
-          .join("") +
-        `</div>` +
-        `<div class="apiw-proto-grid">` +
-        `<div class="apiw-panel">` +
-        `<div class="apiw-col-label">${esc(T.publicLabel)}</div>` +
-        T.publicRows
-          .map(
-            (r) =>
-              `<div class="apiw-pub-row"><span class="apiw-tag">${esc(r.tag)}</span><span class="apiw-row-text">${esc(r.text)}</span></div>`,
-          )
-          .join("") +
-        `</div>` +
-        `<div class="apiw-arrow" aria-hidden="true">→</div>` +
-        `<div class="apiw-panel wire">` +
-        `<div class="apiw-col-label">${esc(T.wireLabel)} <span class="apiw-badge small">${esc(proto.badge)}</span></div>` +
-        proto.wire
-          .map(
-            (w) =>
-              `<div class="apiw-wire-row"><code class="apiw-field">${esc(w.field)}</code><code class="apiw-shape">${esc(w.shape)}</code></div>`,
-          )
-          .join("") +
-        `</div>` +
-        `</div>` +
-        `<div class="apiw-stream-row">` +
-        `<div class="apiw-col-label">${esc(T.streamLabel)}</div>` +
-        `<div class="apiw-stream-track">` +
-        proto.stream
-          .map(
-            (s, i) =>
-              (i ? `<span class="apiw-stream-arrow" aria-hidden="true">→</span>` : "") +
-              `<code class="apiw-frame">${esc(s)}</code>`,
-          )
-          .join("") +
-        `</div>` +
-        `</div>` +
-        `<div class="apiw-notes-wrap"><div class="apiw-col-label">${esc(T.diffLabel)}</div><ul class="apiw-notes">` +
-        proto.notes.map((n) => `<li>${esc(n)}</li>`).join("") +
-        `</ul></div>` +
-        `</div>`
-      for (const btn of $$("[data-api-proto]", container)) {
-        btn.addEventListener("click", () => {
-          active = Number(btn.dataset.apiProto)
-          render()
-        })
-      }
-    }
-    render()
+  const API_TOUR_TABS = ["apiprotocol", "apiroute", "apicompat"]
+  const API_TOUR_IDS = { apiprotocol: "widget-apiprotocol", apiroute: "widget-apiroute", apicompat: "widget-apicompat" }
+  const API_COMPAT_DEFAULTS = {
+    maxTokensField: "max_completion_tokens",
+    reasoningField: "none",
+    streamUsage: true,
+    requireAssistantAfterTool: false,
+    cacheFormat: "none",
+  }
+  const API_COMPAT_KEYS = ["maxTokensField", "reasoningField", "streamUsage", "requireAssistantAfterTool", "cacheFormat"]
+  let apiTourTab = "apiprotocol"
+  let apiProtoActive = 0
+  let apiRouteActive = 0
+  let apiCompatState = { ...API_COMPAT_DEFAULTS }
+
+  const apiProtocolPane = (T, tourT) => {
+    const active = Math.min(Math.max(apiProtoActive, 0), T.protocols.length - 1)
+    const proto = T.protocols[active]
+    return (
+      `<div class="apiw-toolbar">` +
+      `<div class="apiw-tabs" role="tablist" aria-label="${esc(T.tabAria)}">` +
+      T.protocols
+        .map(
+          (p, i) =>
+            `<button class="apiw-tab${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-proto="${i}">` +
+            `<span class="apiw-tab-dot" aria-hidden="true"></span>${esc(p.label)}</button>`,
+        )
+        .join("") +
+      `</div>` +
+      `<span class="apiw-badge small">${esc(proto.badge)}</span>` +
+      `</div>` +
+      `<div class="apiw-proto-grid">` +
+      `<div class="apiw-panel">` +
+      `<div class="apiw-col-label">${esc(T.publicLabel)}</div>` +
+      T.publicRows
+        .map(
+          (r) =>
+            `<div class="apiw-pub-row"><span class="apiw-tag">${esc(r.tag)}</span><span class="apiw-row-text">${esc(r.text)}</span></div>`,
+        )
+        .join("") +
+      `</div>` +
+      `<div class="apiw-arrow" aria-hidden="true">→</div>` +
+      `<div class="apiw-panel wire">` +
+      `<div class="apiw-col-label">${esc(T.wireLabel)}</div>` +
+      proto.wire
+        .map(
+          (w) =>
+            `<div class="apiw-wire-row"><code class="apiw-field">${esc(w.field)}</code><code class="apiw-shape">${esc(w.shape)}</code></div>`,
+        )
+        .join("") +
+      `</div>` +
+      `</div>` +
+      `<details class="apiw-fold"><summary>${esc(tourT.foldLabel)}</summary><div class="apiw-fold-body">` +
+      `<div class="apiw-stream-row">` +
+      `<div class="apiw-col-label">${esc(T.streamLabel)}</div>` +
+      `<div class="apiw-stream-track">` +
+      proto.stream
+        .map(
+          (s, i) =>
+            (i ? `<span class="apiw-stream-arrow" aria-hidden="true">→</span>` : "") +
+            `<code class="apiw-frame">${esc(s)}</code>`,
+        )
+        .join("") +
+      `</div>` +
+      `</div>` +
+      `<div class="apiw-notes-wrap"><div class="apiw-col-label">${esc(T.diffLabel)}</div><ul class="apiw-notes">` +
+      proto.notes.map((n) => `<li>${esc(n)}</li>`).join("") +
+      `</ul></div>` +
+      `</div></details>`
+    )
   }
 
-  const initApiRoute = () => {
-    const container = $('[data-widget="apiroute"]')
-    if (!container) return
-    const T = I18N[lang].apiroute
-    let active = 0
-    const render = () => {
-      const p = T.presets[active]
-      const endpoint = p.endpoint.replace(/^POST\s+/, "")
-      container.innerHTML =
-        `<div class="apiw apiw-route">` +
-        apiwHead(T.title, T.sub, "models.dev → Protocol → Api") +
-        `<div class="apiw-col-label">${esc(T.layersLabel)}</div>` +
-        `<div class="apiw-layers">` +
-        T.layers
-          .map(
-            (l) =>
-              `<div class="apiw-layer"><span class="apiw-layer-num">${esc(l.num)}</span><div><div class="apiw-layer-title">${esc(l.title)}</div><div class="apiw-layer-sub">${esc(l.sub)}</div></div></div>`,
-          )
-          .join("") +
-        `</div>` +
-        `<div class="apiw-presets" role="tablist" aria-label="${esc(T.presetAria)}">` +
-        T.presets
-          .map(
-            (pr, i) =>
-              `<button class="apiw-preset${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-route="${i}">${esc(pr.label)}</button>`,
-          )
-          .join("") +
-        `</div>` +
-        `<div class="apiw-route-grid">` +
-        `<div class="apiw-card">` +
-        `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.whyLabel)}</span><span class="apiw-rule">${esc(p.rule)}</span></div>` +
-        `<p class="apiw-why">${esc(p.why)}</p>` +
-        `<div class="apiw-kv"><span>${esc(T.protocolLabel)}</span><span class="apiw-chip">${esc(p.protocol)}</span></div>` +
-        `<div class="apiw-kv"><span>API id</span><code>${esc(p.api)}</code></div>` +
-        `</div>` +
-        `<div class="apiw-card target">` +
-        `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.targetLabel)}</span></div>` +
-        `<div class="apiw-request"><span class="apiw-method">POST</span><code>${esc(endpoint)}</code></div>` +
-        `<div class="apiw-kv"><span>${esc(T.packageLabel)}</span><code>${esc(p.pkg)}</code></div>` +
-        `<div class="apiw-kv"><span>${esc(T.authLabel)}</span><code>${esc(p.auth)}</code></div>` +
-        `</div>` +
-        `</div>` +
-        `</div>`
-      for (const btn of $$("[data-api-route]", container)) {
-        btn.addEventListener("click", () => {
-          active = Number(btn.dataset.apiRoute)
-          render()
-        })
-      }
-    }
-    render()
+  const apiRoutePane = (T) => {
+    const active = Math.min(Math.max(apiRouteActive, 0), T.presets.length - 1)
+    const p = T.presets[active]
+    const endpoint = p.endpoint.replace(/^POST\s+/, "")
+    return (
+      `<div class="apiw-flow" aria-label="${esc(T.layersLabel)}">` +
+      T.layers
+        .map(
+          (l, i) =>
+            (i ? `<span class="apiw-flow-arrow" aria-hidden="true">→</span>` : "") +
+            `<span class="apiw-flow-step"><span class="apiw-flow-num">${esc(l.num)}</span><b>${esc(l.title)}</b><em>${esc(l.sub)}</em></span>`,
+        )
+        .join("") +
+      `</div>` +
+      `<div class="apiw-presets" role="tablist" aria-label="${esc(T.presetAria)}">` +
+      T.presets
+        .map(
+          (pr, i) =>
+            `<button class="apiw-preset${i === active ? " active" : ""}" type="button" role="tab" aria-selected="${i === active}" data-api-route="${i}">${esc(pr.label)}</button>`,
+        )
+        .join("") +
+      `</div>` +
+      `<div class="apiw-route-grid">` +
+      `<div class="apiw-card">` +
+      `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.whyLabel)}</span><span class="apiw-rule">${esc(p.rule)}</span></div>` +
+      `<p class="apiw-why">${esc(p.why)}</p>` +
+      `<div class="apiw-kv"><span>${esc(T.protocolLabel)}</span><span class="apiw-chip">${esc(p.protocol)}</span></div>` +
+      `<div class="apiw-kv"><span>API id</span><code>${esc(p.api)}</code></div>` +
+      `</div>` +
+      `<div class="apiw-card target">` +
+      `<div class="apiw-card-head"><span class="apiw-card-title">${esc(T.targetLabel)}</span></div>` +
+      `<div class="apiw-request"><span class="apiw-method">POST</span><code>${esc(endpoint)}</code></div>` +
+      `<div class="apiw-kv"><span>${esc(T.packageLabel)}</span><code>${esc(p.pkg)}</code></div>` +
+      `<div class="apiw-kv"><span>${esc(T.authLabel)}</span><code>${esc(p.auth)}</code></div>` +
+      `</div>` +
+      `</div>`
+    )
   }
 
-  const initApiCompat = () => {
-    const container = $('[data-widget="apicompat"]')
-    if (!container) return
-    const T = I18N[lang].apicompat
-    const DEFAULTS = {
-      maxTokensField: "max_completion_tokens",
-      reasoningField: "none",
-      streamUsage: true,
-      requireAssistantAfterTool: false,
-      cacheFormat: "none",
-    }
-    const KEYS = ["maxTokensField", "reasoningField", "streamUsage", "requireAssistantAfterTool", "cacheFormat"]
-    let state = { ...DEFAULTS }
-
-    const code = (text, cls = "") => `<span${cls ? ` class="${cls}"` : ""}>${esc(text)}</span>`
+  const apiCompatPane = (T) => {
+    const state = apiCompatState
     const prop = (name, value, hl = false) => {
       const inner = `<span class="apiw-k">${esc(JSON.stringify(name))}</span>: ${value}`
       return hl ? `<span class="apiw-hl">${inner}</span>` : inner
@@ -5269,61 +5260,112 @@
       return lines.join("\n")
     }
 
-    const render = () => {
-      const controls = KEYS.map((key) => {
-        const field = T.settings[key]
-        const boolean = key === "streamUsage" || key === "requireAssistantAfterTool"
-        const entries = Object.entries(field.options)
-        return (
-          `<div class="apiw-control">` +
-          `<div class="apiw-control-head"><span class="apiw-control-label">${esc(field.label)}</span><code>${esc(key)}</code></div>` +
-          `<div class="apiw-seg" role="group" aria-label="${esc(field.label)}">` +
-          entries
-            .map(([value, label]) => {
-              const active = boolean ? (value === "on") === state[key] : value === state[key]
-              return `<button class="apiw-seg-btn${active ? " active" : ""}" type="button" aria-pressed="${active}" data-api-compat="${esc(key)}" data-value="${esc(value)}">${esc(label)}</button>`
-            })
-            .join("") +
-          `</div>` +
-          `<div class="apiw-hint">${esc(field.hint)}</div>` +
-          `</div>`
-        )
-      }).join("")
-      const activeChips = KEYS.map((key) => {
-        const value = state[key]
-        return `<code class="apiw-active-chip">${esc(key)}: ${esc(JSON.stringify(value))}</code>`
-      }).join("")
-      container.innerHTML =
-        `<div class="apiw apiw-compat">` +
-        apiwHead(T.title, T.sub, "compatibility") +
-        `<div class="apiw-compat-grid">` +
-        `<div class="apiw-controls">` +
-        controls +
-        `<button class="apiw-reset" type="button" data-api-compat-reset>${esc(T.reset)}</button>` +
+    const controls = API_COMPAT_KEYS.map((key) => {
+      const field = T.settings[key]
+      const boolean = key === "streamUsage" || key === "requireAssistantAfterTool"
+      const entries = Object.entries(field.options)
+      return (
+        `<div class="apiw-control">` +
+        `<div class="apiw-control-head"><span class="apiw-control-label">${esc(field.label)}</span><code>${esc(key)}</code></div>` +
+        `<div class="apiw-seg" role="group" aria-label="${esc(field.label)}">` +
+        entries
+          .map(([value, label]) => {
+            const active = boolean ? (value === "on") === state[key] : value === state[key]
+            return `<button class="apiw-seg-btn${active ? " active" : ""}" type="button" aria-pressed="${active}" data-api-compat="${esc(key)}" data-value="${esc(value)}">${esc(label)}</button>`
+          })
+          .join("") +
         `</div>` +
-        `<div class="apiw-preview-wrap">` +
-        `<div class="apiw-preview-head"><span class="apiw-card-title">${esc(T.previewLabel)}</span>` +
-        `<button class="apiw-reset" type="button" data-api-compat-reset>${esc(T.reset)}</button></div>` +
-        `<pre class="apiw-preview" aria-live="polite">${previewHtml()}</pre>` +
-        `<div class="apiw-col-label">${esc(T.activeLabel)}</div><div class="apiw-active">${activeChips}</div>` +
-        `</div>` +
-        `</div>` +
-        `<p class="apiw-note">${esc(T.note)}</p>` +
+        `<div class="apiw-hint">${esc(field.hint)}</div>` +
         `</div>`
+      )
+    }).join("")
+
+    return (
+      `<div class="apiw-compat-grid">` +
+      `<div class="apiw-controls">` +
+      `<div class="apiw-controls-head"><button class="apiw-reset" type="button" data-api-compat-reset>${esc(T.reset)}</button></div>` +
+      controls +
+      `</div>` +
+      `<div class="apiw-preview-wrap">` +
+      `<div class="apiw-preview-head"><span class="apiw-card-title">${esc(T.previewLabel)}</span></div>` +
+      `<pre class="apiw-preview" aria-live="polite">${previewHtml()}</pre>` +
+      `</div>` +
+      `</div>` +
+      `<p class="apiw-note">${esc(T.note)}</p>`
+    )
+  }
+
+  const initApiTour = () => {
+    const container = $('[data-widget="apitour"]')
+    if (!container) return
+    const render = () => {
+      const tourT = I18N[lang].apitour
+      const activeTab = API_TOUR_TABS.includes(apiTourTab) ? apiTourTab : "apiprotocol"
+      const activeInfo = tourT.tabs.find((tab) => tab.id === activeTab) ?? tourT.tabs[0]
+      const panes = {
+        apiprotocol: apiProtocolPane(I18N[lang].apiprotocol, tourT),
+        apiroute: apiRoutePane(I18N[lang].apiroute),
+        apicompat: apiCompatPane(I18N[lang].apicompat),
+      }
+      container.innerHTML =
+        `<div class="apiw apiw-tour">` +
+        apiwHead(tourT.title, tourT.sub, tourT.badge) +
+        `<div class="apiw-tourbar" role="tablist" aria-label="${esc(tourT.tabAria)}">` +
+        tourT.tabs
+          .map(
+            (tab, i) =>
+              `<button class="apiw-tour-tab${tab.id === activeTab ? " active" : ""}" type="button" role="tab" aria-selected="${tab.id === activeTab}" data-api-tour="${esc(tab.id)}">` +
+              `<span class="apiw-tour-num">${i + 1}</span>${esc(tab.label)}</button>`,
+          )
+          .join("") +
+        `</div>` +
+        `<p class="apiw-pane-hint">${esc(activeInfo.hint)}</p>` +
+        `<div class="apiw-panes">` +
+        API_TOUR_TABS.map(
+          (id) =>
+            `<div class="apiw-pane" id="${API_TOUR_IDS[id]}" role="tabpanel"${id === activeTab ? "" : " hidden"}>${panes[id]}</div>`,
+        ).join("") +
+        `</div>` +
+        `</div>`
+      for (const btn of $$("[data-api-tour]", container)) {
+        btn.addEventListener("click", () => {
+          apiTourTab = btn.dataset.apiTour
+          render()
+        })
+      }
+      for (const btn of $$("[data-api-proto]", container)) {
+        btn.addEventListener("click", () => {
+          apiProtoActive = Number(btn.dataset.apiProto)
+          render()
+        })
+      }
+      for (const btn of $$("[data-api-route]", container)) {
+        btn.addEventListener("click", () => {
+          apiRouteActive = Number(btn.dataset.apiRoute)
+          render()
+        })
+      }
       for (const btn of $$("[data-api-compat]", container)) {
         btn.addEventListener("click", () => {
           const key = btn.dataset.apiCompat
           const value = btn.dataset.value
-          if (key === "streamUsage" || key === "requireAssistantAfterTool") state[key] = value === "on"
-          else state[key] = value
+          if (key === "streamUsage" || key === "requireAssistantAfterTool") apiCompatState[key] = value === "on"
+          else apiCompatState[key] = value
           render()
         })
       }
       for (const btn of $$("[data-api-compat-reset]", container)) {
         btn.addEventListener("click", () => {
-          state = { ...DEFAULTS }
+          apiCompatState = { ...API_COMPAT_DEFAULTS }
           render()
         })
+      }
+    }
+    revealBeforeHook = (id) => {
+      const tab = API_TOUR_TABS.find((key) => API_TOUR_IDS[key] === id)
+      if (tab && apiTourTab !== tab) {
+        apiTourTab = tab
+        render()
       }
     }
     render()
@@ -5341,9 +5383,7 @@
     initShellLab()
     initSubagentLab()
     initCheatsheet()
-    initApiProtocol()
-    initApiRoute()
-    initApiCompat()
+    initApiTour()
   }
   const refreshViewBindings = () => {
     levelButtons = $$("[data-level-filter]")

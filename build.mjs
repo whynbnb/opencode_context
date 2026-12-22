@@ -30,7 +30,7 @@ const DOCS_DIR = path.join(ROOT, "docs")
 const OUTPUT_FILE = path.join(DOCS_DIR, "index.html")
 const CONFIG_FILE = path.join(ROOT, "doc.config.json")
 const CONTINUE_FILE = path.join(ROOT, "continue-links.json")
-const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet", "runtimeflow", "jobflow", "shelllab", "subagentlab", "apiprotocol", "apiroute", "apicompat"])
+const WIDGETS = new Set(["pipeline", "budget", "compaction", "prefix", "subagent", "scenarios", "cheatsheet", "runtimeflow", "jobflow", "shelllab", "subagentlab", "apitour"])
 const LAB_WIDGETS = new Set(["runtimeflow", "jobflow", "shelllab", "subagentlab"])
 const routeHub = (anchor = "") => `#/hub${anchor ? `/${anchor}` : ""}`
 const routeDemo = (anchor = "") => `#/demo${anchor ? `/${anchor}` : ""}`
